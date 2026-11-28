@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Engine modules the bundle ships; mirrors scripts/build-plugin.mjs MODULES. */
-export const MODULES = ['core', 'http', 'runtime', 'balance', 'api'];
+export const MODULES = ['core', 'http', 'runtime', 'balance', 'api', 'template'];
 
 /** Files copied verbatim from plugin/ so the probe bundle is complete. */
 const PLUGIN_FILES = ['index.js', 'client.js', 'cordis.patch.yml', 'package.json'];
