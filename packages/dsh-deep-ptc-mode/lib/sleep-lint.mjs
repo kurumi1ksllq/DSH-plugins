@@ -157,17 +157,39 @@ function commandName(word) {
   return word.replace(/^.*[\\/]/u, '').replace(/\.exe$/iu, '').toLowerCase();
 }
 
+// Wrapper options that CONSUME the next word. Without this table `sudo -u x sleep 60`
+// reads "x" as the command name and the pause hides behind it (#275). Keys without
+// `=` take no value; `--long=value` forms never consume an extra word.
+const VALUE_OPTIONS = new Set(['-u', '--user', '-g', '--group', '-n', '--nice', '-C', '--columns', '-D', '--define', '-i', '--ignore-environment', '-p', '--preserve-environment', '--login', '-f', '--file', '-t', '--timeout', '-l', '--list', '-e', '--exec', '--entitlement', '--role', '--target', '--arch', '-c']);
+// Wrappers whose child command is waited on (or whose pause is the wrapper's own).
+const RECURSING_WRAPPERS = new Set(['timeout']);
+
 // The longest pause one simple command starts in the foreground, looking through shells and wrappers.
 function commandPause(words, dialect) {
   let index = 0;
   while (index < words.length) {
     const word = words[index];
+    // #275: an option that consumes the next word must skip BOTH tokens — the
+    // value would otherwise be read as the command name.
+    if (word === '--') { index++; break; }
+    if (VALUE_OPTIONS.has(word) && words[index + 1] !== undefined && !words[index + 1].startsWith('-')) { index += 2; continue; }
     if (/^[A-Za-z_]\w*=/u.test(word) || COMMAND_PREFIXES.has(word) || (index > 0 && word.startsWith('-') && COMMAND_PREFIXES.has(words[index - 1]))) index++;
     else break;
   }
   const name = commandName(words[index] ?? '');
   const args = words.slice(index + 1);
   if (name === 'sleep' || name === 'start-sleep') return sleepSeconds(args);
+  // GNU timeout: `timeout DURATION COMMAND...` — the pause is the inner command's
+  // (it runs to completion under the wrapper), bounded by DURATION which is itself
+  // a pause cap. Windows `timeout /t` keeps its own branch below (#275).
+  if (name === 'timeout' && args.length > 0 && /^\d+[smhd]?$/iu.test(args[0]) && args[0].toLowerCase() !== '/t') {
+    // The wrapper only waits as long as its child does; a non-waiting child
+    // (`timeout 60 make`) is not a foreground pause at all. A waiting child is
+    // capped by DURATION (`timeout 10 sleep 5m` really waits 10s).
+    const inner = commandPause(args.slice(1), dialect);
+    if (inner === 0) return 0;
+    return Math.min(inner, sleepSeconds([args[0]]));
+  }
   if (name === 'timeout' && args[0]?.toLowerCase() === '/t') {
     const seconds = Number(args[1]);
     return Number.isNaN(seconds) ? 0 : seconds < 0 ? Infinity : seconds;

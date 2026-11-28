@@ -14,6 +14,11 @@ const shell = [
  ['Start-Sleep -Seconds 30',30,'powershell'],['Start-Sleep 10',10,'powershell'],['Start-Sleep -Milliseconds 500',0.5,'powershell'],['Start-Sleep -s 30',30,'powershell'],['start-sleep -Seconds:30',30,'powershell'],['sleep 30',30,'powershell'],['1..3 | % { Start-Sleep 30 }',30,'powershell'],['foreach ($x in $y) { Start-Sleep 30 }',30,'powershell'],['if ($true) { sleep 30 }',30,'powershell'],['timeout /t 20 /nobreak',20,'powershell'],['timeout /T 20',20,'powershell'],['timeout.exe /t 20',20,'powershell'],['timeout /t -1',Infinity,'powershell'],['cmd /c "timeout /t 20"',20,'powershell'],['cmd.exe /c timeout /t 20',20,'powershell'],['pwsh -NoProfile -Command "Start-Sleep 30"',30,'powershell'],['powershell -c Start-Sleep 30',30,'powershell'],['echo "$(Start-Sleep 30)"',30,'powershell'],['& { Start-Sleep 30 }',30,'powershell'],['$x = Start-Sleep 30',0,'powershell-gap'],
  ['Start-Sleep -Duration 00:00:30',0,'powershell'],
  ['timeout 10 ls',0],
+ // #275: 带值选项前缀 + GNU timeout —— 旧实现把选项取值当命令名,漏判。
+ ['sudo -u x sleep 60',60],['nice -n 10 sleep 60',60],['sudo -u root -g root sleep 30',30],['env -i HOME=/root sleep 45',45],
+ ['timeout 60 sleep 30',30],['timeout 10 sleep 5m',10],['nice sleep 20',20],['sudo -- sleep 25',25],['sudo -u x -- sleep 15',15],
+ // #275 不误伤:选项取值是 sleep 字样但真正命令不是 sleep;GNU timeout 包非等待命令
+ ['sudo -u x sleep-helper report',0],['timeout 60 make',0],['nice -n 10 ls',0],['env USER=sleepy whoami',0],['timeout 300 curl -s x',0],
 ];
 let bad=0; for (const [c,e,d] of shell){ const dialect = d==='powershell-gap'?'powershell':d; const g=S(c,dialect); if(g!==e){bad++;console.log('SHELL MISMATCH',JSON.stringify(c),'expected',e,'got',g);} }
 const code = [

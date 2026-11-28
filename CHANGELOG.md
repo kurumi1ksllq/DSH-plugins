@@ -31,6 +31,13 @@ test-only changes are exempt.
 
 **验证**:新增 `test/websearch-271.test.mjs` 6 条反向验证(元字符原样输出、500 正文不判 auth、401/403 仍判、999999999→86400、负 remaining→0、合并写不复活删除),旧实现全红。
 
+### dsh-deep-ptc-mode 1.19.0 — 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275)
+
+**问题**(原始 #275,ralph round-04):`commandPause` 的前缀扫描把 `sudo -u x` 的取值 `x` 当命令名,`sleep` 藏在后面漏判;`nice -n 10 sleep 60` 同理;GNU `timeout 60 sleep 30` 只认 Windows `/t` 形态,整体漏判。守卫的全部意义是"不许前台空等",这些绕过是模型自然写出来的。
+
+**改法**:新增 `VALUE_OPTIONS` 表(带一个取值的常见选项,`-u x`/`-n 10` 跳过两个 token;`--` 后视为位置参数);`timeout DURATION CMD` 识别为 wrapper——被包命令不等待则整体不算前台暂停(`timeout 60 make` 放行),等待则被 DURATION 截顶(`timeout 10 sleep 5m` 判 10s);Windows `timeout /t` 分支保持。
+
+**验证**:`pause-cases.test.mjs` 新增 15 条(6 条绕过形态旧实现红,9 条不误伤);139 例全对,reachability 10 条回归绿。
 
 ### dsh-inventory 0.15.1 — skill-toggle 混合换行修复 + 行尾注释保留(#272)
 
@@ -923,15 +930,21 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
 <<<<<<< HEAD
-> > > 本段现有 104 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+
+<<<<<<< HEAD> > > 本段现有 105 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 =======
 <<<<<<< HEAD
 > > > 本段现有 101 个条目:其中 90 条已有对应 tag;7 条待打 tag(`dsh-websearch-failover@0.7.0`(#271)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+7+4=101。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 >>>>>>> 56411da (fix(websearch): 冷却合并写 + 模板美元注入 + AUTH 收窄 + retryAfter 上限 + 负余额(#271))
 =======
+<<<<<<< HEAD
 > > > 本段现有 101 个条目:其中 90 条已有对应 tag;7 条待打 tag(`dsh-inventory@0.15.1`(#272)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+7+4=101。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 >>>>>>> 18fd515 (fix(inventory): skill-toggle 混合换行不再重复写入/吞行,行尾注释保留(#272))
 >>>>>>> 02ff6b6 (fix(inventory): skill-toggle 混合换行不再重复写入/吞行,行尾注释保留(#272))
+=======
+> > > 本段现有 101 个条目:其中 90 条已有对应 tag;6 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+6+4=100。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+>>>>>>> 2c3c0f1 (fix(deep-ptc): 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275))
+>>>>>>> 099e907 (fix(deep-ptc): 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275))
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
