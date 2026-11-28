@@ -12,6 +12,15 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.14.7 — bootstrapRepoClone 补齐 mkdir/explainError,首次克隆不再抛 ReferenceError(#287)
+
+**问题**(原始 #266):`lib/sync-apply.js` 的 `bootstrapRepoClone`(无底座时的一次性 shallow clone)引用了两个未定义标识符:`await mkdir(...)`(文件里导入的是 `mkdirSync`)与 `explainError(...)`(从未定义)。新机器首次同步走自动克隆这条路必抛 `ReferenceError`,错误信息还不是可读的引导语。
+
+**修复**:建目录改用 `mkdirSync(repoRoot, { recursive: true })`;失败文案改走同文件已定义但从未被调用的 `describeCloneFailure` 并补全分支 —— 缺 git 二进制 → 提示安装或配置 `options.gitBin`;超时 → 提示重试或加大 `timeoutMs`;stderr 命中鉴权特征 → 「鉴权失败,请检查 token 或仓库地址」;其余带退出码 + stderr 尾三行。
+
+**验证**:`test/sync-apply.test.mjs` 新增 4 条(`options.gitBin` 注入假 git 脚本,不碰网络):克隆成功落盘、已有底座不动、缺 git 报中文而非 ReferenceError、远端不可达报「退出码 128 + stderr」且清场可重试。反向验证:改回未定义标识符时三条变红。
+
+
 ### dsh-inventory 0.14.5 — clone 传输的清单路径必须落在克隆根内(#286)
 
 **问题**(原始 #265):`lib/sync-remote.js` 的 `fetchViaClone` 用 `readFileSync(join(dir, path))` 读清单,而 `path` 来自用户配置。写 `../../etc/passwd` 或绝对路径就能读到克隆目录之外的文件;克隆内容里指向外部的符号链接同样能读出去。
@@ -868,7 +877,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 97 个条目:其中 90 条已有对应 tag;3 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+3+4=97。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+> > > 本段现有 98 个条目:其中 90 条已有对应 tag;4 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+4+4=98。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
