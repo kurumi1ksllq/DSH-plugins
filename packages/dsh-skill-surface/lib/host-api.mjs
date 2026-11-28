@@ -94,6 +94,12 @@ async function load() {
  */
 export async function hostApi() {
   if (installed !== undefined) return installed
-  pending ??= load()
+  // #277 R6 F2: a rejected pending used to be cached forever — one transient
+  // resolution failure (a profile mid-reload) permanently disabled skill
+  // injection for the session. A failure clears itself so the next call retries.
+  pending ??= load().catch((error) => {
+    pending = undefined
+    throw error
+  })
   return pending
 }

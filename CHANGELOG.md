@@ -55,6 +55,21 @@ test-only changes are exempt.
 
 **验证**:新增 `test/issue-276-followup.test.mjs` 4 条反向验证(旧实现全红);snapshot/issues-data/snapshot-flow 36 条回归绿。
 
+### dsh-skill-surface 0.4.7 — hostApi 失败不再永久缓存(#277)
+
+**问题**(原始 #277 R6 F2,ralph round-06):`hostApi()` 把 rejected promise 存进 `pending`,一次瞬时失败(profile 重载中)永久禁用技能注入。
+
+**改法**:pending 被拒时自清,下次调用重新尝试;`setHostApi` 注入通道不受影响。
+
+**验证**:`test/host-api-retry.test.mjs` 1 条(两次失败的 rejection 是不同 Error 实例 = 第二次真的重试了;旧实现是同一实例)。
+
+### dsh-inventory 0.15.2 — 更新参数注入面 + 会话日志大小上限(#277)
+
+**问题**(原始 #277 R8 F1/F2、R13 F1,ralph round-08/13):`runCapture` 每 chunk 全量重算 `Buffer.byteLength(stdout)`,O(n²);`performUpdate`/`moveCheckout` 的 remote/ref 不拒前导 `-`,`git fetch` 可被注入选项;`readSessionEvents` 整读无限大会话日志。
+
+**改法**:字节计数改 running total(每 chunk 加 `chunk.length`);target/remote/ref 拒绝前导 `-`;`readSessionEvents` 加 `MAX_SESSION_BYTES`(512MB,可注入小上限)拒绝路径,错误带 `SESSION_TOO_LARGE`,绝不静默截断。
+
+**验证**:`test/issue-277-leftovers.test.mjs` 3 条反向验证(旧实现红);decode-session 既有 5 条回归绿。
 ### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
 
 **问题**(原始 #270):两处关键配置直接覆盖写。`cordis.patch.yml` 决定宿主能不能起来,中断时被截断就是「宿主起不来」;`plugin-sync.json` 存仓库地址与 token,非原子写本身制造损坏,而且 `{ mode: 0o600 }` 只在创建时生效,已存在文件的权限不会被收紧。
@@ -939,11 +954,17 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 
-<<<<<<< HEAD> > > 本段现有 106 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+<<<<<<< HEAD
+<<<<<<< HEAD> > > 本段现有 108 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 <<<<<<< HEAD
 > > > 本段现有 105 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。=======
+=======
+<<<<<<< HEAD> > > 本段现有 107 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+=======
+>>>>>>> a46c047 (fix(skill-surface/inventory): hostApi 失败重试 + 参数注入面 + 会话日志上限(#277))
 <<<<<<< HEAD
 > > > 本段现有 101 个条目:其中 90 条已有对应 tag;7 条待打 tag(`dsh-websearch-failover@0.7.0`(#271)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+7+4=101。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 >>>>>>> 56411da (fix(websearch): 冷却合并写 + 模板美元注入 + AUTH 收窄 + retryAfter 上限 + 负余额(#271))
@@ -958,8 +979,13 @@ none of the git remotes configured for this repository point to a known GitHub h
 >>>>>>> 2c3c0f1 (fix(deep-ptc): 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275))
 >>>>>>> 099e907 (fix(deep-ptc): 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275))
 =======
+<<<<<<< HEAD
 >>>>>>> 6c48b60 (fix(dev-flow): 面板五条:远程分支/缓存上限/计数一致性/href 白名单(#276))
 >>>>>>> 5fd7f0c (fix(dev-flow): 面板五条:远程分支/缓存上限/计数一致性/href 白名单(#276))
+=======
+> > > 本段现有 102 个条目:其中 90 条已有对应 tag;6 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+6+4=100。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+>>>>>>> 75d7102 (fix(skill-surface/inventory): hostApi 失败重试 + 参数注入面 + 会话日志上限(#277))
+>>>>>>> a46c047 (fix(skill-surface/inventory): hostApi 失败重试 + 参数注入面 + 会话日志上限(#277))
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
