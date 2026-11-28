@@ -97,10 +97,22 @@ export function collectSecrets(vaultDir) {
  * @returns {{text: string, hits: Array<{name: string, count: number}>}}
  */
 export function scrubText(text, secrets) {
+  // #273 F1: longest first. A short key that is a prefix of a long one used to
+  // be replaced first, truncating the long key and leaving usable plaintext
+  // fragments behind — partial scrubbing is worse than none.
+  // #273 F2: duplicate values (the vault can hand back the same secret under
+  // two names) are replaced once and reported once.
+  const ordered = []
+  const seen = new Set()
+  for (const secret of secrets) {
+    if (secret.value.length === 0 || seen.has(secret.value)) continue
+    seen.add(secret.value)
+    ordered.push(secret)
+  }
+  ordered.sort((a, b) => b.value.length - a.value.length)
   let result = text
   const hits = []
-  for (const secret of secrets) {
-    if (secret.value.length === 0) continue
+  for (const secret of ordered) {
     const parts = result.split(secret.value)
     const count = parts.length - 1
     if (count > 0) {

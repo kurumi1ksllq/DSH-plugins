@@ -217,3 +217,32 @@ test('the CLI rejects a flag without a value and reports hit/clean exit codes', 
     rmSync(base, { recursive: true, force: true })
   }
 })
+
+// ---- issue #273:替换顺序与去重 ----
+
+test('scrubText 长密钥不被短前缀密钥截断(#273 F1)', () => {
+  // 短密钥是长密钥的前缀:先替换短的会把长密钥截半,残留可见片段。
+  const secrets = [
+    { name: 'short', value: 'sk-abc123' },
+    { name: 'long', value: 'sk-abc1234567890abcdef' },
+  ]
+  const text = 'token=sk-abc1234567890abcdef and short=sk-abc123'
+  const { text: scrubbed, hits } = scrubText(text, secrets)
+  assert.ok(!scrubbed.includes('sk-abc1234567890abcdef'), 'long key left visible residue: ' + scrubbed)
+  assert.ok(!scrubbed.includes('sk-abc123'), 'short key survived')
+  const byName = Object.fromEntries(hits.map((h) => [h.name, h.count]))
+  assert.equal(byName['long'], 1, 'long key not counted — it was truncated by the short one')
+  assert.equal(byName['short'], 1)
+})
+
+test('scrubText 重复密钥条目只计一次(#273 去重)', () => {
+  const secrets = [
+    { name: 'a', value: 'dup-secret-value' },
+    { name: 'a(again)', value: 'dup-secret-value' },
+  ]
+  const { text: scrubbed, hits } = scrubText('x dup-secret-value y', secrets)
+  assert.ok(!scrubbed.includes('dup-secret-value'))
+  // 同一值只报一个条目,计数不翻倍
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0].count, 1)
+})

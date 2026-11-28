@@ -1,0 +1,35 @@
+{
+  "issue": 273,
+  "grade": "trivial",
+  "stage": "merge",
+  "updatedAt": "2026-11-28T20:16:47.331Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:前缀样本残留用例",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:长度降序 + 去重",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "仓库级测试 + spec/.flow(纯脚本改动,不涉 bundle,免升版)",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
