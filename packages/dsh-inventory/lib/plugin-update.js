@@ -29,6 +29,8 @@ function runCapture(file, args, { cwd, timeoutMs = 30_000, maxBuffer = 8 * 1024 
     }
     let stdout = ''
     let stderr = ''
+    let stdoutBytes = 0
+    let stderrBytes = 0
     let killed = null
     let settled = false
     const finish = (value) => {
@@ -44,12 +46,16 @@ function runCapture(file, args, { cwd, timeoutMs = 30_000, maxBuffer = 8 * 1024 
     }
     const timer = setTimeout(() => kill(`timeout after ${timeoutMs}ms`), timeoutMs)
     child.stdout?.on('data', (chunk) => {
+      // #277 R8 F1: track the running byte total — re-measuring the whole
+      // accumulated string per chunk was O(n²) on chatty installs.
+      stdoutBytes += chunk.length
       stdout += chunk
-      if (Buffer.byteLength(stdout) > maxBuffer) kill('output exceeded maxBuffer')
+      if (stdoutBytes > maxBuffer) kill('output exceeded maxBuffer')
     })
     child.stderr?.on('data', (chunk) => {
+      stderrBytes += chunk.length
       stderr += chunk
-      if (Buffer.byteLength(stderr) > maxBuffer) kill('output exceeded maxBuffer')
+      if (stderrBytes > maxBuffer) kill('output exceeded maxBuffer')
     })
     child.on('error', (error) => finish({ ok: false, error: String(error?.message ?? error) }))
     child.on('close', (code) => {
@@ -345,6 +351,11 @@ export async function remoteVersionsAt(repoDir, ref) {
 export async function moveCheckout(repoDir, options = {}) {
   const remote = options.remote ?? 'origin'
   const ref = options.ref ?? 'main'
+  // #277 R8 F2: same argument-injection surface as performUpdate — these run as
+  // `git fetch <remote> <ref>` and a leading `-` is parsed as a flag.
+  if (remote.startsWith('-') || ref.startsWith('-')) {
+    return { ok: false, error: `invalid ref arguments: ${JSON.stringify({ remote, ref })}` }
+  }
   const run =
     typeof options.run === 'function'
       ? options.run
@@ -561,6 +572,11 @@ export async function performUpdate(options) {
   // same ref, or the gate approves a move the merge cannot perform.
   const [remoteName = 'origin', ...refParts] = target.split('/')
   const ref = refParts.length > 0 ? refParts.join('/') : 'main'
+  // #277 R8 F2: target arrives from the panel route; a leading `-` would reach
+  // git as an option (`git fetch --upload-pack=...`), not a ref name.
+  if (remoteName.startsWith('-') || ref.startsWith('-')) {
+    return { ok: false, stage: 'target', detail: `invalid target: ${JSON.stringify(target)}`, at: Date.now() }
+  }
   const remember = (value) => {
     const written = writeLastOutcome(stateDir, value)
     if (written.ok !== true) return { ...value, lastWriteError: written.error }

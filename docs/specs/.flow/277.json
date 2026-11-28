@@ -1,0 +1,35 @@
+{
+  "issue": 277,
+  "grade": "standard",
+  "stage": "merge",
+  "updatedAt": "2026-11-28T20:56:34.466Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:hostApi 重试/参数注入/会话上限 用例",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:三项修复 + O(n²) 字节计数",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "包测试 + 版本 + spec/.flow",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

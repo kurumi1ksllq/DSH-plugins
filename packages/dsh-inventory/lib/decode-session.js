@@ -82,8 +82,18 @@ export function parseSessionEvents(text) {
  * @param {string} file - absolute path to `session.v4.jsonl[.zstd]`.
  * @returns {{events: object[], badLines: number, format: string, frames: number}}
  */
-export function readSessionEvents(file) {
+// #277 R13 F1: a session log grows forever; reading one whole multi-gigabyte
+// file into memory (and decompressing every frame) is how the panel dies.
+// "Read to the limit, then refuse" — never a silent truncation.
+export const MAX_SESSION_BYTES = 512 * 1024 * 1024
+
+export function readSessionEvents(file, { maxBytes = MAX_SESSION_BYTES } = {}) {
   const buf = readFileSync(file)
+  if (buf.length > maxBytes) {
+    const error = new Error(`session log exceeds ${MAX_SESSION_BYTES} bytes: ${file}`)
+    error.code = 'SESSION_TOO_LARGE'
+    throw error
+  }
   const { text, frames, format } = decodeSessionBuffer(buf)
   const { events, badLines } = parseSessionEvents(text)
   return { events, badLines, frames, format }
