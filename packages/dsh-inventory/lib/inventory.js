@@ -67,7 +67,10 @@ export function summarizeConfig(config) {
   if (typeof config.command === 'string') summary.command = redactCommand(config.command)
   if (Array.isArray(config.args)) summary.args = redactArgs(config.args)
   if (typeof config.url === 'string') {
-    summary.url = config.url.replace(/([?&](?:key|token|apikey|api_key|secret)=)[^&]*/gi, `$1${REDACTED}`)
+    summary.url = config.url
+      // userinfo form (#274 F2): https://user:token@host — the token must not survive
+      .replace(/(\/\/)[^/@\s]+@/, `$1${REDACTED}@`)
+      .replace(/([?&](?:key|token|apikey|api_key|secret)=)[^&]*/gi, `$1${REDACTED}`)
   }
   const dropped = ['env', 'headers'].filter((key) => config[key] !== undefined)
   if (dropped.length > 0) summary.redacted = dropped

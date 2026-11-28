@@ -39,9 +39,10 @@ function queryWords(query) {
 
 /** Strip the fields a candidate list may expose: never secret or preview. */
 function publicFields(entry) {
-  const { preview, hasSecret, ...rest } = entry
+  const { preview, hasSecret, secret, ...rest } = entry
   void preview
   void hasSecret
+  void secret
   return rest
 }
 

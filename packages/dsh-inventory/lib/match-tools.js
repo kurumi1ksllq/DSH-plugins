@@ -8,10 +8,14 @@
  *   L3 external command name (e.g. `vmrun`)                        — low
  */
 
+/** Escape a string for literal use inside a RegExp (#274 C: shared helper). */
+export function escapeRegExp(token) {
+  return token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 /** Build a word-boundary regex for a token that may contain `-` and `_`. */
 function tokenRegex(token) {
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`)
+  return new RegExp(`(?<![A-Za-z0-9_-])${escapeRegExp(token)}(?![A-Za-z0-9_-])`)
 }
 
 function snippet(body, at, length) {

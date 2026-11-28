@@ -192,7 +192,12 @@ const NOT_SECRET_NAMES = new Set(['auth', 'session', 'keys'])
 const ENV_BLOCK_KEY = /^(?:env|environment)(?:[-_]?(?:vars?|variables?|values?|entries))?$/i
 
 /** Values that never look like a credential: URLs, flags, short or plain words. */
-const SAFE_ENV_VALUE = /^(?:https?:\/\/\S*|\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*)(?:[\/][^\s]*)?|\d+(?:\.\d+)*|true|false|yes|no|on|off|null|none|[a-z][a-z0-9_-]{0,15})$/i
+/** Values that never look like a credential: URLs, flags, numbers, plain lowercase words.
+ * Case-sensitive on purpose (#269 F3): the old /i let short MIXED-case credentials like
+ * `Ab123456789012x` ride the lowercase-word rule. The word rule also excludes digits —
+ * `p4ssw0rd`-style material is what SECRET_LIKE_VALUE exists to catch, and 16 characters
+ * is plenty for a usable short credential. */
+const SAFE_ENV_VALUE = /^(?:https?:\/\/\S*|\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*)(?:[\/][^\s]*)?|\d+(?:\.\d+)*|true|false|yes|no|on|off|null|none|[a-z][a-z_-]{0,15})$/
 
 /**
  * Something that looks like a real credential.
@@ -269,9 +274,22 @@ export function isSecretKey(key) {
  *   so nested objects stay under the same rule.
  */
 export function redactValue(value, depth = 0, key, inEnvBlock) {
-  if (depth > 12) return value
+  // #269 F1: past the depth limit the old code returned the subtree verbatim,
+  // publishing whatever secret sat deeper. Fail closed: the whole subtree is
+  // replaced — a truncated view beats a leaked credential.
+  if (depth > 12) return REDACTED
   if (typeof value === 'string') return redactString(value)
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, depth + 1))
+  if (Array.isArray(value)) {
+    // An env-block array of strings is still an env block (#269 F2): each member
+    // is a value whose "key" is an arbitrary index, so the env rule must apply.
+    return value.map((item) => {
+      if (inEnvBlock === true && typeof item === 'string' && item.length > 0
+        && SECRET_LIKE_VALUE.test(item) && !SAFE_ENV_VALUE.test(item)) {
+        return REDACTED
+      }
+      return redactValue(item, depth + 1, undefined, inEnvBlock)
+    })
+  }
   if (value !== null && typeof value === 'object') {
     const envBlock = inEnvBlock === true || ENV_BLOCK_KEY.test(key ?? '')
     const out = {}
@@ -404,7 +422,13 @@ function redactPathsDeep(value, depth = 0) {
  * @param {true} [inEnvBlock] - private recursion flag: the current object is an
  *   `env`-style block, so the env-block rule applies to its string values.
  */
-export function scanForSecrets(value, path = '', found = [], inEnvBlock) {
+export function scanForSecrets(value, path = '', found = [], inEnvBlock, depth = 0) {
+  // Mirror redactValue's depth limit (#269): redact collapses the subtree below
+  // this point, so scan reports the path once instead of walking into it.
+  if (depth > 12) {
+    found.push({ path, kind: 'depth', preview: REDACTED })
+    return found
+  }
   if (typeof value === 'string') {
     const hit = firstSecretMatch(value)
     if (hit !== null) {
@@ -420,7 +444,9 @@ export function scanForSecrets(value, path = '', found = [], inEnvBlock) {
     return found
   }
   if (Array.isArray(value)) {
-    value.forEach((item, index) => scanForSecrets(item, `${path}[${index}]`, found))
+    // The env flag rides through arrays too (#269 F2): a credential inside an
+    // env block's array was invisible to the scanner while redact still caught it.
+    value.forEach((item, index) => scanForSecrets(item, `${path}[${index}]`, found, inEnvBlock, depth + 1))
     return found
   }
   if (value !== null && typeof value === 'object') {
@@ -430,8 +456,10 @@ export function scanForSecrets(value, path = '', found = [], inEnvBlock) {
         found.push({ path: next, kind: 'keyed', preview: maskPreview(String(item)) })
         continue
       }
-      const childEnv = ENV_BLOCK_KEY.test(entryKey)
-      scanForSecrets(item, next, found, childEnv ? true : undefined)
+      // An env block propagates into nested objects, same rule as redactValue:
+      // the flag used to die at the first nested level, under-reporting vs redact.
+      const childEnv = inEnvBlock === true || ENV_BLOCK_KEY.test(entryKey)
+      scanForSecrets(item, next, found, childEnv ? true : undefined, depth + 1)
     }
   }
   return found
