@@ -46,6 +46,15 @@ test-only changes are exempt.
 **改法**:逐行保留各自的行结束符(`{text, eol}`),拼回时逐行恢复;重写 flag 行只规范值部分,注释原样接回;`setSkillEnabled` 改走 #270 的 `atomicWrite`。`isSkillDisabled` 同步适配行对象。
 
 **验证**:新增 `test/skill-toggle-272.test.mjs` 5 条(混合换行 disable/enable、纯 LF enable 回归、注释保留、原子写无 .tmp 残留),旧实现下 3 条红。
+
+### dev-flow 0.9.0 — 面板五条:远程分支/缓存上限/计数一致性/href 白名单(#276)
+
+**问题**(原始 #276,ralph round-03/11):`branchesOf` 的 remote 判定看 `remotes/` 前缀,但 `%(refname:short)` 输出 `origin/main`,恒 false;snapshot 缓存 Map 无上限(Session×工作区泄漏);staged/unstaged 从截断后的 `changes` 统计,超过 maxChanges 时与 dirty 不一致;`pr.url`/`issue.url`/`card.url` 直接作 href,`javascript:` 可注入。statusSha 透传(R11 F1)经核对已在先前 review 收尾中修复,本批以测试锁定。
+
+**改法**:format 加 `%(refname)` 字段,remote 按 `refs/remotes/` 前缀判定;缓存加 `CACHE_LIMIT = 32` 的插入序 LRU(命中重插提升);staged/unstaged 在 `pushChange` 时累加,不依赖截断数组;client.js 加 `safeHref`,只放行 `http(s)://`。
+
+**验证**:新增 `test/issue-276-followup.test.mjs` 4 条反向验证(旧实现全红);snapshot/issues-data/snapshot-flow 36 条回归绿。
+
 ### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
 
 **问题**(原始 #270):两处关键配置直接覆盖写。`cordis.patch.yml` 决定宿主能不能起来,中断时被截断就是「宿主起不来」;`plugin-sync.json` 存仓库地址与 token,非原子写本身制造损坏,而且 `{ mode: 0o600 }` 只在创建时生效,已存在文件的权限不会被收紧。
@@ -931,8 +940,10 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 <<<<<<< HEAD
 
-<<<<<<< HEAD> > > 本段现有 105 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
-=======
+<<<<<<< HEAD> > > 本段现有 106 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+
+<<<<<<< HEAD
+> > > 本段现有 105 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。=======
 <<<<<<< HEAD
 > > > 本段现有 101 个条目:其中 90 条已有对应 tag;7 条待打 tag(`dsh-websearch-failover@0.7.0`(#271)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+7+4=101。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 >>>>>>> 56411da (fix(websearch): 冷却合并写 + 模板美元注入 + AUTH 收窄 + retryAfter 上限 + 负余额(#271))
@@ -943,8 +954,12 @@ none of the git remotes configured for this repository point to a known GitHub h
 >>>>>>> 02ff6b6 (fix(inventory): skill-toggle 混合换行不再重复写入/吞行,行尾注释保留(#272))
 =======
 > > > 本段现有 101 个条目:其中 90 条已有对应 tag;6 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+6+4=100。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+<<<<<<< HEAD
 >>>>>>> 2c3c0f1 (fix(deep-ptc): 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275))
 >>>>>>> 099e907 (fix(deep-ptc): 暂停守卫堵住带值选项前缀与 GNU timeout 绕过(#275))
+=======
+>>>>>>> 6c48b60 (fix(dev-flow): 面板五条:远程分支/缓存上限/计数一致性/href 白名单(#276))
+>>>>>>> 5fd7f0c (fix(dev-flow): 面板五条:远程分支/缓存上限/计数一致性/href 白名单(#276))
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 

@@ -31,6 +31,9 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    // #276 R11 F2: urls come from gh output and card fields; only http(s) may
+    // become an href — a `javascript:` url must not turn into a link.
+    const safeHref = (url) => /^https?:\/\//i.test(typeof url === 'string' ? url : '') ? url : null
 
     const NS = 'git-status'
     /** The page kind: what `ctx.sidebarRight.openTab('git-status')` names. */
@@ -473,7 +476,7 @@ function GithubLink({ slug, suffix, t }) {
   if (url === null) return null
   return h(
     'a',
-    { href: url, target: '_blank', rel: 'noreferrer', style: S.iconBtn, title: t('openOnGithub') },
+    { href: safeHref(url), target: '_blank', rel: 'noreferrer', style: S.iconBtn, title: t('openOnGithub') },
     '↗',
   )
 }
@@ -801,7 +804,7 @@ function DiffView({ t, sessionId, path, statusSha }) {
             ...(pr.isDraft ? [{ text: t('prDraft') }] : []),
             ...(pr.mergeable === 'CONFLICTING' ? [{ text: t('prBlocked'), tone: 'warn' }] : []),
           ],
-          right: pr.url ? h('a', { href: pr.url, target: '_blank', rel: 'noreferrer', style: S.link }, '↗') : null,
+          right: pr.url ? h('a', { href: safeHref(pr.url), target: '_blank', rel: 'noreferrer', style: S.link }, '↗') : null,
         }),
         )
       }
@@ -813,7 +816,7 @@ function DiffView({ t, sessionId, path, statusSha }) {
           h(Row, {
             key: `m-${pr.number}`, title: `#${pr.number} ${pr.title}`, sub: `${pr.headRefName} · ${pr.mergedAt ?? ''}`,
             badges: [{ text: t('prsMergedNote') }],
-            right: pr.url ? h('a', { href: pr.url, target: '_blank', rel: 'noreferrer', style: S.link }, '↗') : null,
+            right: pr.url ? h('a', { href: safeHref(pr.url), target: '_blank', rel: 'noreferrer', style: S.link }, '↗') : null,
           }),
         )
       }
@@ -829,7 +832,7 @@ function DiffView({ t, sessionId, path, statusSha }) {
         h(Row, {
           key: it.number ?? i, first: i === 0, title: `#${it.number} ${it.title}`,
           sub: it.author?.login ?? '',
-          right: it.url ? h('a', { href: it.url, target: '_blank', rel: 'noreferrer', style: S.link }, '↗') : null,
+          right: it.url ? h('a', { href: safeHref(it.url), target: '_blank', rel: 'noreferrer', style: S.link }, '↗') : null,
         }),
       )
       // #243/#256: the fetched issues stay on screen; the cut is reported after them.
@@ -903,7 +906,7 @@ function DiffView({ t, sessionId, path, statusSha }) {
         h(ProgressDots, { card }),
         meta.length > 0 ? h('div', { style: S.cardMeta }, meta.join(' · ')) : null,
         card.stale ? h('div', { style: S.cardMeta }, t('staleTip')(card.flowStage)) : null,
-        card.url ? h('a', { href: card.url, target: '_blank', rel: 'noreferrer', style: S.link }, t('openOnGithub')) : null,
+        safeHref(card.url) ? h('a', { href: safeHref(card.url), target: '_blank', rel: 'noreferrer', style: S.link }, t('openOnGithub')) : null,
         action,
       )
     }

@@ -1,0 +1,35 @@
+{
+  "issue": 276,
+  "grade": "standard",
+  "stage": "pr",
+  "updatedAt": "2026-11-28T20:38:25.318Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:remote 判定/缓存上限/计数一致性/href 协议 四组用例",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:四处修复;statusSha 链路以测试锁定",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "包测试 + 版本 + spec/.flow",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
