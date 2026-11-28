@@ -8,6 +8,7 @@
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { escapeRegExp } from './match-tools.js'
 import { join } from 'node:path'
 
 const SCRIPT_EXT = /\.(?:js|mjs|cjs)$/
@@ -64,8 +65,11 @@ export function buildPluginToolIndex({ profileDir, packages, toolNames, builtinT
 
   // A declaration site (`name: 'x'`, `registerTool('x')`) is real evidence; a
   // bare quoted mention is only a guess (bridge name lists, docs examples).
+  // Tool names arrive from the live registration surface and may contain regex
+  // metacharacters (#274 F1): an unescaped name threw and took the whole
+  // snapshot build down with it.
   const strong = (text, name) =>
-    new RegExp(`name\\s*:\\s*['"]${name}['"]`).test(text) || new RegExp(`registerTool\\s*\\(\\s*['"]${name}['"]`).test(text)
+    new RegExp(`name\\s*:\\s*['"]${escapeRegExp(name)}['"]`).test(text) || new RegExp(`registerTool\\s*\\(\\s*['"]${escapeRegExp(name)}['"]`).test(text)
   const weak = (text, name) => text.includes(`'${name}'`) || text.includes(`"${name}"`)
 
   const loaded = []

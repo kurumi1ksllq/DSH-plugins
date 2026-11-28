@@ -12,6 +12,19 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.15.0 — 脱敏口径统一 + RegExp 注入修复(#269 #274)
+
+**问题**(原始 #269/#274,ralph round-05/14/19):脱敏五处不一致——`redactValue` 超过 12 层深度原样返回(深层 secret 明文发布);`scanForSecrets` 的 env 标志不穿透数组与嵌套对象(系统性少报);`SAFE_ENV_VALUE` 的 `/i` 放行 16 字符内混合大小写短凭据;`summarizeConfig` 的 URL 脱敏漏 userinfo(`https://user:token@host`);vault `publicFields` 注释承诺「never secret or preview」却只剔 preview/hasSecret。另:`plugin-tool-index.js` 用未转义工具名构造 `new RegExp`,工具名带 `(`/`[`/`*` 时整次快照构建 500。
+
+**改法**:`redactValue` 深度超限整体替换为 `<REDACTED>`(fail closed);env 块规则穿透数组与嵌套对象(scan 与 redact 同规则);`SAFE_ENV_VALUE` 去 `/i`、单词白名单不再含数字;`summarizeConfig` URL 先脱 userinfo 再脱查询参数;`publicFields` 显式剔除 `secret`;抽 `match-tools.js` 的 `escapeRegExp` 给 `plugin-tool-index.js` 共用。
+
+**验证**:新增 `test/redact-unify-269.test.mjs` 7 条反向验证(深度 13 打码、env 数组短凭据、scan==redact 抽样属性、短混合凭据、userinfo、publicFields、元字符工具名),改回旧实现全红。
+
+### dsh-credential-vault 0.6.7 — publicFields 不再漏 secret 键(#269)
+
+见 dsh-inventory 0.15.0 条目;该修复位于 `lib/resolve.js` 的 `publicFields`。
+
+
 ### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
 
 **问题**(原始 #270):两处关键配置直接覆盖写。`cordis.patch.yml` 决定宿主能不能起来,中断时被截断就是「宿主起不来」;`plugin-sync.json` 存仓库地址与 token,非原子写本身制造损坏,而且 `{ mode: 0o600 }` 只在创建时生效,已存在文件的权限不会被收紧。
@@ -895,7 +908,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 100 个条目:其中 90 条已有对应 tag;6 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+6+4=100。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+> > > 本段现有 102 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 

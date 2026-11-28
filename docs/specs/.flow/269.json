@@ -1,0 +1,35 @@
+{
+  "issue": 269,
+  "grade": "standard",
+  "stage": "pr",
+  "updatedAt": "2026-11-28T19:35:39.577Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:redact 深度/env 数组/SAFE_ENV_VALUE/publicFields/URL userinfo/RegExp 转义 六组反向用例",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:redact.js 深度+env 递归+SAFE_ENV_VALUE;inventory URL userinfo;plugin-tool-index 转义;vault publicFields",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "scan==redact 一致性用例 + 包全量测试 + 版本号",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
