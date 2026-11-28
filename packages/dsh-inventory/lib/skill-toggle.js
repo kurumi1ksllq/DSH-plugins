@@ -12,7 +12,8 @@
  * the closing delimiter and the whole body stay byte-identical.
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { atomicWrite } from './atomic-write.js'
 
 const FLAG = 'disable-model-invocation'
 
@@ -30,6 +31,11 @@ function fail(code, message) {
 function splitFrontmatter(source) {
   const bom = source.startsWith('\uFEFF') ? '\uFEFF' : ''
   const body = source.slice(bom.length)
+  // #272 F1: a MIXED-endings file (a Windows editor rewrote a few lines) used to
+  // pick one eol for the whole block and split on it — the other endings'
+  // lines fused together, and the flag edit then duplicated or swallowed whole
+  // lines. Lines are now split on \n with their own terminator kept, and the
+  // terminator rides back onto the line it came from.
   const eol = body.includes('\r\n') ? '\r\n' : '\n'
   const open = /^---[ \t]*\r?\n/.exec(body)
   if (open === null) throw fail('no-frontmatter', 'SKILL.md 没有 YAML frontmatter')
@@ -44,10 +50,19 @@ function splitFrontmatter(source) {
     const lineEnd = next === -1 ? body.length : next
     const line = body.slice(cursor, lineEnd).replace(/\r$/, '')
     if (line.trimEnd() === '---') {
-      const content = body.slice(contentStart, cursor)
       const close = body.slice(cursor)
-      const lines = content === '' ? [] : content.split(eol)
-      if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
+      const raw = body.slice(contentStart, cursor)
+      // Each logical line carries the terminator it was found with ('' on the
+      // last line when the block does not end with one).
+      const lines = []
+      if (raw.length > 0) {
+        for (const part of raw.split('\n')) {
+          const hasCr = part.endsWith('\r')
+          lines.push({ text: hasCr ? part.slice(0, -1) : part, eol: hasCr ? '\r\n' : '\n' })
+        }
+        const last = lines[lines.length - 1]
+        if (last.text === '' && last.eol === '\n') lines.pop()
+      }
       return { bom, eol, open: body.slice(0, contentStart), lines, close }
     }
     if (next === -1) break
@@ -64,7 +79,8 @@ function splitFrontmatter(source) {
  */
 export function applySkillEnabled(source, enabled) {
   const { bom, eol, open, lines, close } = splitFrontmatter(source)
-  const index = lines.findIndex((line) => new RegExp(`^${FLAG}\\s*:`).test(line))
+  const flagRe = new RegExp(`^${FLAG}\\s*:`)
+  const index = lines.findIndex((line) => flagRe.test(line.text))
   let changed = false
 
   if (enabled) {
@@ -73,15 +89,22 @@ export function applySkillEnabled(source, enabled) {
       changed = true
     }
   } else if (index === -1) {
-    lines.push(`${FLAG}: true`)
+    lines.push({ text: `${FLAG}: true`, eol })
     changed = true
-  } else if (!/^\s*true\s*$/i.test(lines[index].slice(lines[index].indexOf(':') + 1))) {
-    lines[index] = `${FLAG}: true`
+  } else {
+    // #272 F2: a hand-written trailing comment on the flag line survives the
+    // rewrite — it is information about why the flag was set.
+    const line = lines[index].text
+    const colon = line.indexOf(':')
+    const tail = /^[^#]*?(#.*)$/.exec(line.slice(colon + 1))
+    const already = /^\s*true\s*(#.*)?$/i.test(line.slice(colon + 1))
+    if (already) return { text: source, changed: false }
+    lines[index] = { text: `${FLAG}: true${tail ? ` ${tail[1]}` : ''}`, eol: lines[index].eol }
     changed = true
   }
 
   if (!changed) return { text: source, changed: false }
-  const content = lines.length === 0 ? '' : lines.join(eol) + eol
+  const content = lines.map((line) => line.text + line.eol).join('')
   return { text: `${bom}${open}${content}${close}`, changed: true }
 }
 
@@ -89,8 +112,8 @@ export function applySkillEnabled(source, enabled) {
 export function isSkillDisabled(source) {
   try {
     const { lines } = splitFrontmatter(source)
-    const line = lines.find((row) => new RegExp(`^${FLAG}\\s*:`).test(row))
-    return line !== undefined && /^\s*true\s*$/i.test(line.slice(line.indexOf(':') + 1))
+    const line = lines.find((row) => new RegExp(`^${FLAG}\\s*:`).test(row.text))
+    return line !== undefined && /^\s*true\s*(#.*)?$/i.test(line.text.slice(line.text.indexOf(':') + 1))
   } catch {
     return false
   }
@@ -106,6 +129,8 @@ export function setSkillEnabled({ path, enabled }) {
   if (!existsSync(path)) throw fail('missing-file', `技能文件不存在：${path}`)
   const source = readFileSync(path, 'utf8')
   const { text, changed } = applySkillEnabled(source, enabled === true)
-  if (changed) writeFileSync(path, text, 'utf8')
+  // #270/#272: SKILL.md is the file that decides whether a skill loads at all;
+  // a truncated write would disable or strand it invisibly.
+  if (changed) atomicWrite(path, text)
   return { ok: true, path, changed }
 }

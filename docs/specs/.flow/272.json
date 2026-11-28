@@ -1,0 +1,35 @@
+{
+  "issue": 272,
+  "grade": "trivial",
+  "stage": "dev",
+  "updatedAt": "2026-11-28T20:05:08.548Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:混合换行三态(LF/CRLF/混合)+ 注释保留",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:逐行 EOL 识别 + 注保留 + atomicWrite",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "包测试 + 版本 + spec/.flow",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
