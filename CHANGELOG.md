@@ -12,13 +12,39 @@ test-only changes are exempt.
 
 ## Unreleased
 
-### dsh-inventory 0.14.5 — plugin-sync.json 损坏时不再清零 repo/token(#288)
+### dsh-inventory 0.14.8 — plugin-sync.json 损坏时不再清零 repo/token(#288)
 
-**问题**:`lib/sync-state.js` 的 `readState` 读到坏状态文件(截断/非法 JSON/顶层不是对象)时返回默认值,默认值随后又被 `withMachineId` 写回同一个文件,于是 `repo` 与 `token` 永久清零 —— token 只存在这个文件里,repo 丢了也不知道往哪同步。
+**问题**(原始 #267):`lib/sync-state.js` 的 `readState` 读到坏状态文件(截断 / 非法 JSON / 顶层不是对象)时返回默认值,默认值随后又被 `withMachineId` 写回同一个文件,于是 `repo` 与 `token` 永久清零 —— token 只存在这个文件里,repo 丢了也不知道往哪同步。
 
-**修复**:读失败改走 `quarantineState`:先把原文件 rename 成 `<原文件名>.corrupt-<时间戳>` 备份,再返回默认值 + `corrupt: true`;该路径不写回原文件,机器 id 只在内存里铸。rename 失败只吞错,原文件留原处、标记照旧。只有个别字段类型错的文件不算损坏(逐字段兜底后 repo/token 仍在),不动文件。`corrupt` 只作返回标记,不进状态文件。
+**修复**:读失败改走 `quarantineState`:先把原文件 rename 成 `<原文件名>.corrupt-<时间戳>` 备份,**再**返回默认值 + `corrupt: true`;该路径不写回原文件,机器 id 只在内存里铸。rename 失败只吞错,原文件留在原处、标记照旧。只有个别字段类型错的文件不算损坏(逐字段兜底后 repo/token 仍在),不动文件。`corrupt` 只作返回标记,不进状态文件。
 
-**测试**:新增 4 条(截断 JSON 备份逐字节相同、顶层非对象同样处理、单字段类型错不清零不留备份、rename 失败不崩且原文件不变),并把既有「garbage 文件」用例改为断言 `corrupt === true`。反向验证:改回「默认值覆盖」→ 3 条变红。只做读侧,原子写属 #290。
+**验证**:新增 4 条(截断 JSON 备份逐字节相同、顶层非对象同样处理、单字段类型错不清零不留备份、rename 失败不崩且原文件不变),并把既有「garbage 文件」用例改为断言 `corrupt === true`。反向验证:改回「默认值覆盖」→ 4 条变红。只做读侧,原子写属 #290。
+
+
+### dsh-inventory 0.14.7 — bootstrapRepoClone 补齐 mkdir/explainError,首次克隆不再抛 ReferenceError(#287)
+
+**问题**(原始 #266):`lib/sync-apply.js` 的 `bootstrapRepoClone`(无底座时的一次性 shallow clone)引用了两个未定义标识符:`await mkdir(...)`(文件里导入的是 `mkdirSync`)与 `explainError(...)`(从未定义)。新机器首次同步走自动克隆这条路必抛 `ReferenceError`,错误信息还不是可读的引导语。
+
+**修复**:建目录改用 `mkdirSync(repoRoot, { recursive: true })`;失败文案改走同文件已定义但从未被调用的 `describeCloneFailure` 并补全分支 —— 缺 git 二进制 → 提示安装或配置 `options.gitBin`;超时 → 提示重试或加大 `timeoutMs`;stderr 命中鉴权特征 → 「鉴权失败,请检查 token 或仓库地址」;其余带退出码 + stderr 尾三行。
+
+**验证**:`test/sync-apply.test.mjs` 新增 4 条(`options.gitBin` 注入假 git 脚本,不碰网络):克隆成功落盘、已有底座不动、缺 git 报中文而非 ReferenceError、远端不可达报「退出码 128 + stderr」且清场可重试。反向验证:改回未定义标识符时三条变红。
+
+
+### dsh-inventory 0.14.5 — clone 传输的清单路径必须落在克隆根内(#286)
+
+**问题**(原始 #265):`lib/sync-remote.js` 的 `fetchViaClone` 用 `readFileSync(join(dir, path))` 读清单,而 `path` 来自用户配置。写 `../../etc/passwd` 或绝对路径就能读到克隆目录之外的文件;克隆内容里指向外部的符号链接同样能读出去。
+
+**修复**:新增 `clonePath(dir, rel)`,先按 `resolve` 判字面是否越界,再用 `realpath` 判软链解析后的真实路径是否仍在克隆根内。越界时 `fetchViaClone` 返回 `unsafePath: true`,`fetchManifestText` 立即报错返回 —— 不重试别的 ref、不降级到别的传输,也不让这个错误被说成「清单尚未发布」。
+
+**验证**:`test/sync-issue-286.test.mjs` 6 条,覆盖 `../x`、`../../etc/passwd`、`/etc/passwd`、软链外指四种拒绝 + 正常路径;反向验证已实测。
+
+### dsh-credential-vault 0.6.6 — 错误面加固:畸形 iv/tag 不再泄露字段、残留暂存文件不再卡死轮换(issue-289 / #268)
+
+**背景**:#268 审查发现两处错误面问题。①`openEnvelope` 对畸形 iv/tag 抛原始 `TypeError`(`ERR_CRYPTO_INVALID_AUTH_TAG` 等),而本包的设计是「单一错误、无 oracle」——TypeError 泄露了「哪个字段先坏了」,可用于区分「密码错」与「密文损坏」。②`rotateKey` 用独占写 `vault.json.new`,上一次轮换中途退出留下的暂存文件让之后每次 rotate 都 `EEXIST` 崩溃,且不说明原因。
+
+**改法**:①把 key 派生、iv 解析、AAD、tag 解析、解密收进同一个 try,任何非 `EnvelopeError` 的异常折叠成与解密失败完全相同的 `EnvelopeError('decryption failed')`。②rotate 在独占写暂存文件前先清掉残留——store 创建时的 D4 恢复已给过它一次被采纳的机会,走到 rotate 还没被采纳说明它换不上,删除不丢有效状态。
+
+**验证**:新增 `test/issue-289-envelope-oracle.test.mjs`(错密码/畸形 iv/畸形 tag 同一种错误)与 `test/issue-289-rotate-leftover.test.mjs`(残留文件下 rotate 不 EEXIST 且凭据不丢);包全量 243/243 通过,两处实现还原时对应测试分别变红。
 
 ### dsh-task-dispatcher 0.9.5 — 移除 ecc 名册依赖,空名册明确报不可用(issue-279)
 
@@ -860,7 +886,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 96 个条目:其中 90 条已有对应 tag;3 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#288));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+3+3=96。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27;#288 按同口径 +1,2026-11-29),不手算。待下一次统一归档至 History 段。
+> > > 本段现有 99 个条目:其中 90 条已有对应 tag;5 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+5+4=99。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
