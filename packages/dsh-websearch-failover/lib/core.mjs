@@ -1,6 +1,7 @@
 // Ordered multi-provider web search with quota-aware failover.
 // No dependencies. Node >= 20 (global fetch / AbortSignal.timeout).
 import fs from 'node:fs';
+import { fillTemplateVars } from './template.mjs'
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -108,6 +109,33 @@ function writeState(state, statePath) {
 }
 
 /**
+ * #271 F1: read-merge-write a CHANGE SET onto the state file's latest bytes.
+ *
+ * `search` is a long network operation; holding a mutex across it would
+ * serialize searches. Instead every writer re-reads the file as its base and
+ * applies only its own changes, so a slow search holding a stale snapshot can
+ * no longer resurrect a cooldown another caller (panel clear, earlier search)
+ * removed — the classic lost-update that made cleared cooldowns come back.
+ * @param {string} statePath
+ * @param {{set?: Record<string, object>, del?: string[]}} changes
+ */
+export function writeStateChanges(statePath, { set = {}, del = [] } = {}) {
+  let base = { providers: {} };
+  try {
+    const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    if (parsed && typeof parsed === 'object' && parsed.providers && typeof parsed.providers === 'object') {
+      base = { providers: parsed.providers };
+    }
+  } catch {
+    /* missing/corrupt file: start from empty, same as readState */
+  }
+  for (const id of del) delete base.providers[id];
+  Object.assign(base.providers, set);
+  writeState(base, statePath);
+  return base;
+}
+
+/**
  * Manually clear provider cooldowns (issue-232).
  *
  * An auth-class failure parks a provider for 86400s. Until now the only way out
@@ -122,14 +150,18 @@ export function clearCooldown(statePath = defaultStatePath(), id) {
   const state = readState(statePath);
   const target = typeof id === 'string' && id.trim().length > 0 ? id.trim() : undefined;
   const cleared = [];
+  const del = [];
   if (target === undefined) {
-    for (const key of Object.keys(state.providers)) cleared.push(key);
-    state.providers = {};
+    cleared.push(...Object.keys(state.providers));
+    del.push(...cleared);
   } else if (state.providers[target] !== undefined) {
     delete state.providers[target];
     cleared.push(target);
+    del.push(target);
   }
-  if (cleared.length > 0) writeState(state, statePath);
+  // #271 F1: the clear is a change set on the file's latest bytes — a full
+  // overwrite here resurrected entries a concurrent search had just written.
+  if (del.length > 0) writeStateChanges(statePath, { del });
   return { cleared };
 }
 
@@ -157,16 +189,23 @@ export function classifyFailure({ status, bodyText, error }) {
   if (status === 408 || status === 425) return { kind: 'error' };
   if (typeof status === 'number' && status >= 400 && status < 500) return { kind: 'bad_request' };
   if (QUOTA_RE.test(text)) return { kind: 'quota', retryAfter: parseRetryAfter(bodyText) };
-  if (AUTH_RE.test(text)) return { kind: 'auth' };
+  // #271 F3: AUTH_RE used to fire on the BODY of any status — a 5xx whose page
+  // happens to say "authentication failed upstream" parked the provider for a
+  // day. Body-keyword auth detection is only meaningful on the 401/403 paths
+  // above; everything else is an ordinary (retryable) error.
   return { kind: 'error' };
 }
+
+// #271 F4: an upstream body claiming "retry after 999999999s" used to disable a
+// provider for decades. Same ceiling as the auth cooldown (86400s = one day).
+const MAX_RETRY_AFTER = 86_400;
 
 function parseRetryAfter(bodyText) {
   try {
     const parsed = JSON.parse(bodyText);
     for (const key of ['retry_after', 'retryAfter', 'retry_after_seconds']) {
       const value = Number(parsed?.[key] ?? parsed?.error?.[key]);
-      if (Number.isFinite(value) && value > 0) return value;
+      if (Number.isFinite(value) && value > 0) return Math.min(value, MAX_RETRY_AFTER);
     }
   } catch {
     /* not json */
@@ -432,13 +471,10 @@ export const ADAPTERS = {
   async custom(p, { query, limit, key }, signal) {
     const spec = p.request;
     if (!spec?.url) throw new SearchError(`provider "${p.id}" has no request.url`, 'CONFIG_INVALID');
+    // #271 F2: callback-style substitution — replaceAll's dollar patterns in the
+    // query/key used to inject into the request URL, headers and body.
     const fill = (value) =>
-      typeof value === 'string'
-        ? value
-            .replaceAll('${query}', query)
-            .replaceAll('${key}', key)
-            .replaceAll('${limit}', String(limit))
-        : value;
+      typeof value === 'string' ? fillTemplateVars(value, { query, key, limit: String(limit) }) : value;
     const headers = Object.fromEntries(
       Object.entries(spec.headers ?? {}).map(([k, v]) => [k, fill(v)]),
     );
@@ -507,18 +543,21 @@ export async function search({ query, limit, config, statePath, force = false, s
   // search tell the model to refine a query that had nothing more behind it.
   const capped = requested > want;
   const attempts = [];
-  let stateDirty = false;
 
   // T4.web 冷却过期清理: entries whose cooldown has elapsed are dead weight —
   // they linger in the state file forever (until the provider happens to
   // succeed) and make the panel show stale cooldown rows. Prune them up
   // front; pruning IS a state change worth persisting.
+  // #271 F1: pruning is a change set on the file's latest bytes, not a full
+  // overwrite of this search's snapshot.
+  const pruned = [];
   for (const [id, entry] of Object.entries(state.providers)) {
     if (!cooldownActive(entry, now)) {
       delete state.providers[id];
-      stateDirty = true;
+      pruned.push(id);
     }
   }
+  if (pruned.length > 0) writeStateChanges(statePath, { del: pruned });
 
   for (const provider of providers) {
     const cooldown = state.providers[provider.id];
@@ -551,9 +590,11 @@ export async function search({ query, limit, config, statePath, force = false, s
       attempts.push({ provider: provider.id, outcome: 'ok', elapsedMs, count: sources.length });
       if (state.providers[provider.id]) {
         delete state.providers[provider.id];
-        stateDirty = true;
+        // #271 F1: merge-write against the file's latest bytes — a concurrent
+        // clear or another search's removal must not be resurrected by this
+        // stale snapshot's full overwrite.
+        writeStateChanges(statePath, { del: [provider.id] });
       }
-      if (stateDirty) writeState(state, statePath);
       return { provider: provider.id, kind: provider.kind, query, sources, attempts, limit: want, truncated: capped && sources.length >= want };
     } catch (error) {
       if (error?.code === 'ABORTED' || signal?.aborted === true) {
@@ -565,7 +606,6 @@ export async function search({ query, limit, config, statePath, force = false, s
           outcome: 'aborted',
           elapsedMs: Date.now() - started,
         });
-        if (stateDirty) writeState(state, statePath);
         // Attach the attempt list so index.js can record the aborted attempt
         // the same way it records ALL_FAILED ones.
         error.attempts = attempts;
@@ -575,14 +615,19 @@ export async function search({ query, limit, config, statePath, force = false, s
       const elapsedMs = Date.now() - started;
       const seconds = error?.retryAfter ?? defaults.cooldown[kind] ?? defaults.cooldown.error;
       if (kind !== 'bad_request') {
-        state.providers[provider.id] = {
-          until: now + seconds * 1000,
-          reason: kind,
-          code: error?.code ?? 'ERROR',
-          message: truncate(String(error?.message ?? error), 300),
-          at: new Date(now).toISOString(),
-        };
-        stateDirty = true;
+        // #271 F1: the cooldown write is a change set on the file's latest bytes,
+        // never a full overwrite of this search's snapshot.
+        writeStateChanges(statePath, {
+          set: {
+            [provider.id]: {
+              until: now + seconds * 1000,
+              reason: kind,
+              code: error?.code ?? 'ERROR',
+              message: truncate(String(error?.message ?? error), 300),
+              at: new Date(now).toISOString(),
+            },
+          },
+        });
       }
       attempts.push({
         provider: provider.id,
@@ -598,7 +643,6 @@ export async function search({ query, limit, config, statePath, force = false, s
     }
   }
 
-  if (stateDirty) writeState(state, statePath);
   throw new SearchError(
     `${t4Guidance(attempts)} all ${providers.length} provider(s) failed or cooling down; attempts: ${attempts
       .map((a) => `${a.provider}=${a.outcome}${a.kind ? `(${a.kind})` : ''}`)

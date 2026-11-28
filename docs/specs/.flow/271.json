@@ -1,0 +1,35 @@
+{
+  "issue": 271,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-11-28T19:52:15.102Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:并发写丢失更新/美元注入/AUTH 过宽/retryAfter/负余额 五组用例",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:writeState 读合并写 + fillTemplate 回调式 + AUTH_RE 限 4xx + clamp",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "包全量测试 + 版本号 + spec/.flow",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

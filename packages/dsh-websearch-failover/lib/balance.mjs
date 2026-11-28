@@ -3,6 +3,8 @@
 // Providers bill in wildly different units (credits, dollars, requests,
 // percent, tokens). Every probe is normalized to one record so the sidebar can
 // draw a proportional bar no matter what the upstream reports.
+import { fillTemplateVars } from './template.mjs'
+
 export const BALANCE_UNITS = new Set(['credits', 'usd', 'percent', 'requests', 'tokens', 'unknown'])
 
 /**
@@ -91,7 +93,9 @@ function resetOf(provider, spec, json, now) {
  * @param {{remaining?: any, total?: any, used?: any, unit?: string, status?: string, source?: string, detail?: string, now?: number, resetsAt?: any, resetKind?: string}} raw
  */
 export function normalizeBalance(raw = {}) {
-  const remaining = toNumber(raw.remaining)
+  // #271 R15 F2: a negative remaining used to flow into the panel and the ratio
+  // math; clamp to 0 — "0 left" is the truthful reading of "in the red".
+  const remaining = toNumber(raw.remaining) === null ? null : Math.max(0, toNumber(raw.remaining))
   const total = toNumber(raw.total)
   const used = toNumber(raw.used)
   const unit = BALANCE_UNITS.has(raw.unit) ? raw.unit : raw.unit === undefined ? 'credits' : 'unknown'
@@ -184,7 +188,7 @@ function resolveSpec(provider) {
 }
 
 function fillTemplate(value, key) {
-  if (typeof value === 'string') return value.replaceAll('${key}', key)
+  if (typeof value === 'string') return fillTemplateVars(value, { key })
   if (Array.isArray(value)) return value.map((item) => fillTemplate(item, key))
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, fillTemplate(item, key)]))

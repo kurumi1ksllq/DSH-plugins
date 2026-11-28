@@ -24,6 +24,14 @@ test-only changes are exempt.
 
 见 dsh-inventory 0.15.0 条目;该修复位于 `lib/resolve.js` 的 `publicFields`。
 
+### dsh-websearch-failover 0.7.0 — 冷却合并写/模板美元注入/AUTH 收窄/retryAfter 上限/负余额(#271)
+
+**问题**(原始 #271,ralph round-02/15):并发搜索的 state 写是旧快照整体覆盖,面板刚清除的冷却被并发搜索"复活"(读改写未串行化);custom 适配器与 balance 的 `fillTemplate` 用 `replaceAll`,值里的 `$&`/`$'` 是替换模式可注入;`AUTH_RE` 对任意状态码的正文生效,5xx 页面带 "authentication" 字样就把提供方锁一整天;`retry_after: 999999999` 原样接受,可停用数年;余额 `remaining` 为负时原样进面板。
+
+**改法**:新增 `lib/template.mjs` 的 `fillTemplateVars`(回调式替换,无美元模式),core 与 balance 共用;state 写入改 `writeStateChanges`(读磁盘最新值→套用本次变更集→写回),search 的成功删除/失败冷却/过期清理与 `clearCooldown` 全部走变更集,长网络操作不再需要持锁;`AUTH_RE` 只在 401/403 路径生效;`parseRetryAfter` clamp 到 86400s;`normalizeBalance` 把负 remaining clamp 到 0。probe-bundle 的 MODULES 清单补 `template`。
+
+**验证**:新增 `test/websearch-271.test.mjs` 6 条反向验证(元字符原样输出、500 正文不判 auth、401/403 仍判、999999999→86400、负 remaining→0、合并写不复活删除),旧实现全红。
+
 
 ### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
 
@@ -908,7 +916,11 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 102 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+<<<<<<< HEAD
+> > > 本段现有 103 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+=======
+> > > 本段现有 101 个条目:其中 90 条已有对应 tag;7 条待打 tag(`dsh-websearch-failover@0.7.0`(#271)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+7+4=101。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+>>>>>>> 56411da (fix(websearch): 冷却合并写 + 模板美元注入 + AUTH 收窄 + retryAfter 上限 + 负余额(#271))
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
