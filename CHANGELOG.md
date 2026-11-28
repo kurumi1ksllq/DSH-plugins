@@ -12,6 +12,15 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.14.8 — plugin-sync.json 损坏时不再清零 repo/token(#288)
+
+**问题**(原始 #267):`lib/sync-state.js` 的 `readState` 读到坏状态文件(截断 / 非法 JSON / 顶层不是对象)时返回默认值,默认值随后又被 `withMachineId` 写回同一个文件,于是 `repo` 与 `token` 永久清零 —— token 只存在这个文件里,repo 丢了也不知道往哪同步。
+
+**修复**:读失败改走 `quarantineState`:先把原文件 rename 成 `<原文件名>.corrupt-<时间戳>` 备份,**再**返回默认值 + `corrupt: true`;该路径不写回原文件,机器 id 只在内存里铸。rename 失败只吞错,原文件留在原处、标记照旧。只有个别字段类型错的文件不算损坏(逐字段兜底后 repo/token 仍在),不动文件。`corrupt` 只作返回标记,不进状态文件。
+
+**验证**:新增 4 条(截断 JSON 备份逐字节相同、顶层非对象同样处理、单字段类型错不清零不留备份、rename 失败不崩且原文件不变),并把既有「garbage 文件」用例改为断言 `corrupt === true`。反向验证:改回「默认值覆盖」→ 4 条变红。只做读侧,原子写属 #290。
+
+
 ### dsh-inventory 0.14.7 — bootstrapRepoClone 补齐 mkdir/explainError,首次克隆不再抛 ReferenceError(#287)
 
 **问题**(原始 #266):`lib/sync-apply.js` 的 `bootstrapRepoClone`(无底座时的一次性 shallow clone)引用了两个未定义标识符:`await mkdir(...)`(文件里导入的是 `mkdirSync`)与 `explainError(...)`(从未定义)。新机器首次同步走自动克隆这条路必抛 `ReferenceError`,错误信息还不是可读的引导语。
@@ -877,7 +886,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 98 个条目:其中 90 条已有对应 tag;4 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+4+4=98。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+> > > 本段现有 99 个条目:其中 90 条已有对应 tag;5 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+5+4=99。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
