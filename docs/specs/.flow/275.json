@@ -1,0 +1,35 @@
+{
+  "issue": 275,
+  "grade": "standard",
+  "stage": "merge",
+  "updatedAt": "2026-11-28T20:27:34.183Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:三种绕过形态 + 不误伤用例",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "绿:选项取值跳过 + wrapper 剥壳 + GNU timeout",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "包测试 + 版本 + spec/.flow",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
