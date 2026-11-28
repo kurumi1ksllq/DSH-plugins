@@ -12,6 +12,14 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.14.5 — clone 传输的清单路径必须落在克隆根内(#286)
+
+**问题**(原始 #265):`lib/sync-remote.js` 的 `fetchViaClone` 用 `readFileSync(join(dir, path))` 读清单,而 `path` 来自用户配置。写 `../../etc/passwd` 或绝对路径就能读到克隆目录之外的文件;克隆内容里指向外部的符号链接同样能读出去。
+
+**修复**:新增 `clonePath(dir, rel)`,先按 `resolve` 判字面是否越界,再用 `realpath` 判软链解析后的真实路径是否仍在克隆根内。越界时 `fetchViaClone` 返回 `unsafePath: true`,`fetchManifestText` 立即报错返回 —— 不重试别的 ref、不降级到别的传输,也不让这个错误被说成「清单尚未发布」。
+
+**验证**:`test/sync-issue-286.test.mjs` 6 条,覆盖 `../x`、`../../etc/passwd`、`/etc/passwd`、软链外指四种拒绝 + 正常路径;反向验证已实测。
+
 ### dsh-credential-vault 0.6.6 — 错误面加固:畸形 iv/tag 不再泄露字段、残留暂存文件不再卡死轮换(issue-289 / #268)
 
 **背景**:#268 审查发现两处错误面问题。①`openEnvelope` 对畸形 iv/tag 抛原始 `TypeError`(`ERR_CRYPTO_INVALID_AUTH_TAG` 等),而本包的设计是「单一错误、无 oracle」——TypeError 泄露了「哪个字段先坏了」,可用于区分「密码错」与「密文损坏」。②`rotateKey` 用独占写 `vault.json.new`,上一次轮换中途退出留下的暂存文件让之后每次 rotate 都 `EEXIST` 崩溃,且不说明原因。
@@ -860,7 +868,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 96 个条目:其中 90 条已有对应 tag;2 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`);另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+2+4=96。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+> > > 本段现有 97 个条目:其中 90 条已有对应 tag;3 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+3+4=97。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
