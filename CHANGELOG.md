@@ -12,6 +12,15 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
+
+**问题**(原始 #270):两处关键配置直接覆盖写。`cordis.patch.yml` 决定宿主能不能起来,中断时被截断就是「宿主起不来」;`plugin-sync.json` 存仓库地址与 token,非原子写本身制造损坏,而且 `{ mode: 0o600 }` 只在创建时生效,已存在文件的权限不会被收紧。
+
+**改法**:新增 `lib/atomic-write.js` 的 `atomicWrite(path, data, { mode, fs })` —— 同目录临时文件 → `fchmod` → `rename` 覆盖,失败时删临时文件再抛原错;临时名带随机后缀,同毫秒并发不撞名。`writeState` 与 `writePatchEnabled` 改走它。
+
+**验证**:新增 `test/issue-290-atomic-write.test.mjs` 4 条(注入只让写失败的 fs,断言目标文件保持原内容且不留临时文件;已存在 0644 文件写入后权限纠正为 0600;`writeState` 部分更新不丢字段;`writePatchEnabled` 不留临时文件)。换回 `writeFileSync` 时对应断言变红。
+
+
 ### dsh-inventory 0.14.8 — plugin-sync.json 损坏时不再清零 repo/token(#288)
 
 **问题**(原始 #267):`lib/sync-state.js` 的 `readState` 读到坏状态文件(截断 / 非法 JSON / 顶层不是对象)时返回默认值,默认值随后又被 `withMachineId` 写回同一个文件,于是 `repo` 与 `token` 永久清零 —— token 只存在这个文件里,repo 丢了也不知道往哪同步。
@@ -886,7 +895,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 99 个条目:其中 90 条已有对应 tag;5 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+5+4=99。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+> > > 本段现有 100 个条目:其中 90 条已有对应 tag;6 条待打 tag(`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+6+4=100。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
