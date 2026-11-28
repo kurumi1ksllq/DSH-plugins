@@ -30,7 +30,7 @@ export async function branchesOf(repoDir) {
     [
       '-C', repoDir,
       'branch', '-a', '--no-color',
-      '--format=%(HEAD)%00%(refname:short)%00%(upstream:short)%00%(upstream:track)%00%(committerdate:relative)%00%(subject)',
+      '--format=%(HEAD)%00%(refname:short)%00%(upstream:short)%00%(upstream:track)%00%(committerdate:relative)%00%(subject)%00%(refname)',
     ],
     { allowFailure: true },
   )
@@ -39,7 +39,9 @@ export async function branchesOf(repoDir) {
     .split('\n')
     .filter((line) => line.length > 0)
     .map((line) => {
-      const [head = '', name = '', upstream = '', track = '', date = '', ...subject] = line.split('\0')
+      const [head = '', name = '', upstream = '', track = '', date = '', ...rest] = line.split('\0')
+      const refname = rest.pop() ?? ''
+      const subject = rest
       if (name.length === 0) return null
       const aheadMatch = /ahead (\d+)/.exec(track)
       const behindMatch = /behind (\d+)/.exec(track)
@@ -47,7 +49,10 @@ export async function branchesOf(repoDir) {
       return {
         name,
         current: head.trim() === '*',
-        remote: name.startsWith('remotes/'),
+        // %(refname) tells the truth: `refs/remotes/origin/main` vs `refs/heads/feature/x`.
+        // The old `name.startsWith('remotes/')` never fired because %(refname:short)
+        // prints remote-tracking branches as `origin/main` (#276 R3 F1).
+        remote: refname.startsWith('refs/remotes/'),
         upstream: upstream.length > 0 ? upstream : null,
         ahead: aheadMatch ? Number.parseInt(aheadMatch[1], 10) : null,
         behind: behindMatch ? Number.parseInt(behindMatch[1], 10) : null,
@@ -109,8 +114,15 @@ export async function statusOf(repoDir, opts = {}) {
   let conflicts = 0
   let total = 0
   const changes = []
+  // #276 R3 F3: counters live outside the truncated array — past maxChanges the
+  // old code counted only what was kept, and the panel's "3 staged" disagreed
+  // with its own dirty total.
+  let stagedCount = 0
+  let unstagedCount = 0
   const pushChange = (entry) => {
     total += 1
+    if (entry.kind === 'staged') stagedCount += 1
+    if (entry.kind === 'unstaged') unstagedCount += 1
     if (changes.length < maxChanges) changes.push(entry)
   }
 
@@ -179,8 +191,8 @@ export async function statusOf(repoDir, opts = {}) {
     changed,
     untracked,
     conflicts,
-    staged: changes.filter((c) => c.kind === 'staged').length,
-    unstaged: changes.filter((c) => c.kind === 'unstaged').length,
+    staged: stagedCount,
+    unstaged: unstagedCount,
     changes,
     changesTruncated: total > changes.length,
     changesTotal: total,

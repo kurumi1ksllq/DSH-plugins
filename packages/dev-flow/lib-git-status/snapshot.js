@@ -38,6 +38,12 @@ import { buildTaskBoard } from './task-board.js'
 import { pickWorkspace, sessionCwdOf } from './workspace.js'
 
 const CACHE_TTL_MS = 30_000
+/**
+ * #276 R3 F2: the cache is keyed by (Session, workspace) and sessions come and
+ * go; an unbounded Map leaked one payload per pair forever. Insertion-order LRU:
+ * on hit, re-insert to move the key to the newest end.
+ */
+export const CACHE_LIMIT = 32
 
 /** One entry per requested (Session id, resolved workspace) pair. */
 const cache = new Map()
@@ -111,10 +117,16 @@ export async function getSnapshot(opts = {}) {
 
   const hit = cache.get(key)
   if (!opts.force && hit !== undefined && Date.now() - hit.at < CACHE_TTL_MS) {
+    cache.delete(key)
+    cache.set(key, hit)
     return hit.payload
   }
   const payload = await buildSnapshot({ env, sessionCwd, workspace })
   cache.set(key, { at: Date.now(), payload })
+  while (cache.size > CACHE_LIMIT) {
+    const oldest = cache.keys().next().value
+    cache.delete(oldest)
+  }
   return payload
 }
 
