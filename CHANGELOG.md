@@ -9,7 +9,6 @@ into `pnpm verify`): **changing a bundle's code requires bumping its version**.
 A bundle whose shipped files changed after its last release tag fails the gate;
 test-only changes are exempt.
 
-
 ## Unreleased
 
 ### dsh-inventory 0.15.0 — 脱敏口径统一 + RegExp 注入修复(#269 #274)
@@ -24,6 +23,13 @@ test-only changes are exempt.
 
 见 dsh-inventory 0.15.0 条目;该修复位于 `lib/resolve.js` 的 `publicFields`。
 
+### dsh-inventory 0.15.1 — skill-toggle 混合换行修复 + 行尾注释保留(#272)
+
+**问题**(原始 #272,ralph round-17):`splitFrontmatter` 给整个块选一个 EOL 再 split,混合换行文件(Windows 编辑器改过几行)把相邻两行并成一行——disable 时旧 flag 没删、新 flag 又追加(重复),enable 时 splice 把下一行一起吞掉;重写 flag 行时行尾注释被丢。写入是 `writeFileSync` 非原子。
+
+**改法**:逐行保留各自的行结束符(`{text, eol}`),拼回时逐行恢复;重写 flag 行只规范值部分,注释原样接回;`setSkillEnabled` 改走 #270 的 `atomicWrite`。`isSkillDisabled` 同步适配行对象。
+
+**验证**:新增 `test/skill-toggle-272.test.mjs` 5 条(混合换行 disable/enable、纯 LF enable 回归、注释保留、原子写无 .tmp 残留),旧实现下 3 条红。
 
 ### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
 
@@ -908,7 +914,11 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **en 接线源码护栏**:copy.test 钉死 governor-apply 15 处 settings.copyLocale 实参(删任一即红)。
 - **en.softStopTail** 补「用中文总结」约定(en 与 zh 语义对齐)。
 
-> > > 本段现有 102 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+<<<<<<< HEAD
+> > > 本段现有 103 个条目:其中 90 条已有对应 tag;8 条待打 tag(`dsh-inventory@0.15.0`(#269)、`dsh-credential-vault@0.6.7`(#269)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+8+4=102。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+=======
+> > > 本段现有 101 个条目:其中 90 条已有对应 tag;7 条待打 tag(`dsh-inventory@0.15.1`(#272)、`dsh-task-dispatcher@0.9.5`(#279)、`dsh-skill-surface@0.1.0`、`dsh-inventory@0.14.5`(#286)、`dsh-inventory@0.14.7`(#287)、`dsh-inventory@0.14.8`(#288)、`dsh-inventory@0.14.9`(#290));另有 3 条「仓库级」条目不带版本号,本就不该有 tag(含 #279 的「ecc-agent-presets 包已移除」)。90+7+4=101。计数由脚本对 Unreleased 段逐条 `### ` 标题与 `git tag -l` 比对得出(2026-11-25 建立,#279 按同口径人工复核更新,2026-11-27),不手算。待下一次统一归档至 History 段。
+>>>>>>> 18fd515 (fix(inventory): skill-toggle 混合换行不再重复写入/吞行,行尾注释保留(#272))
 
 ### dsh-deep-ptc-mode 1.11.0 — governor locale 化:设置双字典/模型文案抽字典/copyLocale(#132,T4.ptc)
 
