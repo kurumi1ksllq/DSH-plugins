@@ -10,12 +10,19 @@
 | 来源插件 | 段名 / 通道 | order | 内容 |
 |---|---|---|---|
 | `dsh-deep-ptc-mode` | `⓪ 命令执行纪律`(systemPrompt.context) | 20000 | 命令执行九条:不盲等、增长型标量、僵死判定、PID 落盘、核验退出码、重试上限、宿主进程不重启 |
-| `dsh-deep-ptc-mode` | `deep-ptc:reachability` | 10195 | 可达性说明 |
+| `dsh-deep-ptc-mode` | `deep-ptc:execution-environment` | 10190 | 执行环境(WSL / PowerShell / zsh / bash) |
 | `dsh-deep-ptc-mode` | `deep-ptc:tool-compatibility` | 10194 | 工具兼容与恢复 |
-| `dsh-deep-ptc-mode` | `deep-ptc:environment` | — | 执行环境(WSL / PowerShell / zsh / bash) |
+| `dsh-deep-ptc-mode` | `deep-ptc:reachability` | 10195 | 可达性说明 |
+| `dsh-inventory` | `demo:prompt-inject`(section,`interpolate: false`) | 3500 | 工具管理页「提示词注入」分段里用户自己编辑的文本;默认段名/order 可被 profile 的 patch 覆盖 |
+| `dsh-skill-surface` | `dsh:skill-surface-handoff`(section) | 20100 | 技能目录与加载协议(仅对**没有**官方 skill 工具的 agent 出现) |
+| `dsh-skill-surface` | `dsh:skill-surface-fallback-hint`(context) | 21100 | 领域触发提示:开工时点名相关技能 |
+| `dsh-credential-vault` | `dsh-credential-vault:pointer`(context,`required: true`) | 20900 | 凭据指针:告诉 agent 用 `credential` 工具按名取用,**不注入明文** |
 | `dsh-task-dispatcher` | `dsh:auto-delegation-discipline` | 21000 | 见下「二」 |
-| `dsh-skill-surface` | 技能发现段 | — | 技能目录与加载协议 |
-| `dev-flow` | 工程流程契约 | — | issue → 分支 → TDD → PR → CI → 双轴 review → 合并 |
+| `dev-flow` | `dev-flow:flow-contract`(context,`required: true`) | 21050 | issue → 分支 → TDD → PR → CI → 双轴 review → 合并 |
+
+order 只决定拼接顺序(数值小的在前),不是唯一性约束。**以上为代码里的默认值**;profile 的 `cordis.patch.yml` 可覆盖 `demo:prompt-inject` 的段名与 order。
+
+> **本机实况(2026-11-29,#314 复核)**:表里每一行都要 profile 真的 link 并列入 `dsh.profile.bundles` 才会出现。全仓会注入系统提示词的包共 6 个(deep-ptc / inventory / skill-surface / vault / dev-flow / task-dispatcher);`dsh-websearch-failover` 只注册工具与面板,不注入。当时 `/root/.dsh/profiles/web` 唯独 **`dsh-task-dispatcher` 未装**,所以下面「二」那段当时并不在本机上下文里——换机器时以 profile 实况为准,不要直接以本表为实况。
 
 ## 二、`dsh-task-dispatcher` 注入段包含什么(#211 补齐后)
 

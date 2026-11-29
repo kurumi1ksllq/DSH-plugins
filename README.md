@@ -12,6 +12,7 @@
 - [docs/README.md](docs/README.md) — 文档地图：哪些是现行文档、哪些是历史 spec。
 - [docs/update-scheme.md](docs/update-scheme.md) — 插件可靠更新方案与运行时机制。
 - [docs/update-checkout.md](docs/update-checkout.md) — 权威 checkout 统一的执行记录。
+- [docs/prompt-injection-inventory.md](docs/prompt-injection-inventory.md) — 换机器后 agent 应收到哪些插件注入的提示词(哪条该写在哪里)。
 
 | 目录 | 包名 | 在 DSH 里做什么 |
 | --- | --- | --- |
@@ -46,7 +47,7 @@ cd ~/DSH-plugins && pnpm install
   "dev-flow": "link:/path/to/DSH-plugins/packages/dev-flow",
   "dsh-deep-ptc-mode": "link:/path/to/DSH-plugins/packages/dsh-deep-ptc-mode",
   "dsh-task-dispatcher": "link:/path/to/DSH-plugins/packages/dsh-task-dispatcher",
-  "dsh-skill-surface": "link:/path/to/DSH-plugins/packages/dsh-skill-surface",
+  "dsh-skill-surface": "link:/path/to/DSH-plugins/packages/dsh-skill-surface"
 }
 ```
 
@@ -64,7 +65,7 @@ cd ~/DSH-plugins && pnpm install
       "dev-flow",
       "dsh-deep-ptc-mode",
       "dsh-task-dispatcher",
-      "dsh-skill-surface",
+      "dsh-skill-surface"
     ]
   }
 }
