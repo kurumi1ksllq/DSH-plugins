@@ -1,8 +1,8 @@
 {
   "issue": 226,
   "grade": "standard",
-  "stage": "review",
-  "updatedAt": "2026-11-18T17:52:58.342Z",
+  "stage": "done",
+  "updatedAt": "2026-11-29T04:46:52.620Z",
   "tickets": [
     {
       "id": 1,
@@ -12,7 +12,7 @@
     {
       "id": 2,
       "title": "ecc bundle 哨兵测试反转 + README + 升版",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 3,
@@ -23,13 +23,13 @@
   "ci": {
     "run": 1,
     "max": 2,
-    "status": "unknown"
+    "status": "green"
   },
   "review": {
-    "state": "running",
+    "state": "done",
     "axes": 2
   },
   "merge": {
-    "authorized": false
+    "authorized": true
   }
 }

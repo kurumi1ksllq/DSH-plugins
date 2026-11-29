@@ -1,8 +1,8 @@
 {
   "issue": 201,
   "grade": "trivial",
-  "stage": "merge",
-  "updatedAt": "2026-11-13T09:32:28.330Z",
+  "stage": "done",
+  "updatedAt": "2026-11-29T04:46:52.611Z",
   "tickets": [
     {
       "id": 1,
@@ -28,5 +28,8 @@
   "review": {
     "state": "done",
     "axes": 2
+  },
+  "merge": {
+    "authorized": true
   }
 }

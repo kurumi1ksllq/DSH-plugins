@@ -1,0 +1,55 @@
+{
+  "issue": 314,
+  "grade": "standard",
+  "stage": "merge",
+  "updatedAt": "2026-11-29T05:00:54.214Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "契约红测试:Unreleased 归档(Unreleased 无 ### 条目)",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "CHANGELOG 归档 114 条至 History + 归档说明",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "校准块刷新(update-checkout/update-scheme)",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "prompt-injection-inventory 补 vault 行与 order",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "根 README 文档地图/尾逗号 + AGENTS 目录速览行",
+      "state": "done"
+    },
+    {
+      "id": 6,
+      "title": ".flow 16 张僵尸卡清理(补 PR 号留证)",
+      "state": "done"
+    },
+    {
+      "id": 7,
+      "title": "全量四件套 + PR",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

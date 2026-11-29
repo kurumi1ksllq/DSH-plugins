@@ -91,6 +91,7 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 | `docs/specs/.flow/` | 任务板状态文件（运行时状态，随分支走） |
 | `docs/update-checkout.md` | 权威 checkout 统一方案的执行记录（已执行完成，带现状校准块） |
 | `docs/update-scheme.md` | 插件可靠更新方案（调查结论与运行时机制，带现状校准块） |
+| `docs/prompt-injection-inventory.md` | 换机器后 agent 应收到哪些插件注入的提示词；哪条该由插件自带、哪条不该依赖全局 AGENTS.md |
 | `scripts/` | 打包校验脚本，`pnpm verify` 调它们 |
 | `test/` | 仓库级文档契约测试 |
 | `docs/README.md` | 文档地图：现行文档与历史 spec 的边界 |

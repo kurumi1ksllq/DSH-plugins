@@ -1,18 +1,18 @@
 # D1 — 统一权威 checkout(运维方案)
 
-> **现状校准（2026-11-11,main @ 9efbf72）**：本方案**已执行完成**,下文保留为执行当时的原始记录。
+> **现状校准(2026-11-29,main @ f786399)**:本方案**已执行完成**,下文保留为执行当时的原始记录。
 >
-> - profile `/root/.dsh/profiles/web` 的本仓库 `link:`(#279 起 **7 条**)全部指向 `/root/DSH-plugins`:
->   `dev-flow`、`dsh-credential-vault`、`dsh-deep-ptc-mode`、`dsh-inventory`、`dsh-task-dispatcher`、`dsh-websearch-failover`、`dsh-skill-surface`。
-> - `node scripts/check-profile.mjs` 在本 worktree 会把它们报成「loads from a DIFFERENT checkout」(link 指向主 checkout),这是预期;在主 checkout 里跑应为 `profile ok: 7 linked bundle(s)`(#279 起)、0 条该告警。
+> - profile `/root/.dsh/profiles/web` 的本仓库 `link:` 全部指向 `/root/DSH-plugins`(#314 复核):`dev-flow`、`dsh-credential-vault`、`dsh-deep-ptc-mode`、`dsh-inventory`、`dsh-skill-surface`、`dsh-websearch-failover`。
+>   **`dsh-task-dispatcher` 已不在本机 profile 的 dependencies 与 `dsh.profile.bundles` 里**(node_modules 中亦无残留),所以本机不加载它;仓库仍照常发布该 bundle。恢复它只需把它加回这两处再 `pnpm install`。
+> - 复核命令:`HOME=/root node scripts/check-profile.mjs --profile web` → 末尾 `profile ok` 行给出实际 link 数、0 条 DIFFERENT-checkout 告警(`dsh-task-dispatcher` 不在 profile 里,故不参与比对)。另有一条 `info`:非本仓库的 `@michengai/dsh-agency-agents-fork` 也从本地 link 加载。
+> - `HOME=/root node scripts/update.mjs plan`:本仓库被 profile 引用的包全报 `/root/DSH-plugins`(输出首行 `checkout /root/DSH-plugins: N local package(s)`),不再出现第二个 checkout。
+> - 运行时 DSH **0.2.2-rc.5**(`/opt/dsh-runtime/dshcli`)。profile 声明的 registry 依赖:**`@deepseek-ai/dsh-mcp-client@0.2.2-rc.1`**、`dsh-context@0.84.1`、`@wxg-prc-cpg/browser-skill-dsh-plugin@0.4.2`;另加本地 link 的 `@michengai/dsh-agency-agents-fork@1.4.1`。`dsh-tool-search` 本机已不装(旧记录里的 0.1.10 作废)。
+> - 旧 checkout `/root/dsh-workspace/DSH-plugins` **已确认不存在**(#314 实测);`/root/dsh-workspace` 目录本身仍留有运维脚本与日志,与本仓库无关。
 > - 当时 `ecc-agent-presets` 只 link 未列入 `dsh.profile.bundles`(不加载),2026-11-11 曾由用户启用;**#279(2026-11-27)起随包整体移除**,现存 7 个本仓库 bundle。
-> - `node scripts/update.mjs plan` 会把本地包(#279 起 7 个)全部报 `/root/DSH-plugins`。
-> - 运行时 DSH `0.2.2-rc.1`;registry 4 个:`@deepseek-ai/dsh-mcp-client@0.2.2-rc.1`、`dsh-context@0.83.0`、`dsh-tool-search@0.1.10`、`@wxg-prc-cpg/browser-skill-dsh-plugin@0.4.2`。
-> - 旧 checkout `/root/dsh-workspace/DSH-plugins` 已不再被任何被加载的包引用;**目录本身尚未退役**(移动前先确认脚本不再引用)。
 > - 正文里的 `dsh-ctx-guard`、`@local/dsh-prompt-inject`、`dsh-git-status` 是当时记录的包,现已删除或并入其他包。
 > - 阶段 3(重启)以 Web GUI 插件页的实际 `active` 数为准——本文不做断言。
 
-- 状态:**已执行完成(2026-11-11 复核)**——原文状态为「待批准」,现已作废。
+- 状态:**已执行完成(2026-11-29 复核)**——原文状态为「待批准」,现已作废。
 - 关联:`docs/update-scheme.md` §4.4、决策点 D1。
 - 前置结论:**未经你明确同意,不重启 DSH**。
 

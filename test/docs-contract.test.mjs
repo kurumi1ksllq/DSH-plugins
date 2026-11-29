@@ -560,18 +560,35 @@ function unreleasedSection(changelog) {
   return changelog.slice(start, next === -1 ? changelog.length : next)
 }
 
-test('the CHANGELOG Unreleased section carries every current package version as an entry', () => {
-  const unreleased = unreleasedSection(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'))
+// (#314, 2026-11-29) The Unreleased section is archived to History in batches:
+// after an archival pass the current versions live under `## History`, so
+// requiring them inside Unreleased turned the contract red on every archival.
+// Presence is now checked file-wide; the Unreleased/History split stays guarded
+// by the single-section and note-count tests below, and each archival pass must
+// leave an 归档说明 marker at the top of History.
+test('the CHANGELOG documents every current package version as an entry', () => {
+  const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
   const missing = []
   for (const dir of packageDirs()) {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8'))
     const heading = new RegExp(`^### ${pkg.name} ${pkg.version.replace(/\\./g, '\\.')}(?![\\w.])`, 'm')
-    if (!heading.test(unreleased)) missing.push(`${pkg.name} ${pkg.version}`)
+    if (!heading.test(changelog)) missing.push(`${pkg.name} ${pkg.version}`)
   }
   assert.deepEqual(
     missing,
     [],
-    `CHANGELOG Unreleased must state every current package version as an entry: ${missing.join('; ')}`,
+    `CHANGELOG must state every current package version as an entry: ${missing.join('; ')}`,
+  )
+})
+
+test('the 2026-11-29 archival batch is recorded at the top of History (#314)', () => {
+  const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+  const historyAt = changelog.indexOf('## History')
+  assert.ok(historyAt > -1, 'CHANGELOG must carry a History section')
+  assert.match(
+    changelog.slice(historyAt),
+    /归档说明\(2026-11-29,#314\)[^\n]*114 条/,
+    'History must open with the #314 archival note naming the batch size',
   )
 })
 
