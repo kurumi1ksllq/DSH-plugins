@@ -484,6 +484,13 @@ export async function syncApply({ snapshot, state = readState(), selection, opti
     // repository clone from this instead of dead-ending on repo sources.
     repoUrl: fetched.manifest.repoUrl,
     gitBin: options.gitBin,
+    // #306: these three used to be dropped here. `skillRoot` silently fell back
+    // to the REAL ~/.agents/skills (so callers could not isolate the link step),
+    // `overwrite` could not reach the vault conflict check, and `env` could not
+    // be injected for the same reason.
+    skillRoot: options.skillRoot,
+    overwrite: options.overwrite,
+    env: options.env,
   })
   if (applied.ok === true) {
     const now = typeof options.now === 'function'
