@@ -11,6 +11,14 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-credential-vault 0.6.8 — 提示索引按文件时间戳缓存(#277 R14 F2)
+
+**问题**(ralph round-14):system-prompt 的 `text()` 在**每次装配**时调用 `store.listMeta()`,而它每次都重新读 `vault.json` + JSON.parse + 全量排序。deep-ptc 会话的提示每轮装配(~90 KB),即每轮一次同步读盘,而索引只在用户改保险库时才变。
+
+**修法**:`listMeta()` 按 `(mtimeMs, size)` 记忆化——未变的保险库只花一次 `stat`,改过的(哪怕条目数不变)下次调用立即可见。新增只读诊断字段 `store.stats.listMetaReads`,让调用方可证「装配不再逐轮重解析」。
+
+**验证**:`issue-277-r14f2-listmeta-cache.test.mjs` 6 条;其中读盘计数一条在禁用缓存时变红(已实测)。vault 包全量 250/250 绿。
+
 ### dsh-inventory 0.15.3 — 会话日志撕裂尾帧拒绝(#277 R13 F2)
 
 **问题**(ralph round-13,`readSessionEvents` 截断尾帧):崩溃中断的追加会让会话日志尾帧残缺;zstd 对轻度截断还会"成功"解出变短文本(实测 node 24:剪 2 字节 → 解出少 1 字节的半行)。旧实现把这两种情况都静默吞掉,半行进入事件解析,半写事件被当作真数据。
@@ -1079,7 +1087,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 
 
-> 本段现有 110 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
+> 本段现有 111 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
 
 ## History
 

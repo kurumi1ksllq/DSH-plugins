@@ -2,7 +2,7 @@
   "issue": 277,
   "grade": "standard",
   "stage": "review",
-  "updatedAt": "2026-11-29T01:51:40.143Z",
+  "updatedAt": "2026-11-29T01:59:46.647Z",
   "tickets": [
     {
       "id": 1,
@@ -22,7 +22,7 @@
     {
       "id": 4,
       "title": "R14 F2:hint section 缓存 vault 索引",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 5,
