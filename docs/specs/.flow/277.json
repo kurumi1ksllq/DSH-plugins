@@ -2,7 +2,7 @@
   "issue": 277,
   "grade": "standard",
   "stage": "review",
-  "updatedAt": "2026-11-29T01:59:46.647Z",
+  "updatedAt": "2026-11-29T02:08:35.395Z",
   "tickets": [
     {
       "id": 1,
@@ -27,12 +27,12 @@
     {
       "id": 5,
       "title": "R18 F1:shared roots 只扫一次(已做,复测)",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 6,
       "title": "R18 F2:MCP 声明来源父目录时标注 declaredFrom",
-      "state": "todo"
+      "state": "done"
     }
   ],
   "ci": {

@@ -128,7 +128,10 @@ function scanGroup(roots, scan) {
  * Read the MCP declaration of one workspace directory.
  * @param {string} dir absolute workspace directory
  * @param {{serverNameSuffix?: string}} [options]
- * @returns {{status: 'ok'|'missing'|'invalid', file: string|null, servers: object[], error?: string}}
+ * @returns {{status: 'ok'|'missing'|'invalid', file: string|null, servers: object[], error?: string,
+ *   declaredIn: string|null, inherited: boolean}}
+ *   `declaredIn` is the directory that actually holds the declaration — not
+ *   necessarily the workspace, because the search walks up (#277 R18 F2).
  */
 export function readWorkspaceMcp(dir, { serverNameSuffix = '' } = {}) {
   let plan
@@ -137,6 +140,14 @@ export function readWorkspaceMcp(dir, { serverNameSuffix = '' } = {}) {
   } catch (error) {
     return { status: 'invalid', file: null, servers: [], error: String(error?.message ?? error) }
   }
+  // #277 R18 F2: planMount walks UP, so a workspace with no declaration of its
+  // own is shown a parent directory's servers. Presenting that as the
+  // workspace's own declaration is a lie the user cannot see through; carry
+  // the declaring directory and whether it was inherited.
+  const origin = {
+    declaredIn: plan.root ?? null,
+    inherited: plan.root !== undefined && plan.root !== normalizeDir(dir),
+  }
   if (plan.mount === true) {
     const servers = Object.entries(plan.servers).map(([name, config]) => ({
       name,
@@ -144,13 +155,15 @@ export function readWorkspaceMcp(dir, { serverNameSuffix = '' } = {}) {
       transport: config.transport,
       detail: config.transport === 'stdio' ? config.command : config.url,
     }))
-    return { status: 'ok', file: plan.file ?? null, servers }
+    return { status: 'ok', file: plan.file ?? null, servers, ...origin }
   }
   // A valid declaration with zero entries reads as an empty "ok", not a parse
   // failure: the file exists and says "this workspace declares nothing" (#74).
-  if (plan.empty === true) return { status: 'ok', file: plan.file ?? null, servers: [] }
-  if (plan.file === undefined) return { status: 'missing', file: null, servers: [] }
-  return { status: 'invalid', file: plan.file, servers: [], error: plan.reason }
+  if (plan.empty === true) return { status: 'ok', file: plan.file ?? null, servers: [], ...origin }
+  if (plan.file === undefined) {
+    return { status: 'missing', file: null, servers: [], declaredIn: null, inherited: false }
+  }
+  return { status: 'invalid', file: plan.file, servers: [], error: plan.reason, ...origin }
 }
 
 /**
@@ -222,11 +235,22 @@ export function collectWorkspaces({
   }
 
   const workspaces = []
+  // #277 R18 F1: DSH resolves a project root as the nearest .git ancestor, so
+  // several workspaces nested in ONE repository resolve to the SAME roots.
+  // Scanning them per workspace made a machine with N worktrees of one repo pay
+  // N times for identical directories. Cache by resolved project root.
+  const projectScanCache = new Map()
   for (const row of rows) {
     const dir = row.path
     const available = existsSync(dir)
     const mcp = readWorkspaceMcp(dir, { serverNameSuffix })
-    const project = scanGroup(projectSkillRoots(dir), scan)
+    const roots = projectSkillRoots(dir)
+    const projectKey = roots[0]?.dir ?? dir
+    let project = projectScanCache.get(projectKey)
+    if (project === undefined) {
+      project = scanGroup(roots, scan)
+      projectScanCache.set(projectKey, project)
+    }
     const projectCount = project.reduce((sum, group) => sum + group.skills.length, 0)
     workspaces.push({
       id: row.id,
