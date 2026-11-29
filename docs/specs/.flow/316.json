@@ -1,8 +1,8 @@
 {
   "issue": 316,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-11-29T06:31:55.063Z",
+  "stage": "merge",
+  "updatedAt": "2026-11-29T06:51:36.270Z",
   "tickets": [
     {
       "id": 1,
@@ -27,16 +27,16 @@
     {
       "id": 5,
       "title": "全量四件套 + PR",
-      "state": "green"
+      "state": "done"
     }
   ],
   "ci": {
     "run": 0,
     "max": 2,
-    "status": "unknown"
+    "status": "green"
   },
   "review": {
-    "state": "not-started",
+    "state": "done",
     "axes": 2
   },
   "merge": {

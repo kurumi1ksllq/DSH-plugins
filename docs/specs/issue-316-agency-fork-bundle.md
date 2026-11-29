@@ -28,4 +28,7 @@ grade: **standard**(新 bundle + 计数契约全量 + 脚本接线)
 
 ## 变更
 
-(留空)
+### 变更 1(实现中):fork 内 docs/ 与配置文件的取舍
+
+**变更点**:fork 自带的 `docs/`(交接/迭代记录)、`docs/specs/`(fork-flow 状态)与 `.npmrc`、`vitest.config.ts`、`playwright.config.ts` 不入仓;根 .gitignore 的 `providers.json` 恰好也排除 fork 的同名残留。
+**理由**:fork 自己的 .gitignore 就声明「交接与迭代文档只留本机」;vitest/playwright 配置属于被裁剪的测试栈(无依赖可跑);.npmrc 为空文件。共 924 文件入仓 vs 复制 928,差 4 个 + 2 个显式排除(pnpm-workspace.yaml/pnpm-lock.yaml),全部有意。
