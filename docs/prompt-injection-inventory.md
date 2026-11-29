@@ -19,10 +19,14 @@
 | `dsh-credential-vault` | `dsh-credential-vault:pointer`(context,`required: true`) | 20900 | 凭据指针:告诉 agent 用 `credential` 工具按名取用,**不注入明文** |
 | `dsh-task-dispatcher` | `dsh:auto-delegation-discipline` | 21000 | 见下「二」 |
 | `dev-flow` | `dev-flow:flow-contract`(context,`required: true`) | 21050 | issue → 分支 → TDD → PR → CI → 双轴 review → 合并 |
+| `@michengai/dsh-agency-agents-fork` | `agency:discipline`(section) | 116 | 全局拆解纪律(从 dsh-task-dispatcher 移植,逐条改写为 summon_expert 词汇) |
+| `@michengai/dsh-agency-agents-fork` | `agency:experts`(section) | 117 | 专家目录与召唤说明 |
+| `@michengai/dsh-agency-agents-fork` | `agency:teams`(section) | 118 | 团队协作说明 |
+| `@michengai/dsh-agency-agents-fork` | persona 前缀段(子代理) | getSectionOrder | 专家被派出时的 persona 注入(仅子代理上下文) |
 
 order 只决定拼接顺序(数值小的在前),不是唯一性约束。**以上为代码里的默认值**;profile 的 `cordis.patch.yml` 可覆盖 `demo:prompt-inject` 的段名与 order。
 
-> **本机实况(2026-11-29,#314 复核)**:表里每一行都要 profile 真的 link 并列入 `dsh.profile.bundles` 才会出现。全仓会注入系统提示词的包共 6 个(deep-ptc / inventory / skill-surface / vault / dev-flow / task-dispatcher);`dsh-websearch-failover` 只注册工具与面板,不注入。当时 `/root/.dsh/profiles/web` 唯独 **`dsh-task-dispatcher` 未装**,所以下面「二」那段当时并不在本机上下文里——换机器时以 profile 实况为准,不要直接以本表为实况。
+> **本机实况(2026-11-29,#314 复核)**:表里每一行都要 profile 真的 link 并列入 `dsh.profile.bundles` 才会出现。全仓会注入系统提示词的包共 7 个(deep-ptc / inventory / skill-surface / vault / dev-flow / task-dispatcher / agency-fork);`dsh-websearch-failover` 只注册工具与面板,不注入。当时 `/root/.dsh/profiles/web` 唯独 **`dsh-task-dispatcher` 未装**,所以下面「二」那段当时并不在本机上下文里——换机器时以 profile 实况为准,不要直接以本表为实况。
 
 ## 二、`dsh-task-dispatcher` 注入段包含什么(#211 补齐后)
 

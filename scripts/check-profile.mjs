@@ -45,6 +45,7 @@ const SHIPPED = new Map([
   ['dsh-websearch-failover', 'packages/dsh-websearch-failover'],
   ['dsh-task-dispatcher', 'packages/dsh-task-dispatcher'],
   ['dsh-skill-surface', 'packages/dsh-skill-surface'],
+  ['@michengai/dsh-agency-agents-fork', 'packages/dsh-agency-agents-fork'],
 ])
 
 function parseArgs(argv) {

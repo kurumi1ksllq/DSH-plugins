@@ -1,0 +1,45 @@
+{
+  "issue": 316,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-11-29T06:09:08.268Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "红:EXPECTED/SHIPPED +1 的测试与冒烟测试先红",
+      "state": "green"
+    },
+    {
+      "id": 2,
+      "title": "复制 fork 内容并裁 package.json(devDeps 空、test 改冒烟)",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "接线:verify-packages EXPECTED + check-profile SHIPPED + lockfile",
+      "state": "green"
+    },
+    {
+      "id": 4,
+      "title": "计数契约七→八:README/AGENTS/根pkg/CHANGELOG头/注入清单 + CHANGELOG 1.4.1 条目",
+      "state": "todo"
+    },
+    {
+      "id": 5,
+      "title": "全量四件套 + PR",
+      "state": "todo"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "unknown"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

@@ -79,7 +79,7 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 
 | 路径 | 内容 |
 | --- | --- |
-| `packages/*` | 七个可独立 `link:` 的 bundle，各自有 `package.json` / `cordis.patch.yml` / 版本号 / 测试 |
+| `packages/*` | 八个可独立 `link:` 的 bundle，各自有 `package.json` / `cordis.patch.yml` / 版本号 / 测试 |
 | `packages/dev-flow` | 开发流程规则源 `FLOW.md` + 常驻注入的流程图契约 + 任务板面板（读 `.flow` 状态） |
 | `packages/dsh-inventory` | 工具管理页（凭据 / 搜索提供方 / 提示词三个分段） |
 | `packages/dsh-credential-vault` | 凭据保险库（AES-256-GCM 存储 + `credential` 工具 + 管理 API） |
@@ -87,6 +87,7 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 | `packages/dsh-deep-ptc-mode` | 深度 PTC 会话模式 + 失速治理双引擎（含 Git Bash 替换） |
 | `packages/dsh-task-dispatcher` | 任务调度器:委派纪律 + 子 agent 路由表 runtime-context 注入(Lead/teammate 同效) |
 | `packages/dsh-skill-surface` | 只把官方 skill 发现器(provider)补挂到宿主平面;加载器由本包自带且仅对没有官方 skill 的 agent 可见,并支持委派时 `skills: a,b` 点名注入 |
+| `packages/dsh-agency-agents-fork` | Agency Agents 本地化 fork(上游 MichengAI/dsh-agency-agents):331 名专家 + 允许下派(maxDepth 3)+ 拆解纪律段;devDeps 裁剪,lib 为上游构建产物,冒烟测试守护 |
 | `docs/specs/` | 每个 issue 的 spec（开工前落盘，agent 自定，用户可复核） |
 | `docs/specs/.flow/` | 任务板状态文件（运行时状态，随分支走） |
 | `docs/update-checkout.md` | 权威 checkout 统一方案的执行记录（已执行完成，带现状校准块） |
@@ -108,6 +109,6 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 
 ## 注意
 
-- 根 `package.json` 不声明 `dsh.bundle`，否则它会变成第八个 bundle
+- 根 `package.json` 不声明 `dsh.bundle`，否则它会变成第九个 bundle
 - 各包的包名、行 id、`cordis.patch.yml` 里的 `- id:` 一律不动，DSH 靠这些识别插件
 - **未经用户明确批准，严禁重启 DSH 进程**（详见全局 `~/.dsh/AGENTS.md`）

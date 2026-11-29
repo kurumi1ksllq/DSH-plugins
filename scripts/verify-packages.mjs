@@ -46,6 +46,7 @@ const EXPECTED = [
   ['dsh-websearch-failover', 'dsh-websearch-failover'],
   ['dsh-task-dispatcher', 'dsh-task-dispatcher'],
   ['dsh-skill-surface', 'dsh-skill-surface'],
+  ['@michengai/dsh-agency-agents-fork', 'dsh-agency-agents-fork'],
 ]
 
 function readJson(file) {
