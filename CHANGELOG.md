@@ -11,6 +11,21 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-deep-ptc-mode 1.19.1 — escapeRegExp 单源(#278 C 项)
+
+**问题**(ralph round-20 的系统性归纳 C 项):`sleep-lint.mjs` 与 `official-names.mjs` 各有一份**逐字相同**的 `escapeRegExp`。两处都拿工具名构造 RegExp,而工具名可含 `(` / `[` / `*` —— 正是 #274 在 inventory 修过的那类缺陷。两份实现意味着修一次只修一半。
+
+**修法**:抽 `lib/regex-escape.mjs` 单源,两处改为 import;非字符串入参抛 `TypeError`(以前会被 `String()` 静默转成能匹配 "undefined" 的模式)。
+
+**验证**:`regex-escape.test.mjs` 4 条契约(元字符逐字匹配、`a.c` 不匹配 `abc`、字符类内 `-`/`]` 仍字面、非字符串拒绝);deep-ptc 全量 230/230 绿。
+
+**#278 其余各项的处置(结论:不抽)**
+按 issue 自己的原则「先让至少两处真的用上,不要提前抽象」逐项核实:
+- **A 原子写**:inventory 已抽成 `atomic-write.js` 并被 3 处使用(#290);vault 2 处、websearch 2 处各在自己的包内,跨包 import 会把两个独立发布的 bundle 耦死。
+- **C fillTemplate**:websearch 已单源(#274)。
+- **E resolveInsideRoot**:全仓只有 1 处真实需要(#265/#286 已就地修),不满足「两处」。
+- **F withTimeout**:三处语义确实不同——`withTimeoutAbort` 要把 abort 传到 socket、`sync-publish` 是纯 race、`gate` 是回调+clear+unref。强行统一会改变行为,不做。
+
 ### dsh-inventory 0.15.5 — 工作区视图:共享项目根只扫一次 + 继承声明标注来源(#277 R18 F1/F2)
 
 **问题 A(R18 F1,中·性能)**:DSH 把 project root 解析为最近的 `.git` 祖先,所以同一仓库下的多个工作区(worktree)解析出**完全相同**的 project skill roots。`collectWorkspaces` 却按工作区逐个扫描:一个仓库 5 个 worktree 就把同样的目录扫 5 遍。实测两工作区同一根时扫描次数为 4(2 工作区 × 2 roots),正确应为 2。
@@ -1097,7 +1112,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 
 
-> 本段现有 112 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
+> 本段现有 113 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
 
 ## History
 
