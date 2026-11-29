@@ -6,12 +6,12 @@ import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { resolveHost } from './host.mjs';
+import { escapeRegExp } from './regex-escape.mjs';
 
 export const OFFICIAL_SCOPE = '@deepseek-ai/';
 const OWN_PACKAGE = 'dsh-deep-ptc-mode';
 const REFRESH_MS = 1000;
 const DECLARED = /(?:defineTool|tools\.register)\(\{\s*name:\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))/gu;
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 function identifierValue(source, identifier) {
   const id = escapeRegExp(identifier);

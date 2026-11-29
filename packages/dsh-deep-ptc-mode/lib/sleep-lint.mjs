@@ -1,6 +1,8 @@
 // Static checks for waiting written into commands or run_code programs. Only a real pause counts: text in
 // strings, comments and arguments is not one. A pause whose length cannot be read is allowed, because the
 // runtime still bounds it: foreground commands move to the background and programs have a deadline.
+import { escapeRegExp } from './regex-escape.mjs';
+
 export const MAX_PAUSE_SECONDS = 5;
 
 const UNIT_SECONDS = { '': 1, s: 1, m: 60, h: 3600, d: 86400 };
@@ -358,7 +360,6 @@ function callArguments(source, open) {
   return undefined;
 }
 
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 // The value of a number, a named constant or a product of those; undefined when it cannot be read.
 function constantValue(text, declaration, depth = 0) {

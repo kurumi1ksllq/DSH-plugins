@@ -1,0 +1,36 @@
+{
+  "issue": 278,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-11-29T02:31:16.682Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "核实五项共用件的真实复用度(只抽 >=2 处)",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "C 项:deep-ptc escapeRegExp 单源 + 契约测试",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "其余各项不抽(理由写进 CHANGELOG/PR)",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false,
+    "pr": null
+  }
+}
