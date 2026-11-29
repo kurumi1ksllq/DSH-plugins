@@ -19,6 +19,14 @@ test-only changes are exempt.
 
 **验证**:`decode-session.test.mjs` 8 条(3 条新:#277 R13 F2 撕裂尾帧网关拒绝、成功解码但半行仍判 torn、纯 JSONL 半行 torn);dsh-inventory 全量 589 绿。
 
+### dsh-inventory 0.15.4 — 自更新回滚时说明 install/build 外部状态未回滚(#277 R8 F3)
+
+**问题**(ralph round-08):`performUpdate` 的 `undo` 只做 `git reset --hard`。`pnpm install` 与 client 构建写入的是 git 之外的状态(`node_modules/`、重新生成的 `client.js`),reset 不碰它们。结果:失败信息只说 "checkout restored",读起来像"什么都不用做",而实际是「旧提交 + 新安装」的混合树,下次启动加载的代码该提交根本没有。
+
+**修法**:`undo(why, leftover)` 显式列出未回滚项并在错误里写明「未回滚,请重新运行 pnpm install 后再启动」。install 失败标 `node_modules`;build 失败标 `node_modules` + `client.js (generated)`。新增 `runInCommand` 注入点,测试可让 install/build 失败而不需要真实 pnpm。
+
+**验证**:`issue-277-r8f3-undo.test.mjs` 2 条(install 失败 / build 失败,旧实现红);update 相关 41 条全绿。
+
 ### dsh-inventory 0.15.0 — 脱敏口径统一 + RegExp 注入修复(#269 #274)
 
 **问题**(原始 #269/#274,ralph round-05/14/19):脱敏五处不一致——`redactValue` 超过 12 层深度原样返回(深层 secret 明文发布);`scanForSecrets` 的 env 标志不穿透数组与嵌套对象(系统性少报);`SAFE_ENV_VALUE` 的 `/i` 放行 16 字符内混合大小写短凭据;`summarizeConfig` 的 URL 脱敏漏 userinfo(`https://user:token@host`);vault `publicFields` 注释承诺「never secret or preview」却只剔 preview/hasSecret。另:`plugin-tool-index.js` 用未转义工具名构造 `new RegExp`,工具名带 `(`/`[`/`*` 时整次快照构建 500。
@@ -1071,7 +1079,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 
 
-> 本段现有 109 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
+> 本段现有 110 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
 
 ## History
 

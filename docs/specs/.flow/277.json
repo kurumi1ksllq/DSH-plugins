@@ -2,7 +2,7 @@
   "issue": 277,
   "grade": "standard",
   "stage": "review",
-  "updatedAt": "2026-11-29T01:41:31.450Z",
+  "updatedAt": "2026-11-29T01:51:40.143Z",
   "tickets": [
     {
       "id": 1,
@@ -17,7 +17,7 @@
     {
       "id": 3,
       "title": "R8 F3:undo 报告 pnpm/build 外部状态不回滚",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 4,
