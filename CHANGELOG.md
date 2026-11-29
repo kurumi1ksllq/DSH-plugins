@@ -11,6 +11,14 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.15.3 — 会话日志撕裂尾帧拒绝(#277 R13 F2)
+
+**问题**(ralph round-13,`readSessionEvents` 截断尾帧):崩溃中断的追加会让会话日志尾帧残缺;zstd 对轻度截断还会"成功"解出变短文本(实测 node 24:剪 2 字节 → 解出少 1 字节的半行)。旧实现把这两种情况都静默吞掉,半行进入事件解析,半写事件被当作真数据。
+
+**修法**:`decodeSessionBuffer` 增加 `torn` 报告(尾帧解码失败 **或** 解码文本不以换行结束——纯 JSONL 路径同规则);`readSessionEvents` 网关遇 torn 抛 `SESSION_TAIL_TRUNCATED`。读=拒绝并报告,不静默截断。解码器本身保持纯函数(垃圾帧→空文本契约不变)。
+
+**验证**:`decode-session.test.mjs` 8 条(3 条新:#277 R13 F2 撕裂尾帧网关拒绝、成功解码但半行仍判 torn、纯 JSONL 半行 torn);dsh-inventory 全量 589 绿。
+
 ### dsh-inventory 0.15.0 — 脱敏口径统一 + RegExp 注入修复(#269 #274)
 
 **问题**(原始 #269/#274,ralph round-05/14/19):脱敏五处不一致——`redactValue` 超过 12 层深度原样返回(深层 secret 明文发布);`scanForSecrets` 的 env 标志不穿透数组与嵌套对象(系统性少报);`SAFE_ENV_VALUE` 的 `/i` 放行 16 字符内混合大小写短凭据;`summarizeConfig` 的 URL 脱敏漏 userinfo(`https://user:token@host`);vault `publicFields` 注释承诺「never secret or preview」却只剔 preview/hasSecret。另:`plugin-tool-index.js` 用未转义工具名构造 `new RegExp`,工具名带 `(`/`[`/`*` 时整次快照构建 500。

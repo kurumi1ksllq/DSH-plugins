@@ -18,7 +18,9 @@ export const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 /**
  * Decode a session file buffer into text.
  * @param {Buffer} buf - raw file bytes.
- * @returns {{text: string, frames: number, format: 'jsonl'|'zstd'|'empty'}}
+ * @returns {{text: string, frames: number, torn: boolean, format: 'jsonl'|'zstd'|'empty'}}
+ *   `torn` is true when the stream ends mid-line or its tail frame failed to
+ *   decode — the caller decides what to do with it.
  */
 export function decodeSessionBuffer(buf) {
   const starts = []
@@ -29,7 +31,9 @@ export function decodeSessionBuffer(buf) {
   }
   if (starts.length === 0) {
     const text = buf.toString('utf8')
-    return { text, frames: 0, format: text.length === 0 ? 'empty' : 'jsonl' }
+    // Same torn rule as the zstd path: a plain stream cut mid-line is torn.
+    const torn = text.length > 0 && !text.endsWith('\n')
+    return { text, frames: 0, torn, format: text.length === 0 ? 'empty' : 'jsonl' }
   }
 
   const parts = []
@@ -46,15 +50,29 @@ export function decodeSessionBuffer(buf) {
       pending = from
     }
   }
+  // The LAST candidate is a real append boundary: the file ends with the bytes
+  // of one frame. If it cannot decode, the write was interrupted — not an
+  // embedded magic (#277 R13 F2).
+  let tailFailed = false
   if (pending !== null) {
-    try {
-      parts.push(zstdDecompressSync(buf.subarray(pending)).toString('utf8'))
-    } catch {
-      // Truncated tail (crash mid-append): keep what decoded.
+    if (pending === starts[starts.length - 1]) {
+      tailFailed = true
+    } else {
+      try {
+        parts.push(zstdDecompressSync(buf.subarray(pending)).toString('utf8'))
+      } catch {
+        tailFailed = true
+      }
     }
   }
   const text = parts.join('')
-  return { text, frames: starts.length, format: text.length === 0 ? 'empty' : 'zstd' }
+  // Report, don't throw: this function is the decoder, readSessionEvents is the
+  // gate that refuses a torn stream. Torn means EITHER the tail frame failed to
+  // decode OR the decoded text ends mid-line — zstd can silently decode a
+  // slightly-shorter stream, so a clean decode is no proof the tail is intact.
+  const torn = tailFailed || (text.length > 0 && !text.endsWith('\n'))
+  const frames = starts.length - (tailFailed ? 1 : 0)
+  return { text, frames, torn, format: text.length === 0 ? 'empty' : 'zstd' }
 }
 
 /**
@@ -94,7 +112,16 @@ export function readSessionEvents(file, { maxBytes = MAX_SESSION_BYTES } = {}) {
     error.code = 'SESSION_TOO_LARGE'
     throw error
   }
-  const { text, frames, format } = decodeSessionBuffer(buf)
+  const { text, frames, format, torn } = decodeSessionBuffer(buf)
+  if (torn) {
+    // #277 R13 F2: a crash mid-append leaves the tail frame torn; zstd may even
+    // decode it "successfully" into shorter text ending mid-line. Parsing it
+    // would admit a half-written event — refuse and report instead.
+    const error = new Error(`session log ends in an incomplete frame (truncated tail): ${file}`)
+    error.code = 'SESSION_TAIL_TRUNCATED'
+    error.decodedFrames = frames
+    throw error
+  }
   const { events, badLines } = parseSessionEvents(text)
   return { events, badLines, frames, format }
 }
