@@ -1,8 +1,8 @@
 {
   "issue": 278,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-11-29T02:31:16.682Z",
+  "stage": "done",
+  "updatedAt": "2026-11-29T03:55:36.849Z",
   "tickets": [
     {
       "id": 1,
@@ -23,14 +23,14 @@
   "ci": {
     "run": 0,
     "max": 2,
-    "status": "none"
+    "status": "green"
   },
   "review": {
-    "state": "not-started",
+    "state": "done",
     "axes": 2
   },
   "merge": {
-    "authorized": false,
-    "pr": null
+    "authorized": true,
+    "pr": 312
   }
 }
