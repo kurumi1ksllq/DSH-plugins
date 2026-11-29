@@ -1,8 +1,8 @@
 {
   "issue": 314,
   "grade": "standard",
-  "stage": "ci",
-  "updatedAt": "2026-11-29T04:56:10.122Z",
+  "stage": "merge",
+  "updatedAt": "2026-11-29T05:00:54.214Z",
   "tickets": [
     {
       "id": 1,
@@ -43,10 +43,10 @@
   "ci": {
     "run": 0,
     "max": 2,
-    "status": "unknown"
+    "status": "green"
   },
   "review": {
-    "state": "not-started",
+    "state": "done",
     "axes": 2
   },
   "merge": {
