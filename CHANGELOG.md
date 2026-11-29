@@ -16,7 +16,9 @@ test-only changes are exempt.
 ## History
 
 > 归档说明(2026-11-29,#314):原 Unreleased 段整体并入本段顶部,共 114 条(自 dsh-inventory 0.15.6 至 dev-flow 0.3.0)。归档时 7 个包的当前版本(inventory 0.15.6 / deep-ptc 1.19.1 / vault 0.6.8 / websearch 0.7.0 / dispatcher 0.9.5 / dev-flow 0.9.0 / skill-surface 0.4.7)均已打 tag,无未发布改动被一并归档。
-
+>
+> 归档说明(2026-11-09,#149):原第二个 Unreleased 段(#96-#105 及更早的未归档条目,共 19 条,由 7b17dea 引入)整体并入本段顶部;
+> 其中 0.1.1/0.3.1 两条与当时第一段逐字相同,删除第一段副本,各保留一份;下文 0.2.1 条目的「(unreleased)」字样系历史遗留状态标签,归档时一并去除。
 
 ### dsh-inventory 0.15.6 — syncApply 透传 skillRoot + 悬空技能链接可修复(#306)
 
@@ -1127,13 +1129,6 @@ none of the git remotes configured for this repository point to a known GitHub h
 - 捆入:flow-state 契约测试拆 doc/reader 两文件;SHIPPED/EXPECTED/loads 等仓库引用
   全量改名;CHANGELOG 头计数与各文档计数收口。
 
-
-
-> 本段现有 114 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
-
-
-> 归档说明(2026-11-09,#149):原第二个 Unreleased 段(#96-#105 及更早的未归档条目,共 19 条,由 7b17dea 引入)整体并入本段顶部;
-> 其中 0.1.1/0.3.1 两条与当时第一段逐字相同,删除第一段副本,各保留一份;下文 0.2.1 条目的「(unreleased)」字样系历史遗留状态标签,归档时一并去除。
 
 ### dsh-git-bash-tool 0.1.1 — confined 分支改写 + 存在性探测回退 (#105)
 
