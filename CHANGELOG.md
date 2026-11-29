@@ -11,6 +11,16 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.15.6 — syncApply 透传 skillRoot + 悬空技能链接可修复(#306)
+
+**问题 A(syncApply 丢弃选项)**:`syncApply` 给 `applyItems` 重建 options 时漏掉了 `skillRoot`、`overwrite`、`env`。`skillRoot` 被丢后 `skillRootOf` 回落到**真实的** `~/.agents/skills`——调用方以为隔离了,实际写进了用户目录;`overwrite` 到不了 vault 冲突检查,`env` 注入同样失效。
+
+**问题 B(悬空链接)**:`linkSkillToRoot` 用 `existsSync` 判断路径占用,而它**跟随符号链接**:指向已删 vault 的悬空链接被判为"空位",于是 `symlinkSync` 抛 EEXIST、`cpSync` 又拒绝覆盖非目录——重装在同一路径上前脚说空、后脚失败。
+
+**修法**:① `syncApply` 透传三个选项;② 占用判断改 `lstatSync`,悬空链接(ours)删掉重指并返回 `repaired: true`,能解析的链接照旧不动。
+
+**验证**:`issue-306-skill-link.test.mjs` 2 条(旧实现全红);dsh-inventory 全量**连续两轮 596/596 绿**,且真实 `~/.agents/skills` 两轮后仍为空。
+
 ### dsh-deep-ptc-mode 1.19.1 — escapeRegExp 单源(#278 C 项)
 
 **问题**(ralph round-20 的系统性归纳 C 项):`sleep-lint.mjs` 与 `official-names.mjs` 各有一份**逐字相同**的 `escapeRegExp`。两处都拿工具名构造 RegExp,而工具名可含 `(` / `[` / `*` —— 正是 #274 在 inventory 修过的那类缺陷。两份实现意味着修一次只修一半。
@@ -1112,7 +1122,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 
 
-> 本段现有 113 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
+> 本段现有 114 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
 
 ## History
 

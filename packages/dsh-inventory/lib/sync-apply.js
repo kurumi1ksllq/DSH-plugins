@@ -20,7 +20,7 @@
  */
 
 import { execFile } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -490,7 +490,25 @@ function linkSkillToRoot(target, options) {
     // A path already occupied by an earlier copy or link is not a failure: the
     // skill is reachable from the root either way, and replacing it could
     // clobber a directory the user manages by hand.
-    if (existsSync(linkPath)) return { ok: true, path: linkPath }
+    let occupied
+    try {
+      occupied = lstatSync(linkPath)
+    } catch {
+      occupied = undefined
+    }
+    if (occupied !== undefined) {
+      // #306: `existsSync` follows the link, so a DANGLING symlink (its vault was
+      // deleted) reads as free. Falling through then made symlinkSync throw
+      // EEXIST and cpSync refuse to overwrite a non-directory — a reinstall
+      // failed on a path this function had just declared empty. A dangling link
+      // is ours to repoint; a resolving one is left alone.
+      if (occupied.isSymbolicLink() && !existsSync(linkPath)) {
+        unlinkSync(linkPath)
+        symlinkSync(target, linkPath, 'dir')
+        return { ok: true, path: linkPath, repaired: true }
+      }
+      return { ok: true, path: linkPath }
+    }
     symlinkSync(target, linkPath, 'dir')
     return { ok: true, path: linkPath }
   } catch (error) {
