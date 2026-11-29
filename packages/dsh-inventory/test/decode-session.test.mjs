@@ -83,3 +83,44 @@ test('a frame whose magic appears inside payload still decodes every real frame'
   const { events } = parseSessionEvents(decodeSessionBuffer(Buffer.concat([first, second])).text)
   assert.deepEqual(events.map((event) => event.type), ['session', 'tool/call'])
 })
+
+// #277 R13 F2: a truncated tail frame (crash mid-append) must be REJECTED and
+// reported, not silently absorbed: whatever it would have decoded is unknown,
+// and the decoded text can end mid-line, which leaks a torn event into parsing.
+test('truncated tail frame is rejected by readSessionEvents, not silently absorbed', () => {
+  const good = zstdCompressSync(Buffer.from(line({ type: 'session', version: 4, id: 's1' }), 'utf8'))
+  const torn = zstdCompressSync(Buffer.from(line({ type: 'tool/call', seq: 1, data: { name: 'read' } }), 'utf8'))
+  const buf = Buffer.concat([good, torn.subarray(0, torn.length - 3)]) // crash mid-append
+
+  // The decoder REPORTS the torn stream: the tail frame is not counted as
+  // decoded, and the text is flagged as torn (ends mid-line or tail failed).
+  const { text, torn: reported } = decodeSessionBuffer(buf)
+  assert.equal(text.includes('s1'), true, 'the complete frame still decodes')
+  assert.equal(reported, true, 'the torn tail is reported to the caller')
+
+  // The gateway REFUSES it: parsing half-written events is never silent.
+  const file = join(track(mkdtempSync(join(tmpdir(), 'dsh-torn-'))), 'session.v4.jsonl.zstd')
+  writeFileSync(file, buf)
+  assert.throws(() => readSessionEvents(file), (error) => error.code === 'SESSION_TAIL_TRUNCATED')
+})
+
+test('a cleanly decoded but mid-line tail is still torn (#277 R13 F2)', () => {
+  // Verified against node 24 zlib: cutting 2 bytes off this frame still decodes
+  // "successfully" but 1 byte short — the stream ends mid-line. That is exactly
+  // the torn case a decode-failure check misses, so the newline check must catch it.
+  const frame = zstdCompressSync(Buffer.from(line({ type: 'tool/call', seq: 1, data: { name: 'read' } }), 'utf8'))
+  const { text, torn } = decodeSessionBuffer(frame.subarray(0, frame.length - 2))
+  assert.equal(text.endsWith('\n'), false, 'the decoded text is really torn mid-line')
+  assert.equal(torn, true, 'text not ending in a newline is torn even when decode succeeded')
+})
+test('a plain jsonl stream ending mid-line is torn (#277 R13 F2)', () => {
+  // Crash before any frame: the file is plain JSONL whose last write was cut
+  // mid-line. No zstd involved — the newline check alone must flag it.
+  const buf = Buffer.from(line({ type: 'session', version: 4, id: 's1' }) + '{"type":"tool/ca', 'utf8')
+  const { torn } = decodeSessionBuffer(buf)
+  assert.equal(torn, true)
+
+  const file = join(track(mkdtempSync(join(tmpdir(), 'dsh-torn-'))), 'session.v4.jsonl')
+  writeFileSync(file, buf)
+  assert.throws(() => readSessionEvents(file), (error) => error.code === 'SESSION_TAIL_TRUNCATED')
+})

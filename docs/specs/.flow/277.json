@@ -1,23 +1,38 @@
 {
   "issue": 277,
   "grade": "standard",
-  "stage": "done",
-  "updatedAt": "2026-11-28T22:26:44.460Z",
+  "stage": "review",
+  "updatedAt": "2026-11-29T01:41:31.450Z",
   "tickets": [
     {
       "id": 1,
-      "title": "红:hostApi 重试/参数注入/会话上限 用例",
+      "title": "第一批 R6F2/R8F1/R8F2/R13F1(PR #303)",
       "state": "done"
     },
     {
       "id": 2,
-      "title": "绿:三项修复 + O(n²) 字节计数",
+      "title": "R13 F2:截断尾帧拒绝并报告(decode-session)",
       "state": "done"
     },
     {
       "id": 3,
-      "title": "包测试 + 版本 + spec/.flow",
-      "state": "done"
+      "title": "R8 F3:undo 报告 pnpm/build 外部状态不回滚",
+      "state": "todo"
+    },
+    {
+      "id": 4,
+      "title": "R14 F2:hint section 缓存 vault 索引",
+      "state": "todo"
+    },
+    {
+      "id": 5,
+      "title": "R18 F1:shared roots 只扫一次(已做,复测)",
+      "state": "todo"
+    },
+    {
+      "id": 6,
+      "title": "R18 F2:MCP 声明来源父目录时标注 declaredFrom",
+      "state": "todo"
     }
   ],
   "ci": {
@@ -26,11 +41,11 @@
     "status": "green"
   },
   "review": {
-    "state": "done",
+    "state": "running",
     "axes": 2
   },
   "merge": {
-    "authorized": true,
-    "pr": 303
+    "authorized": false,
+    "pr": null
   }
 }

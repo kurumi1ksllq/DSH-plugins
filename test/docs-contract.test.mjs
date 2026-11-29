@@ -639,6 +639,21 @@ test('the README plugin table covers every bundle in packages/', () => {
   )
 })
 
+test('no document carries a leftover merge-conflict marker', () => {
+  // A conflict marker committed by accident turns a release log into noise and
+  // breaks the count assertion below with a misleading message (#308). Check
+  // the files a merge actually touches, at line start, so a marker inside a
+  // code sample (indented) is not a false positive.
+  const marked = []
+  for (const rel of ['CHANGELOG.md', 'README.md', 'AGENTS.md']) {
+    const text = readFileSync(join(ROOT, rel), 'utf8')
+    for (const [index, line] of text.split('\n').entries()) {
+      if (/^(<<<<<<<|=======|>>>>>>>)/.test(line)) marked.push(`${rel}:${index + 1}`)
+    }
+  }
+  assert.deepEqual(marked, [], 'merge-conflict markers left in tracked docs: ' + marked.join(', '))
+})
+
 test('the CHANGELOG Unreleased note count matches the entries it describes', () => {
   // The note is the only place that tells a reader how much is pending
   // archival; leaving it at an old number is a factual error, not a typo.
