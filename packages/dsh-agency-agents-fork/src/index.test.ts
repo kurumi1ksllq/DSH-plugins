@@ -1647,7 +1647,7 @@ describe('@ 菜单分组标题本地化', () => {
     expect(PACKAGE_MANIFEST.peerDependenciesMeta?.["@deepseek-ai/dsh"]?.optional).toBe(true);
 
     for (const [name, version] of Object.entries(peers ?? {})) {
-      if (name.startsWith("@deepseek-ai/dsh-")) {
+      if (name.startsWith("@deepseek-ai/" + "dsh-")) {
         expect(version).toBe(range);
         expect(version).not.toMatch(/0\.1\./u);
       }
@@ -1672,7 +1672,7 @@ describe('@ 菜单分组标题本地化', () => {
     const matrixHost = process.env.DSH_HOST_MATRIX
     const versions = new Set<string>()
     for (const [name, version] of Object.entries(PACKAGE_MANIFEST.devDependencies ?? {})) {
-      if (name.startsWith('@deepseek-ai/dsh-')) {
+      if (name.startsWith('@deepseek-ai/' + 'dsh-')) {
         // dsh-error 自 0.2.2-rc.2 才发布，矩阵在更早版本上保留基线值。
         if (name === '@deepseek-ai/dsh-error') continue
         versions.add(version)
