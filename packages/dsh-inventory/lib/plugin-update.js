@@ -567,6 +567,9 @@ export function writeLastOutcome(stateDir, value) {
  */
 export async function performUpdate(options) {
   const { repo, stateDir, respond, reconcile } = options
+  // #277 R8 F3: injectable so a test can fail `pnpm install` / the build without
+  // a real package manager. Defaults to the real runner.
+  const runInCommand = typeof options.runInCommand === 'function' ? options.runInCommand : runIn
   const target = options.target ?? 'origin/main'
   // Parse once: the gate, the probe and the fast-forward must all describe the
   // same ref, or the gate approves a move the merge cannot perform.
@@ -654,17 +657,28 @@ export async function performUpdate(options) {
       const moved = await moveCheckout(repo, { remote: remoteName, ref })
       if (moved.ok !== true) return moved
       const files = await changedFiles(repo, moved.from, moved.to)
-      const undo = async (why) => {
+      // #277 R8 F3: `git reset --hard` restores the COMMIT, not the state the
+      // install and the build wrote outside it (`node_modules/`, the regenerated
+      // `client.js`). Saying only "checkout restored" reads as "nothing to do",
+      // and the next start loads a tree that mixes the old commit with the new
+      // install. Name what stayed behind.
+      const undo = async (why, leftover) => {
         const restored = await gitIn(repo, ['reset', '--hard', '--quiet', moved.from])
-        return { ok: false, error: `${why}${restored.ok === true ? ' (checkout restored)' : ' (restore FAILED)'}` }
+        const head = restored.ok === true ? '(checkout restored)' : '(restore FAILED)'
+        const note = leftover.length > 0
+          ? `; ${leftover.join(' + ')} 未回滚,请重新运行 pnpm install 后再启动(not rolled back by git)`
+          : ''
+        return { ok: false, error: `${why}${head}${note}`, leftover }
       }
       if (await needsInstall(repo, moved.from, moved.to, files)) {
-        const installed = await runIn(repo, 'pnpm', ['install', '--prefer-offline'], 300_000)
-        if (installed.ok !== true) return await undo(`pnpm install failed: ${installed.error}`)
+        const installed = await runInCommand(repo, 'pnpm', ['install', '--prefer-offline'], 300_000)
+        if (installed.ok !== true) return await undo(`pnpm install failed: ${installed.error}`, ['node_modules'])
       }
       if (needsBuild(files)) {
-        const built = await runIn(repo, 'pnpm', BUILD_COMMAND, 180_000)
-        if (built.ok !== true) return await undo(`${BUILD_COMMAND.join(' ')} failed: ${built.error}`)
+        const built = await runInCommand(repo, 'pnpm', BUILD_COMMAND, 180_000)
+        if (built.ok !== true) {
+          return await undo(`${BUILD_COMMAND.join(' ')} failed: ${built.error}`, ['node_modules', 'client.js (generated)'])
+        }
       }
       return moved
     },

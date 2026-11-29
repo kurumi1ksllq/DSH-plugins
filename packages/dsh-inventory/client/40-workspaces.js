@@ -297,12 +297,18 @@
       // second total.
       const skillsOn = skillRows.filter((row) => row.enabled).length
       const hiddenHere = allSkills.filter((skill) => hiddenSkills.includes(skill.name)).length
+      // #277 R18 F2: a declaration inherited from a parent directory must say
+      // so, or the card claims this workspace declares servers it does not.
+      const inheritedFrom =
+        workspace.mcp?.inherited === true && typeof workspace.mcp.declaredIn === 'string'
+          ? `${t('wsInheritedDeclaration')}: ${workspace.mcp.declaredIn}`
+          : undefined
       const mcpStatus =
         workspace.mcp?.status === 'invalid'
           ? `${t('wsInvalidDeclaration')}: ${workspace.mcp.error ?? ''}`
           : workspace.mcp?.status === 'missing'
             ? t('wsNoDeclaration')
-            : undefined
+            : inheritedFrom
       const mcpHint = [`${t('wsSwitchOn')} ${declaredOn}`, globalCount > 0 ? `${t('wsGlobalShort')} ${globalCount}` : null, mcpStatus]
         .filter(Boolean)
         .join(' · ')

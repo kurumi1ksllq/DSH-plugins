@@ -2,7 +2,7 @@
   "issue": 277,
   "grade": "standard",
   "stage": "review",
-  "updatedAt": "2026-11-29T01:41:31.450Z",
+  "updatedAt": "2026-11-29T02:08:35.395Z",
   "tickets": [
     {
       "id": 1,
@@ -17,22 +17,22 @@
     {
       "id": 3,
       "title": "R8 F3:undo 报告 pnpm/build 外部状态不回滚",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 4,
       "title": "R14 F2:hint section 缓存 vault 索引",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 5,
       "title": "R18 F1:shared roots 只扫一次(已做,复测)",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 6,
       "title": "R18 F2:MCP 声明来源父目录时标注 declaredFrom",
-      "state": "todo"
+      "state": "done"
     }
   ],
   "ci": {

@@ -11,6 +11,24 @@ test-only changes are exempt.
 
 ## Unreleased
 
+### dsh-inventory 0.15.5 — 工作区视图:共享项目根只扫一次 + 继承声明标注来源(#277 R18 F1/F2)
+
+**问题 A(R18 F1,中·性能)**:DSH 把 project root 解析为最近的 `.git` 祖先,所以同一仓库下的多个工作区(worktree)解析出**完全相同**的 project skill roots。`collectWorkspaces` 却按工作区逐个扫描:一个仓库 5 个 worktree 就把同样的目录扫 5 遍。实测两工作区同一根时扫描次数为 4(2 工作区 × 2 roots),正确应为 2。
+
+**问题 B(R18 F2,低)**:`planMount` 会向上搜索 `.dsh/mcp.json`,于是没有自己声明的工作区被展示父目录的服务器,视图却当成它自己声明的——用户看不出「这台机器上谁声明的」。
+
+**修法**:① 按解析后的 project root 缓存扫描结果,嵌套工作区复用;② `readWorkspaceMcp` 返回值新增 `declaredIn`(真正声明所在目录)与 `inherited`(是否继承),工作区卡片 hint 显示「继承自上级目录: <路径>」。
+
+**验证**:`issue-277-r18-workspaces.test.mjs` 3 条(旧实现全红:扫描 4 次、缺 declaredIn、缺 inherited);既有 `workspaces.test.mjs` 18 条未回归;dsh-inventory 594 用例(2 条为 #306 的环境性失败,已单独验证绿)。
+
+### dsh-credential-vault 0.6.8 — 提示索引按文件时间戳缓存(#277 R14 F2)
+
+**问题**(ralph round-14):system-prompt 的 `text()` 在**每次装配**时调用 `store.listMeta()`,而它每次都重新读 `vault.json` + JSON.parse + 全量排序。deep-ptc 会话的提示每轮装配(~90 KB),即每轮一次同步读盘,而索引只在用户改保险库时才变。
+
+**修法**:`listMeta()` 按 `(mtimeMs, size)` 记忆化——未变的保险库只花一次 `stat`,改过的(哪怕条目数不变)下次调用立即可见。新增只读诊断字段 `store.stats.listMetaReads`,让调用方可证「装配不再逐轮重解析」。
+
+**验证**:`issue-277-r14f2-listmeta-cache.test.mjs` 6 条;其中读盘计数一条在禁用缓存时变红(已实测)。vault 包全量 250/250 绿。
+
 ### dsh-inventory 0.15.3 — 会话日志撕裂尾帧拒绝(#277 R13 F2)
 
 **问题**(ralph round-13,`readSessionEvents` 截断尾帧):崩溃中断的追加会让会话日志尾帧残缺;zstd 对轻度截断还会"成功"解出变短文本(实测 node 24:剪 2 字节 → 解出少 1 字节的半行)。旧实现把这两种情况都静默吞掉,半行进入事件解析,半写事件被当作真数据。
@@ -18,6 +36,14 @@ test-only changes are exempt.
 **修法**:`decodeSessionBuffer` 增加 `torn` 报告(尾帧解码失败 **或** 解码文本不以换行结束——纯 JSONL 路径同规则);`readSessionEvents` 网关遇 torn 抛 `SESSION_TAIL_TRUNCATED`。读=拒绝并报告,不静默截断。解码器本身保持纯函数(垃圾帧→空文本契约不变)。
 
 **验证**:`decode-session.test.mjs` 8 条(3 条新:#277 R13 F2 撕裂尾帧网关拒绝、成功解码但半行仍判 torn、纯 JSONL 半行 torn);dsh-inventory 全量 589 绿。
+
+### dsh-inventory 0.15.4 — 自更新回滚时说明 install/build 外部状态未回滚(#277 R8 F3)
+
+**问题**(ralph round-08):`performUpdate` 的 `undo` 只做 `git reset --hard`。`pnpm install` 与 client 构建写入的是 git 之外的状态(`node_modules/`、重新生成的 `client.js`),reset 不碰它们。结果:失败信息只说 "checkout restored",读起来像"什么都不用做",而实际是「旧提交 + 新安装」的混合树,下次启动加载的代码该提交根本没有。
+
+**修法**:`undo(why, leftover)` 显式列出未回滚项并在错误里写明「未回滚,请重新运行 pnpm install 后再启动」。install 失败标 `node_modules`;build 失败标 `node_modules` + `client.js (generated)`。新增 `runInCommand` 注入点,测试可让 install/build 失败而不需要真实 pnpm。
+
+**验证**:`issue-277-r8f3-undo.test.mjs` 2 条(install 失败 / build 失败,旧实现红);update 相关 41 条全绿。
 
 ### dsh-inventory 0.15.0 — 脱敏口径统一 + RegExp 注入修复(#269 #274)
 
@@ -1071,7 +1097,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 
 
-> 本段现有 109 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
+> 本段现有 112 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。待下一次统一归档至 History 段。
 
 ## History
 

@@ -129,6 +129,7 @@ window.__ModuleLoader__.load({
       wsUnavailableDir: '目录不可用',
       wsDefault: '默认工作区',
       wsNoDeclaration: '未声明 .dsh/mcp.json',
+      wsInheritedDeclaration: '继承自上级目录',
       wsInvalidDeclaration: '声明无法解析',
       wsMountedAs: '挂载为',
       wsSourceCustom: '自定义目录',
@@ -457,6 +458,7 @@ window.__ModuleLoader__.load({
       wsUnavailableDir: 'directory unavailable',
       wsDefault: 'Default',
       wsNoDeclaration: 'no .dsh/mcp.json',
+      wsInheritedDeclaration: 'inherited from a parent directory',
       wsInvalidDeclaration: 'declaration unreadable',
       wsMountedAs: 'mounted as',
       wsSourceCustom: 'custom dirs',
@@ -2044,12 +2046,18 @@ window.__ModuleLoader__.load({
       // second total.
       const skillsOn = skillRows.filter((row) => row.enabled).length
       const hiddenHere = allSkills.filter((skill) => hiddenSkills.includes(skill.name)).length
+      // #277 R18 F2: a declaration inherited from a parent directory must say
+      // so, or the card claims this workspace declares servers it does not.
+      const inheritedFrom =
+        workspace.mcp?.inherited === true && typeof workspace.mcp.declaredIn === 'string'
+          ? `${t('wsInheritedDeclaration')}: ${workspace.mcp.declaredIn}`
+          : undefined
       const mcpStatus =
         workspace.mcp?.status === 'invalid'
           ? `${t('wsInvalidDeclaration')}: ${workspace.mcp.error ?? ''}`
           : workspace.mcp?.status === 'missing'
             ? t('wsNoDeclaration')
-            : undefined
+            : inheritedFrom
       const mcpHint = [`${t('wsSwitchOn')} ${declaredOn}`, globalCount > 0 ? `${t('wsGlobalShort')} ${globalCount}` : null, mcpStatus]
         .filter(Boolean)
         .join(' · ')

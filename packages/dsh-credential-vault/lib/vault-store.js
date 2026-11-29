@@ -3,7 +3,7 @@
 // plaintext, and only the tool path calls it.
 
 import { randomBytes, randomUUID } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync, fchmodSync, closeSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, fchmodSync, closeSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   KINDS,
@@ -72,8 +72,23 @@ function writePrivateFileSync(path, data) {
  * Create a store over `dir`. The master key is loaded once; `rotateKey`
  * replaces it in place.
  */
+/** `stat` key for the vault file, or null when it does not exist. */
+function vaultStamp(dir) {
+  try {
+    const stat = statSync(vaultFilePath(dir))
+    return { key: `${stat.mtimeMs}:${stat.size}` }
+  } catch {
+    return null
+  }
+}
+
 export function createVaultStore(dir) {
   mkdirSync(dir, { recursive: true })
+  // Memoised `listMeta()` result for this store, keyed by the vault file stamp.
+  let metaCache = null
+  // Diagnostics: how many times listMeta() actually read the vault (#277 R14 F2).
+  // Public so a caller can prove the prompt assembly is not re-parsing per turn.
+  const stats = { listMetaReads: 0 }
   let key = loadOrCreateMasterKey(dir).key
   // D4 recovery (#103): rotate stages the re-sealed vault as vault.json.new and
   // then swaps key + vault with two adjacent renames. A crash between them
@@ -232,9 +247,20 @@ export function createVaultStore(dir) {
      * must use this: `list()` decrypts every entry to build its preview, so one
      * damaged entry used to break prompt assembly and every lookup in the store.
      */
+    /** Read counters for diagnostics (see `stats` above). */
+    stats,
+
     listMeta() {
+      // #277 R14 F2: the prompt section calls this on EVERY assembly, and it
+      // used to re-read + re-parse + re-sort the whole vault each time. The
+      // index only changes when the file does, so memoise on (mtimeMs, size):
+      // an unchanged vault costs one stat, and a rewritten one — even with the
+      // same entry count — is still seen on the next call.
+      const stamp = vaultStamp(dir)
+      if (metaCache !== null && stamp !== null && stamp.key === metaCache.key) return metaCache.value
+      stats.listMetaReads += 1
       const vault = readVault(dir)
-      return Object.entries(vault.entries)
+      const value = Object.entries(vault.entries)
         .map(([name, value]) => ({
           name,
           slug: slugOf(name),
@@ -252,6 +278,8 @@ export function createVaultStore(dir) {
           updatedAt: value.updatedAt ?? null,
         }))
         .sort((a, b) => a.name.localeCompare(b.name))
+      if (stamp !== null) metaCache = { key: stamp.key, value }
+      return value
     },
 
     /**
