@@ -1,8 +1,8 @@
 {
   "issue": 316,
   "grade": "standard",
-  "stage": "merge",
-  "updatedAt": "2026-11-29T06:51:36.270Z",
+  "stage": "done",
+  "updatedAt": "2026-11-29T14:07:54.748Z",
   "tickets": [
     {
       "id": 1,
@@ -40,6 +40,6 @@
     "axes": 2
   },
   "merge": {
-    "authorized": false
+    "authorized": true
   }
 }
