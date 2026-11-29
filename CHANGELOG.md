@@ -1,6 +1,6 @@
 # CHANGELOG
 
-One repository, seven independently versioned bundles. Every entry names the
+One repository, eight independently versioned bundles. Every entry names the
 bundle it belongs to; the tag on each release is `<package-name>@<version>`
 (for example `dsh-inventory@0.2.0`).
 
@@ -11,7 +11,20 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 0 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
+
+**来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
+
+**并入时的裁剪**(`#316` 实测):
+
+- `devDependencies` 裁至空(上游 30 个 @deepseek-ai alpha 包 + react/vitest/playwright,与 workspace install 不兼容,且宿主版本不匹配);`scripts.test` 改 `node --test` 冒烟(exports 存在性、patch 包名、lib 可解析,`test/smoke.test.mjs` 4 条)。上游 vitest/playwright 套件文件保留但**不接线**——没有依赖装不起来。
+- `lib/` 是上游 tsdown 构建产物,原样随包发布;本仓不做构建。
+- fork 的 8 个本地提交历史不进本仓(文件复制);原 checkout 保留在 /root/dsh-agency-agents-fork。
+- 根 workspace 增配 `autoInstallPeers: false`:安装时自动装 peer 会去解析 npm 上不存在的 `@deepseek-ai/dsh-type-meta`,404 卡死整个 workspace install(实测)。
+
+**验证**:冒烟 4 条绿;`verify-packages` `workspace ok: 8 bundles`;wiring 契约 `test/agency-fork-wiring.test.mjs` 3 条(先红后绿);全量 `pnpm test` 见 PR。
 
 ## History
 

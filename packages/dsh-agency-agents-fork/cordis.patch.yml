@@ -1,0 +1,11 @@
+# 由 `dsh plugin add` 读取并合并到目标 profile。
+# 智能体资料随包发布；仅在需要使用外部检出目录时才在 profile 中覆盖 config.root。
+# fork: 允许专家子代理继续下派(maxDepth 3),包名改为 fork 名。
+- insert:
+    # 独立顶层行，供 api-gateway 从根服务表发现 agencyAgents Remote 路由。
+    - id: agency-agents-remote
+      name: '@michengai/dsh-agency-agents-fork/remote'
+    - id: agency-agents
+      name: '@michengai/dsh-agency-agents-fork'
+      config:
+        maxDepth: 3

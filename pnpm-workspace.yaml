@@ -1,2 +1,6 @@
 packages:
   - 'packages/*'
+
+# peers stay explicit: an auto-installed peer pulls packages that exist only on
+# private registries (dsh-type-meta 404, #316)
+autoInstallPeers: false

@@ -10,6 +10,12 @@ importers:
 
   packages/dev-flow: {}
 
+  packages/dsh-agency-agents-fork:
+    dependencies:
+      zod:
+        specifier: ^4.4.3
+        version: 4.6.7
+
   packages/dsh-credential-vault: {}
 
   packages/dsh-deep-ptc-mode:
@@ -77,6 +83,9 @@ packages:
   scheduler@0.23.2:
     resolution: {integrity: sha512-UOShsPwz7NrMUqhR6t0hWjFduvOzbtv7toDH1/hIrfRNIDBnnBWd0CwJTGvTpngVlmwGCdP9/Zl/tVrDqcuYzQ==}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
 snapshots:
 
   argparse@2.0.1: {}
@@ -115,3 +124,5 @@ snapshots:
   scheduler@0.23.2:
     dependencies:
       loose-envify: 1.4.0
+
+  zod@4.6.7: {}

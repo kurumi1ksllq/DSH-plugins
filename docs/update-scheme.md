@@ -18,7 +18,7 @@
 > 注意:文档正文里「8 个包」与 A/B 双 checkout 都是**当时的记录**,不是今天的操作依据。
 
 - 状态:**L1 已落地;L2 已落地(实验性,未接线);L0/D1 已于 2026-11-04 执行完成**(见文首校准块)。
-- 范围:`/root/DSH-plugins` 的 7 个 bundle(dev-flow / dsh-inventory / dsh-deep-ptc-mode / dsh-credential-vault / dsh-websearch-failover / dsh-task-dispatcher / dsh-skill-surface;调查当天是 8 个,含此后已退役的 dsh-ctx-guard 与 #279 移除的 ecc-agent-presets) + profile 里 4 个 registry 插件,即「本机已装的每一个插件」。
+- 范围:`/root/DSH-plugins` 的 8 个 bundle(dev-flow / dsh-inventory / dsh-deep-ptc-mode / dsh-credential-vault / dsh-websearch-failover / dsh-task-dispatcher / dsh-skill-surface / @michengai/dsh-agency-agents-fork;调查当天是 8 个,含此后已退役的 dsh-ctx-guard 与 #279 移除的 ecc-agent-presets) + profile 里 4 个 registry 插件,即「本机已装的每一个插件」。
 - 调查日期:2026-11-02。运行时 DSH `0.2.1-rc.5`(Node v24.15.0),profile `web`(PID 817860)。
 - 硬约束:未经用户明确批准**不得重启 DSH**。本方案据此设计为「免重启优先,需要重启时停下来问」。
 
@@ -130,9 +130,9 @@ origin/main 上的 dsh-inventory 版本   0.1.0   ← 线上跑的是 0.2.0
 
 **2026-11-04 复核(逐条核对仓库实况)**:
 
-- ✅ **P1-5** `scripts/check-profile.mjs` 已恢复,并接进 `pnpm verify`(主 checkout 复核:`profile ok: 7 linked bundle(s)`(#279 起);别的 worktree 里会看到 7 条「DIFFERENT checkout」告警,属预期);2026-11-04 起它还会扫 `node_modules` 里**未被 manifest 声明**的符号链接:目标不存在一律 `fail`(exit 1),目标还在但没人声明给 `warn`——`dsh-ctx-guard` 这类「包删了、pnpm 还留着链接」的残留就是被这一条抓住的,见 **#43**。
+- ✅ **P1-5** `scripts/check-profile.mjs` 已恢复,并接进 `pnpm verify`(主 checkout 复核见 `node scripts/check-profile.mjs`;输出末行的 linked bundle 计数随 bundles 实况走,#316 起为 8;别的 worktree 里会看到每包一条「DIFFERENT checkout」告警,属预期);2026-11-04 起它还会扫 `node_modules` 里**未被 manifest 声明**的符号链接:目标不存在一律 `fail`(exit 1),目标还在但没人声明给 `warn`——`dsh-ctx-guard` 这类「包删了、pnpm 还留着链接」的残留就是被这一条抓住的,见 **#43**。
 - ✅ **P1-8** 每个包都有 `scripts.test`(8/8),`pnpm -r --if-present` 不再静默跳过。
-- ✅ **P1-9** 8/8 都声明了 `engines.dsh`:其中 7 个为 `^0.2.0`,`dsh-deep-ptc-mode` 为 `>=0.2.2-rc.1 <0.3.0-0`。
+- ✅ **P1-9** 全部 bundle 都声明了 `engines.dsh`(逐包清单由 `node scripts/check-bundle-versions.mjs` 输出兜底;#316 起含 fork 的 `>=0.2.2-rc.2 <0.3.0-0`)。
 - ✅ **P1-10** `ls .github/workflows/ci.yml` 存在(CI 只看文件在不在,`pnpm verify` 不覆盖这条);README 的插件数与安装片段由 `test/docs-contract.test.mjs` 钉住,再漂就红。
 - ✅ **P1-6 已修**(2026-11-04):importers 补齐 `dsh-credential-vault` / `dsh-git-status`、去掉已删除的 `packages/dsh-ctx-guard`;CI 加了一道 `git diff --exit-code -- pnpm-lock.yaml`,因为 `pnpm install --frozen-lockfile` 会 **exit 0 却改写** lockfile,单靠它守不住。
 - ✅ **P1-4 已不适用**(2026-11-11 复核):0.4.0 起 `dsh-websearch-failover` 包根即源码本体,不再有 `plugin/lib` 生成物,原 `check:websearch` 命令已删除;生成物新鲜度这条故障模式随之消失。
