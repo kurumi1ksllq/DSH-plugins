@@ -11,7 +11,19 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-websearch-failover 0.7.3 — 非正数 timeoutMs 回退到默认值(#331)
+
+**问题**:提供方行或 `defaults.timeoutMs` 写 `0`(通常表示"不限时")或负数时,值原样传给
+`setTimeout`:请求发出前就被中止,提供方被判 TRANSPORT 错误并冷却 60s,配置本身看不出问题。
+调用方 `--timeout` 有 `> 0` 守卫,配置来源没有。
+
+**修法**:新增 `positiveTimeout()` 收口;`search()` 与 `probeAll()` 对「调用方 → 提供方行 →
+defaults → `DEFAULT_TIMEOUT_MS`」逐级取第一个正数有限值。
+
+**验证**:新增 `test/issue-331-timeout-guard.test.mjs` 4 条(先红后绿,stub fetch 遵守 abort 信号);
+包内 41 条全绿。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
