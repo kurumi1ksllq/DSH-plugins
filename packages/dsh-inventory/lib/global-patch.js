@@ -23,6 +23,30 @@ function quoteId(id) {
   return PLAIN_ID.test(id) ? id : JSON.stringify(id)
 }
 
+/**
+ * Drop a YAML inline comment from a scalar: ` # …` outside quotes.
+ *
+ * Patch files are user-editable YAML and this module preserves comments, so the
+ * id parser must ignore one instead of folding it into the value (#380). A `#`
+ * inside quotes is part of the value (`"a#b"`), not a comment.
+ */
+function stripInlineComment(raw) {
+  const value = String(raw ?? '')
+  let quote = null
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]
+    if (quote !== null) {
+      if (char === quote) quote = null
+      continue
+    }
+    if (char === '"' || char === "'") { quote = char; continue }
+    if (char === '#' && (index === 0 || /\s/.test(value[index - 1]))) {
+      return value.slice(0, index).trimEnd()
+    }
+  }
+  return value
+}
+
 function unquote(raw) {
   const value = raw.trim()
   if (value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
@@ -47,12 +71,12 @@ function inspectBlock(block) {
     if (field === null) return { simple: false }
     const [, key, rawValue] = field
     if (key !== 'disabled') return { simple: false }
-    const value = rawValue.trim()
+    const value = stripInlineComment(rawValue).trim()
     if (value !== 'true' && value !== 'false') return { simple: false }
     disabledIndex = index
     disabled = value === 'true'
   }
-  return { simple: true, id: unquote(first[1]), disabledIndex, disabled }
+  return { simple: true, id: unquote(stripInlineComment(first[1])), disabledIndex, disabled }
 }
 
 /**
@@ -182,7 +206,7 @@ export function definedIds(text) {
           break
         }
       }
-      if (defines) ids.add(unquote(head[1]))
+      if (defines) ids.add(unquote(stripInlineComment(head[1])))
       continue
     }
     if (!/^-(?:\s*)insert:\s*(#.*)?$/.test(lines[from])) continue
@@ -202,7 +226,7 @@ export function definedIds(text) {
     }
     for (const index of children) {
       const nested = ID_LINE.exec(lines[index].trim())
-      if (nested !== null) ids.add(unquote(nested[1]))
+      if (nested !== null) ids.add(unquote(stripInlineComment(nested[1])))
     }
   }
   return ids

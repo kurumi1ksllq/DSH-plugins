@@ -143,6 +143,16 @@ export function diffManifest(manifest, snapshot, options = {}) {
       continue
     }
 
+    // `self` is out of scope whether or not this machine has it installed: the
+    // module contract says "self entries are always skip", but the installed
+    // branch used to fall through to the version comparison — and `outdated` is
+    // actionable, so the panel offered to install the sync plugin into itself
+    // (#374).
+    if (entry.self === true) {
+      rows.push({ ...row(entry, key), status: 'skip', reason: '同步插件自身，不在同步范围内' })
+      continue
+    }
+
     // Installed but not eligible here: wrong platform or a missing external
     // dependency. This outranks version comparison — a Windows-only plugin
     // carried along by the profile on a Linux host is `blocked`, never

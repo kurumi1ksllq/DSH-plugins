@@ -1,0 +1,25 @@
+{
+  "issue": 389,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T04:40:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "mcp command 与行 config 同口径脱敏",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
