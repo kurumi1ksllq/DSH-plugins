@@ -1,12 +1,25 @@
 {
   "issue": 388,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-01T10:45:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-12-01T11:25:00+08:00",
   "tickets": [
-    { "id": 1, "title": "补齐宿主注册工具名", "state": "done" }
+    {
+      "id": 1,
+      "title": "补齐宿主注册工具名",
+      "state": "done"
+    }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
 }
