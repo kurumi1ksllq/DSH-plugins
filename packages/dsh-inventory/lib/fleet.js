@@ -193,8 +193,14 @@ export function flattenFleet(fleet) {
       const list = Array.isArray(section?.[kind]) ? section[kind] : []
       for (const entry of list) {
         if (entry === null || typeof entry !== 'object' || typeof entry.name !== 'string') continue
-        const key = `${entry.kind ?? 'unknown'}:${entry.name}`
-        if (!winners.has(key)) winners.set(key, { entry, kind, from: id })
+        // #382: the ARRAY decides the kind. Keying by `entry.kind ?? 'unknown'`
+        // made a kind-less row `unknown:<name>`: missing AND local-only at once,
+        // and unapplicable. Stamp the singular kind onto a copy so every reader
+        // (diff, apply, key) sees the same entry.
+        const entryKind = KIND_OF_SECTION[kind]
+        const stamped = entry.kind === entryKind ? entry : { ...entry, kind: entryKind }
+        const key = `${entryKind}:${entry.name}`
+        if (!winners.has(key)) winners.set(key, { entry: stamped, kind, from: id })
       }
     }
   }
@@ -206,6 +212,9 @@ export function flattenFleet(fleet) {
   for (const kind of ['plugins', 'mcp', 'skills']) flattened[kind].sort(byName)
   return flattened
 }
+
+/** Fleet sections are plural, entry kinds are singular. */
+const KIND_OF_SECTION = { plugins: 'plugin', mcp: 'mcp', skills: 'skill' }
 
 function byName(a, b) {
   return String(a.name).localeCompare(String(b.name))
