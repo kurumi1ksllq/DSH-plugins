@@ -5,6 +5,10 @@
 // names and metadata (zero-width spaces, BOM, bidi overrides) because they can
 // disguise or reorder what a reader sees; an entry that predates that rule, or an
 // imported one, still reached the index and could reorder a line invisibly.
+//
+// U+200D (zero-width joiner) is deliberately kept: it is what joins an emoji
+// sequence into one glyph, and the rendered NAME must stay identical to the
+// stored key or the model cannot pass it back to `use` (review finding).
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,7 +32,7 @@ function entry(overrides = {}) {
 }
 
 test('format characters never reach the index', () => {
-  const samples = ['\u200b', '\u200d', '\u202e', '\u2066', '\ufeff', '\u061c', '\u2060']
+  const samples = ['\u200b', '\u202e', '\u2066', '\ufeff', '\u061c', '\u2060']
   for (const char of samples) {
     const text = buildHintText([
       entry({ name: `na${char}me`, service: `svc${char}ice`, aliases: [`al${char}ias`] }),
@@ -38,8 +42,15 @@ test('format characters never reach the index', () => {
       false,
       `U+${char.codePointAt(0).toString(16).toUpperCase()} must not appear in the index`,
     )
-    assert.deepEqual([...text].filter((ch) => Cf.test(ch)), [], 'no format character survives anywhere')
+    const stripped = [...text].filter((ch) => Cf.test(ch))
+    assert.deepEqual(stripped, [], 'no format character other than U+200D survives anywhere')
   }
+})
+
+test('a zero-width joiner inside an emoji sequence is preserved', () => {
+  const name = '\u{1F9D1}\u200D\u{1F4BB}'
+  const text = buildHintText([entry({ name })])
+  assert.ok(text.includes(name), 'the emoji sequence must survive intact so the name still round-trips')
 })
 
 test('ordinary text still passes through', () => {

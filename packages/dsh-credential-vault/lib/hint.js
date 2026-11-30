@@ -49,7 +49,10 @@ function flatten(value, max) {
   // it must cover what store.js refuses: Cc (C0/C1, DEL, NEL) AND Cf — zero-width
   // spaces, BOM and bidi overrides can disguise or reorder a line invisibly —
   // plus the line/paragraph separators (#326).
-  const flat = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim()
+  // U+200D (zero-width joiner) is the ONE exception: it is what makes an emoji
+  // sequence a single glyph (🧑‍💻), and the rendered NAME must stay byte-identical
+  // to the stored key or the model cannot pass it back to `use` (review finding).
+  const flat = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, (run) => (run === '‍' ? run : ' ')).trim()
   return flat.length > max ? `${flat.slice(0, max)}…` : flat
 }
 
