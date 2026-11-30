@@ -1333,7 +1333,13 @@ async function handleSyncConfig(ctx, req) {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
     return { status: 400, payload: { ok: false, error: '请求体必须是对象' } }
   }
-  return { status: 200, payload: { ok: true, state: syncConfigure(patch) } }
+  try {
+    // #376: the save is async now — without the await the panel got a Promise
+    // and a failed disk write was reported as success.
+    return { status: 200, payload: { ok: true, state: await syncConfigure(patch) } }
+  } catch (error) {
+    return { status: 500, payload: { ok: false, error: `保存配置失败：${error?.message ?? error}` } }
+  }
 }
 
 async function handleSyncPreview(ctx) {

@@ -510,8 +510,14 @@ export async function syncApply({ snapshot, state = readState(), selection, opti
   }
 }
 
-/** Save configuration from the panel. Only the keys provided are changed. */
-export function syncConfigure(patch) {
+/**
+ * Save configuration from the panel. Only the keys provided are changed.
+ *
+ * Async because `writeState` is: it returns a promise of the merged state, and
+ * returning `publicState(promise)` reported `hasToken:false` while swallowing a
+ * failed write (#376).
+ */
+export async function syncConfigure(patch) {
   const next = {}
   if (typeof patch?.repo === 'string') next.repo = patch.repo.trim()
   if (['github', 'gitee', 'http'].includes(patch?.mode)) next.mode = patch.mode
@@ -523,5 +529,5 @@ export function syncConfigure(patch) {
   if (patch?.annotations !== null && typeof patch?.annotations === 'object' && !Array.isArray(patch?.annotations)) {
     next.annotations = patch.annotations
   }
-  return publicState(writeState(next))
+  return publicState(await writeState(next))
 }
