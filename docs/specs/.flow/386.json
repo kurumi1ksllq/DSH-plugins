@@ -1,0 +1,25 @@
+{
+  "issue": 386,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T03:40:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "pass/pwd/passcode 纳入脱敏（仅字符串值）",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
