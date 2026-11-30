@@ -196,14 +196,15 @@ Windows 既存失败。
 或 MCP 的 `http://user:pass@proxy:8080` 原样进入发布清单,而 `scanForSecrets` 返回 `[]`——面板告诉用户
 「没有需要脱敏的内容」,清单(公开仓库文件)却带着明文口令。
 
-**修法**:`SECRET_PATTERNS` 增加一条 URL userinfo 规则 `(?<=scheme://)[^/\s"'`<>@?#]+(?=@)`,
-只替换 `user:pass`、保留 scheme/host/path;`?`/`#` 排除在外,查询串里的 `@` 不算 userinfo。
-redact 与 scan 共用同一张 pattern 表,口径天然一致。
+**修法**:`SECRET_PATTERNS` 增加一条 URL userinfo 规则 `(?<=scheme://)[^/\s"'`<>@?#]*:[^/\s"'`<>@?#]*(?=@)`,
+只替换含 `:` 的 userinfo、保留 scheme/host/path;`?`/`#` 排除在外,查询串里的 `@` 不算 userinfo;
+只有用户名的克隆地址(`ssh://git@host/…`)不算凭据、保持原样。
+redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `summarizeConfig` 原有的 `config.url`
+规则保持不变(它只覆盖 url 字段,本次补的是其余字段与扫描侧)。
 
 **验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
 11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
-
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

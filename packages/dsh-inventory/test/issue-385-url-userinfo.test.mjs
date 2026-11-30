@@ -47,6 +47,20 @@ test('a URL without userinfo is untouched', () => {
   assert.equal(out.note, 'plain')
 })
 
+test('a username-only URL (ssh clone) is not redacted', () => {
+  // `ssh://git@github.com/o/r.git` is an ordinary clone target: its user is not
+  // a credential, and replacing it would break the published repo address.
+  const url = 'ssh://git@github.com/o/r.git'
+  assert.equal(redactForTransport({ repoUrl: url }).repoUrl, url)
+  assert.deepEqual(scanForSecrets({ repoUrl: url }), [])
+
+  // A password-only userinfo (`:pass`) IS a credential and must go.
+  assert.equal(
+    redactForTransport({ url: 'redis://:onlypass@cache:6379' }).url,
+    `redis://${REDACTED}@cache:6379`,
+  )
+})
+
 test('a @ inside a query string is not read as userinfo', () => {
   // The lookahead must not fire on `https://host?x=a@b`: that URL carries no
   // credentials, and redacting it would corrupt a working URL.
