@@ -101,7 +101,7 @@ const SECRET_KEYS = new Set([
   'password',
   'passwd',
   // #386: the shorthand spellings real configs use. `pass` also doubles as a
-  // status word, so these three only redact a non-empty STRING (see
+  // status word, so only it restricts itself to string values (see
   // STRING_ONLY_SECRET_KEYS).
   'pass',
   'pwd',
@@ -189,12 +189,12 @@ const INDIRECTION_SUFFIX = /(?:env|environ|environment)$|(?:env|envvar|envname|e
 /**
  * Secret keys that only hold a credential when the value is a non-empty string.
  *
- * `pass` is also an ordinary status word (`{ pass: true }` in test-result JSON),
- * and a numeric `pass` is a count, not a password. Replacing booleans/numbers
- * wholesale would corrupt a document that carries no secret, so these three
- * names keep their non-string values readable (#386).
+ * Only `pass`: it doubles as a status word (`{ pass: true }` in test-result
+ * JSON) and as a count (`{ pass: 12 }`), so its non-string values must stay
+ * readable. `pwd` and `passcode` are never status words — a numeric `passcode:
+ * 4821` is exactly the credential this rule exists to catch (#386 review).
  */
-const STRING_ONLY_SECRET_KEYS = new Set(['pass', 'pwd', 'passcode'])
+const STRING_ONLY_SECRET_KEYS = new Set(['pass'])
 
 /** Normalised key forms, the same shapes `isSecretKey` compares. */
 function stringOnlySecretKey(key) {

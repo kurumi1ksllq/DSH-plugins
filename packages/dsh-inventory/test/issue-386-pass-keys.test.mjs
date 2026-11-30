@@ -35,6 +35,14 @@ test('a boolean or numeric `pass` stays readable (status word, not a credential)
   assert.deepEqual(scanForSecrets({ pass: true }), [])
 })
 
+test('a numeric pwd / passcode is still a credential', () => {
+  // `passcode: 4821` is the commonest way to write one, and `pwd` is never a
+  // status word: only `pass` gets the string-only exception (#386 review).
+  const out = redactValue({ pwd: 4821, passcode: 4821 })
+  assert.deepEqual(out, { pwd: REDACTED, passcode: REDACTED })
+  assert.equal(scanForSecrets({ passcode: 4821 }).length, 1)
+})
+
 test('the existing password spellings keep working', () => {
   const out = redactValue({ password: 'a', passwd: 'b', passphrase: 'c' })
   assert.deepEqual(out, { password: REDACTED, passwd: REDACTED, passphrase: REDACTED })
