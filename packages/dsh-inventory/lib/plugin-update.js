@@ -13,6 +13,10 @@
  */
 
 import { spawn } from 'node:child_process'
+
+import { resolveSpawn } from './spawn.mjs'
+
+export { resolveSpawn }
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
@@ -21,8 +25,12 @@ import { isAbsolute, join } from 'node:path'
 function runCapture(file, args, { cwd, timeoutMs = 30_000, maxBuffer = 8 * 1024 * 1024 } = {}) {
   return new Promise((resolve) => {
     let child
+    let plan = null
     try {
-      child = spawn(file, args, { cwd, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      plan = resolveSpawn(file, args)
+      child = plan.command !== undefined
+        ? spawn(plan.command, { cwd, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+        : spawn(plan.file, plan.args, { cwd, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (error) {
       resolve({ ok: false, error: String(error?.message ?? error) })
       return
@@ -42,6 +50,16 @@ function runCapture(file, args, { cwd, timeoutMs = 30_000, maxBuffer = 8 * 1024 
     const kill = (why) => {
       if (killed !== null) return
       killed = why
+      // #378 review: on Windows the child is cmd.exe and the installer is its
+      // grandchild; killing only the shell left the install running while the
+      // caller rolled back the same files.
+      if (plan?.treeKill === true && Number.isFinite(child.pid)) {
+        try {
+          spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'taskkill', '/pid', String(child.pid), '/T', '/F'], {
+            windowsHide: true, stdio: 'ignore',
+          })
+        } catch { /* fall through to the direct kill */ }
+      }
       try { child.kill('SIGKILL') } catch { /* already gone */ }
     }
     const timer = setTimeout(() => kill(`timeout after ${timeoutMs}ms`), timeoutMs)
