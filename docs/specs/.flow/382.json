@@ -1,12 +1,25 @@
 {
   "issue": 382,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-01T05:15:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-12-01T06:12:00+08:00",
   "tickets": [
-    { "id": 1, "title": "kind 取数组语义", "state": "done" }
+    {
+      "id": 1,
+      "title": "kind 取数组语义",
+      "state": "done"
+    }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
 }
