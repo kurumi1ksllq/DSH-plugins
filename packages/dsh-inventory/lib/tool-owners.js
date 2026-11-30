@@ -31,6 +31,14 @@ export const BUILTIN_TOOLS = [
   'session_search', 'session_event_search', 'session_trace', 'session_event_trace', 'session_event_read',
   'list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource',
   'exit_plan_mode',
+  // #388: the host registers these as first-party tools. Without them the
+  // panel marks them `unknown`, and the plugin scan's weak match hands them to
+  // any third-party package that merely quotes the names in its docs.
+  'apply_patch', 'cordis_inspect_list', 'cordis_inspect_query', 'greet',
+  'list_subagent_models', 'my_cap', 'office_convert', 'office_recalculate', 'office_render',
+  'plugin_manager', 'plugin_market', 'read_file',
+  'schedule_edit', 'schedule_view', 'str_replace_editor',
+  'user_terminal_list', 'user_terminal_read',
 ]
 
 /**
