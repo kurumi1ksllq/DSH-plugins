@@ -275,16 +275,26 @@ export async function syncStatus({ snapshot, state = readState(), options = {} }
 
 /** Build a manifest from this machine without writing it anywhere. */
 export function syncPreview({ snapshot, state = readState(), now = Date.now() }) {
+  // #370: resolve the repository exactly like publishing does. Parsing only the
+  // github shape produced `repo: ''` for gitee/http configs, so the preview
+  // disagreed with the file that would actually be written.
+  const transport = resolveTransport(state)
+  const repo = transport.error !== undefined
+    ? repoSlug(parseRepoUrl(state.repo))
+    : transport.kind === 'http' ? transport.url : repoSlug(transport.parsed)
   const manifest = buildManifest(snapshot, {
     annotations: state.annotations,
     now,
     repoUrl: state.repoUrl,
-    repo: repoSlug(parseRepoUrl(state.repo)),
+    repo,
     ref: state.ref,
   })
   return {
     manifest,
     ...prepareManifestText(manifest),
+    // Keep the manifest shape for the no-repository preview, but say why the
+    // repository could not be resolved instead of showing an empty one.
+    ...(transport.error !== undefined ? { previewError: transport.error } : {}),
     counts: {
       plugins: manifest.plugins.length,
       mcp: manifest.mcp.length,

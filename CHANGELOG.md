@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 38 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 39 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -396,6 +396,17 @@ Windows 专属);包内其余测试与 main 基线一致。
 
 **验证**:新增 `test/issue-382-manifest-kind.test.mjs` 3 条(先红后绿:key 取数组语义、矛盾 kind 不改变归属、
 diff 不再重复且无 missing);包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.27 — 预览清单复用 transport 解析(#370)
+
+**问题**:`syncPreview` 用只认 github 形态的 `parseRepoUrl` 算 `repo`:gitee 网址与 http 直链都得到空串,
+预览显示的内容与真正写出去的文件在 repo 字段上不一致;配置不可解析时还静默给一份空清单。
+
+**修法**:预览先 `resolveTransport(state)`,`repo` 与发布用同一表达式;无法解析时附带 `previewError`
+(manifest/text 结构不变,「无仓库预览」照旧)。
+
+**验证**:新增 `test/issue-370-preview-repo.test.mjs` 3 条(先红后绿:gitee slug、http URL、不可解析报错);
+包内其余测试与 main 基线一致。
 
 ### dsh-websearch-failover 0.7.14 — `keyOptional` 提供方仍可探测余额(#336)
 
