@@ -107,7 +107,7 @@ export function createVaultStore(dir) {
   // real state, so adopt it once, here, before any store method runs.
   try {
     const probe = readVault(dir)
-    const canary = Object.values(probe.entries).find((value) => typeof value.secret === 'string' && value.secret.length > 0)
+    const canary = Object.values(probe.entries).find((value) => isEntryRecord(value) && typeof value.secret === 'string' && value.secret.length > 0)
     if (canary !== undefined) {
       try {
         openSecret(key, canary.secret)
@@ -122,7 +122,7 @@ export function createVaultStore(dir) {
             // The staged file was written sealed with the NEW key; verify by
             // re-reading the canary from it through the same store machinery.
             const stagedEntries = JSON.parse(readFileSync(staged, 'utf8')).entries ?? {}
-            const stagedCanary = Object.values(stagedEntries).find((value) => typeof value.secret === 'string' && value.secret.length > 0)
+            const stagedCanary = Object.values(stagedEntries).find((value) => isEntryRecord(value) && typeof value.secret === 'string' && value.secret.length > 0)
             if (stagedCanary === undefined) throw new Error('staged vault has no verifiable entry')
             openSecret(key, stagedCanary.secret)
             stagedVerified = true
@@ -552,6 +552,10 @@ export function createVaultStore(dir) {
       // load-time recovery adopts. The optimistic guard rules out a concurrent
       // writer between the read and the stage.
       for (const [name, value] of Object.entries(vault.entries)) {
+        // A non-object entry is damaged data (see isEntryRecord): it has nothing
+        // to re-seal. Throwing here turned the panel's "rotate key" button into a
+        // 500 for a vault its list() now renders fine (#322 review).
+        if (!isEntryRecord(value)) continue
         if (typeof value.secret === 'string') vault.entries[name].secret = sealSecret(fresh, openSecret(key, value.secret))
       }
       // #289:残留的 .new 属于上一次中断的轮换。store 创建时已给过它一次被采纳的机会

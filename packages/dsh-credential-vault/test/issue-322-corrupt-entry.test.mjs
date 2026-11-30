@@ -67,3 +67,15 @@ test('readVault refuses an array under entries', async () => {
     )
   })
 })
+
+test('rotateKey() survives a non-object entry instead of answering 500', async () => {
+  await withDir((dir) => {
+    seed(dir)
+    const store = createVaultStore(dir)
+    assert.doesNotThrow(() => store.rotateKey())
+    // The healthy entry was re-sealed under the new key and still decrypts.
+    const healthy = store.get('healthy')
+    assert.ok(healthy.preview, 'the healthy entry survives the rotation')
+    assert.equal(store.list().find((row) => row.name === 'broken').corrupt, true)
+  })
+})

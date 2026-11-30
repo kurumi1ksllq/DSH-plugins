@@ -23,7 +23,13 @@
 
 ## 3. 边界
 
-- 不改 `has()` / `delete()` / `exportEntries()` 的既有行为(`exportEntries` 已计入 `corrupt` 并跳过)。
+- 不改 `has()` / `delete()` / `exportEntries()` 对**非对象条目**的既有行为(`exportEntries` 已计入
+  `corrupt` 并跳过)。
+- **变更点(双轴 review)**:数组形式的 `entries` 由 §1 统一拒绝,因此 `has()`/`delete()`/`exportEntries()`
+  在同一份文件上改为抛错(经 API 为 500),而不是像以前那样当作空表。这是 issue 明确要求的方向
+  (「报错而不是当作没有条目」),spec 原文 §3 的「不改既有行为」与 §1 不能同时成立,以此为准。
+- 顺带加固(review 提出,同类缺陷):`rotateKey()` 与创建期的 D4 canary 选择也跳过非对象条目——
+  否则列表能打开、点「轮换密钥」仍 500;canary 那条此前是**顺序相关**的静默跳过。
 - 不改 vault 版本号、不清洗数据、不新增依赖。
 
 ## 4. 验收
