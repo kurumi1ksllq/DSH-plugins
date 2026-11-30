@@ -11,7 +11,19 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 3 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+
+### dsh-websearch-failover 0.7.6 — runtime.json 写失败不再报成功(#334)
+
+**问题**:`writeRuntime` 把失败吞成 `false`,面板三个改状态的接口(排序/启用停用/统计重置)不看返回值:
+磁盘写不进去时 API 仍 200、日志声称已改,面板显示只存在内存里的新状态,重启即丢。
+
+**修法**:新增 `writeRuntimeOrThrow()`;上述三个接口改用它,写失败抛 `state-write-failed`,API 映射成
+500 同码响应。搜索统计 / 余额读数这类附带写仍 best-effort,但失败会往 plugin.log 记 WARN,不再静默。
+
+**验证**:新增 `test/issue-334-write-runtime-failure.test.mjs`(runtime 路径不可建时三个接口都返回
+500 `state-write-failed`,先红后绿);包内全绿。
 
 ### dsh-credential-vault 0.6.9 — keep-secret 更新省略 kind 时保留已存 kind(#329)
 
