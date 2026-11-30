@@ -44,6 +44,21 @@ test('a server named constructor / toString can be declared and removed', () => 
   }
 })
 
+test('a server named __proto__ is stored as an own key and never pollutes the map', () => {
+  const dir = workspace()
+  const server = { command: 'node', args: ['p.js'] }
+  const assigned = assignMcp({ workspaceDir: dir, name: '__proto__', server })
+  assert.equal(assigned.ok, true, assigned.error)
+
+  const written = JSON.parse(readFileSync(mcpFileOf(dir), 'utf8'))
+  assert.ok(Object.hasOwn(written.servers, '__proto__'), 'the entry must be an own key in the file')
+  assert.deepEqual(written.servers.__proto__, server)
+  assert.equal(Object.getPrototypeOf(written.servers), Object.prototype, 'the map prototype must be untouched')
+
+  const removed = removeMcp({ workspaceDir: dir, name: '__proto__' })
+  assert.equal(removed.ok, true, removed.error)
+})
+
 test('a name that is merely inherited is not reported as declared', () => {
   const dir = workspace()
   // No declaration file yet: nothing is declared, so removal must refuse. The
