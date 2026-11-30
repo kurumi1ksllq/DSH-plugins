@@ -19,6 +19,20 @@ export const DEFAULT_COOLDOWN = { quota: 1800, auth: 86400, error: 60 };
 export const DEFAULT_TIMEOUT_MS = 15000;
 export const DEFAULT_LIMIT = 8;
 
+/**
+ * A usable request timeout in ms, or `undefined` when the value is not a
+ * positive finite number. Both `0` (commonly written meaning "no limit") and a
+ * negative value used to reach `setTimeout` unchanged, which aborted the request
+ * before it was sent, blamed the provider and put it on a 60 s error cooldown
+ * (#331). `search()`/`probeAll()` put every configured value through this guard;
+ * the balance probe has its own timeout and is tracked by #335.
+ * @param {unknown} value
+ * @returns {number | undefined}
+ */
+function positiveTimeout(value) {
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
 // ---------------------------------------------------------------- config
 
 export function defaultConfigPath() {
@@ -578,9 +592,12 @@ export async function search({ query, limit, config, statePath, force = false, s
       if (!adapter) throw new SearchError(`unknown provider kind "${provider.kind}" (known: ${KINDS.join(', ')})`, 'CONFIG_INVALID');
       // issue-232: a caller-supplied timeout (the CLI's --timeout) wins over both
       // the provider row and the config default, so the flag is not decorative.
-      const effectiveTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0
-        ? timeoutMs
-        : (provider.timeoutMs ?? defaults.timeoutMs);
+      // #331: every source of the value is guarded — a configured 0/negative
+      // falls back instead of aborting the request instantly.
+      const effectiveTimeout = positiveTimeout(timeoutMs)
+        ?? positiveTimeout(provider.timeoutMs)
+        ?? positiveTimeout(defaults.timeoutMs)
+        ?? DEFAULT_TIMEOUT_MS;
       const sources = await adapter({ ...provider, timeoutMs: effectiveTimeout }, { query, limit: want, key }, signal);
       const elapsedMs = Date.now() - started;
       if (sources.length === 0) {
@@ -667,9 +684,12 @@ export async function probeAll({ config, signal, query = 'deepseek harness', lim
       const sources = await adapter(
         {
           ...provider,
-          timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0
-            ? timeoutMs
-            : (provider.timeoutMs ?? config.defaults.timeoutMs),
+          // #331: same guard as search() — a configured 0/negative must not abort
+          // the probe before it is sent.
+          timeoutMs: positiveTimeout(timeoutMs)
+            ?? positiveTimeout(provider.timeoutMs)
+            ?? positiveTimeout(config.defaults.timeoutMs)
+            ?? DEFAULT_TIMEOUT_MS,
         },
         { query, limit, key },
         signal,

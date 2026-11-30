@@ -207,7 +207,6 @@ export function createApiHandler(service) {
         if (name.length === 0) throw new ApiError(400, 'invalid-name', 'name is required')
         const secret = typeof body?.secret === 'string' ? body.secret : ''
         if (secret.length > 64 * 1024) throw new ApiError(413, 'secret-too-large', 'secret exceeds 64 KiB')
-        const kind = typeof body?.kind === 'string' && KINDS.includes(body.kind) ? body.kind : 'other'
         // Same rules the store applies: `service` and `aliases` reach the system
         // prompt verbatim, so a newline or an oversized value must be refused here
         // too — with a 400 the panel can explain, not a store-level 500.
@@ -216,6 +215,13 @@ export function createApiHandler(service) {
         // (issue #57). An explicitly empty value still clears, because the key IS
         // present and validateMeta turns '' into null.
         const has = (key) => Object.hasOwn(body ?? {}, key)
+        // An ABSENT kind is forwarded as undefined so `store.update` keeps the
+        // stored value (#329); `store.set` still defaults a new entry to 'other'.
+        // A present but non-enum value keeps the old 'other' normalisation, and a
+        // non-empty unknown string is refused right below.
+        const kind = has('kind')
+          ? typeof body.kind === 'string' && KINDS.includes(body.kind) ? body.kind : 'other'
+          : undefined
         // Credential-level TTL (T4.vault M1): forwarded only when the request
         // mentions it, so a keep-secret edit that omits the field cannot clear it.
         let ttl
