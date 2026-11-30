@@ -1,0 +1,25 @@
+{
+  "issue": 379,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T06:12:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "读取侧拒绝不安全分节 id",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

@@ -18,11 +18,39 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
 /** Async child process: spawn with timeout + stdout cap, failure is a value. */
+/**
+ * How to spawn one command on this platform.
+ *
+ * Windows package managers are shims, not executables: `pnpm` is an extensionless
+ * shell script beside `pnpm.cmd`, so `spawn('pnpm', { shell: false })` fails with
+ * ENOENT and every update that needs install/build was rolled back (#378).
+ * A bare name is therefore run through the shell; real paths and `*.exe` keep the
+ * direct spawn (git works today and quoting must not change).
+ * @param {string} file
+ * @param {string[]} args
+ * @param {NodeJS.Platform} [platform]
+ * @returns {{file?: string, args?: string[], command?: string, shell: boolean}}
+ */
+const WIN_SHIMS = new Set(['pnpm', 'npm', 'npx', 'yarn', 'corepack'])
+
+export function resolveSpawn(file, args, platform = process.platform) {
+  const argv = Array.isArray(args) ? args.map(String) : []
+  const looksLikePath = /[\/]/.test(file) || /\.(?:exe|cmd|bat)$/i.test(file)
+  if (platform !== 'win32' || looksLikePath || !WIN_SHIMS.has(file.toLowerCase())) {
+    return { file, args: argv, shell: false }
+  }
+  const quote = (value) => (/[\s"]/.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value)
+  return { command: [file, ...argv.map(quote)].join(' '), shell: true }
+}
+
 function runCapture(file, args, { cwd, timeoutMs = 30_000, maxBuffer = 8 * 1024 * 1024 } = {}) {
   return new Promise((resolve) => {
     let child
     try {
-      child = spawn(file, args, { cwd, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      const plan = resolveSpawn(file, args)
+      child = plan.command !== undefined
+        ? spawn(plan.command, { cwd, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+        : spawn(plan.file, plan.args, { cwd, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (error) {
       resolve({ ok: false, error: String(error?.message ?? error) })
       return
