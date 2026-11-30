@@ -191,7 +191,12 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   }
 }
 
-const invokedDirectly = process.argv[1] !== undefined && import.meta.url === `file://${resolve(process.argv[1])}`
+// #318: `file://${resolve(argv[1])}` never matches `import.meta.url` on
+// Windows (native separators vs `file:///`), so a directly-invoked script exited
+// 0 with no output.
+import { isInvokedDirectly } from '../lib/invoked-directly.mjs'
+
+const invokedDirectly = isInvokedDirectly({ argv1: process.argv[1], moduleUrl: import.meta.url })
 if (invokedDirectly) {
   main()
     .then((code) => { process.exitCode = code })
