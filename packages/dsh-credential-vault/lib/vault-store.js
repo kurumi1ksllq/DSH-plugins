@@ -32,6 +32,17 @@ const MASTER_KEY_BYTES = 32
 const MAX_IMPORT_BACKUPS = 5
 
 /**
+ * A vault entry must be a plain object. `null`, a scalar or an array is damaged
+ * data (hand edit, external merge): the read paths treat it as an empty record
+ * and flag it corrupt instead of throwing (#322).
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isEntryRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
  * Drop the oldest import backups beyond MAX_IMPORT_BACKUPS.
  *
  * Every applyImport used to leave one full copy of vault.json behind, so a
@@ -75,8 +86,13 @@ function writePrivateFileSync(path, data) {
 /** `stat` key for the vault file, or null when it does not exist. */
 function vaultStamp(dir) {
   try {
-    const stat = statSync(vaultFilePath(dir))
-    return { key: `${stat.mtimeMs}:${stat.size}` }
+    // (mtimeMs, size) alone is not an identity: a same-size rewrite on a
+    // filesystem with coarse timestamps — or an explicit utimes() replay — keeps
+    // both values equal, and the prompt index then served stale metadata (#321).
+    // Nanosecond mtime plus ctime (which user space cannot set) and the inode
+    // pin the exact file version.
+    const stat = statSync(vaultFilePath(dir), { bigint: true })
+    return { key: `${stat.mtimeNs}:${stat.ctimeNs}:${stat.ino}:${stat.size}` }
   } catch {
     return null
   }
@@ -96,7 +112,7 @@ export function createVaultStore(dir) {
   // real state, so adopt it once, here, before any store method runs.
   try {
     const probe = readVault(dir)
-    const canary = Object.values(probe.entries).find((value) => typeof value.secret === 'string' && value.secret.length > 0)
+    const canary = Object.values(probe.entries).find((value) => isEntryRecord(value) && typeof value.secret === 'string' && value.secret.length > 0)
     if (canary !== undefined) {
       try {
         openSecret(key, canary.secret)
@@ -111,7 +127,7 @@ export function createVaultStore(dir) {
             // The staged file was written sealed with the NEW key; verify by
             // re-reading the canary from it through the same store machinery.
             const stagedEntries = JSON.parse(readFileSync(staged, 'utf8')).entries ?? {}
-            const stagedCanary = Object.values(stagedEntries).find((value) => typeof value.secret === 'string' && value.secret.length > 0)
+            const stagedCanary = Object.values(stagedEntries).find((value) => isEntryRecord(value) && typeof value.secret === 'string' && value.secret.length > 0)
             if (stagedCanary === undefined) throw new Error('staged vault has no verifiable entry')
             openSecret(key, stagedCanary.secret)
             stagedVerified = true
@@ -206,10 +222,15 @@ export function createVaultStore(dir) {
     list() {
       const vault = readVault(dir)
       return Object.entries(vault.entries)
-        .map(([name, value]) => {
+        .map(([name, raw]) => {
+          // A non-object entry (hand-edited `null`, a scalar, an array) is user
+          // data this store refuses to rewrite; read it as an empty record and
+          // flag it corrupt, so one damaged entry cannot throw out of list() and
+          // take the whole panel down (#322).
+          const value = isEntryRecord(raw) ? raw : {}
           const hasSecret = typeof value.secret === 'string' && value.secret.length > 0
           let preview = null
-          let corrupt = false
+          let corrupt = value !== raw
           if (hasSecret) {
             try {
               preview = maskSecret(openSecret(key, value.secret))
@@ -253,30 +274,35 @@ export function createVaultStore(dir) {
     listMeta() {
       // #277 R14 F2: the prompt section calls this on EVERY assembly, and it
       // used to re-read + re-parse + re-sort the whole vault each time. The
-      // index only changes when the file does, so memoise on (mtimeMs, size):
-      // an unchanged vault costs one stat, and a rewritten one — even with the
-      // same entry count — is still seen on the next call.
+      // index only changes when the file does, so memoise on a stat stamp
+      // (ns mtime/ctime/inode/size): an unchanged vault costs one stat. Every
+      // in-process write clears the cache explicitly (#321).
       const stamp = vaultStamp(dir)
       if (metaCache !== null && stamp !== null && stamp.key === metaCache.key) return metaCache.value
       stats.listMetaReads += 1
       const vault = readVault(dir)
       const value = Object.entries(vault.entries)
-        .map(([name, value]) => ({
-          name,
-          slug: slugOf(name),
-          id: value.id ?? null,
-          unsafeName: isDangerousKey(name),
-          kind: value.kind ?? 'other',
-          service: value.service ?? null,
-          aliases: normalizeAliases(value.aliases),
-          hasSecret: typeof value.secret === 'string' && value.secret.length > 0,
-          username: value.username ?? null,
-          url: value.url ?? null,
-          note: value.note ?? null,
-          ttlSeconds: value.ttlSeconds ?? null,
-          createdAt: value.createdAt ?? null,
-          updatedAt: value.updatedAt ?? null,
-        }))
+        .map(([name, raw]) => {
+          // Same degradation as list(): a damaged value reads as an empty record
+          // instead of throwing out of prompt assembly and name resolution (#322).
+          const entry = isEntryRecord(raw) ? raw : {}
+          return {
+            name,
+            slug: slugOf(name),
+            id: entry.id ?? null,
+            unsafeName: isDangerousKey(name),
+            kind: entry.kind ?? 'other',
+            service: entry.service ?? null,
+            aliases: normalizeAliases(entry.aliases),
+            hasSecret: typeof entry.secret === 'string' && entry.secret.length > 0,
+            username: entry.username ?? null,
+            url: entry.url ?? null,
+            note: entry.note ?? null,
+            ttlSeconds: entry.ttlSeconds ?? null,
+            createdAt: entry.createdAt ?? null,
+            updatedAt: entry.updatedAt ?? null,
+          }
+        })
         .sort((a, b) => a.name.localeCompare(b.name))
       if (stamp !== null) metaCache = { key: stamp.key, value }
       return value
@@ -347,6 +373,10 @@ export function createVaultStore(dir) {
       }
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
       return { name, updated: previous !== undefined }
     },
 
@@ -392,6 +422,10 @@ export function createVaultStore(dir) {
       }
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
       return true
     },
 
@@ -403,6 +437,10 @@ export function createVaultStore(dir) {
       delete vault.entries[name]
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
       return true
     },
 
@@ -455,6 +493,10 @@ export function createVaultStore(dir) {
       if (migrated) {
         assertVaultUnchanged(dir, stamp)
         writeVault(dir, vault)
+        // Every in-process write invalidates the memoised index. The stat key below
+        // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+        // and our own writes are exactly the case we can make exact.
+        metaCache = null
       }
       return { entries, corrupt }
     },
@@ -497,6 +539,10 @@ export function createVaultStore(dir) {
       vault.version = VAULT_VERSION
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
     },
 
     /**
@@ -531,6 +577,10 @@ export function createVaultStore(dir) {
       // load-time recovery adopts. The optimistic guard rules out a concurrent
       // writer between the read and the stage.
       for (const [name, value] of Object.entries(vault.entries)) {
+        // A non-object entry is damaged data (see isEntryRecord): it has nothing
+        // to re-seal. Throwing here turned the panel's "rotate key" button into a
+        // 500 for a vault its list() now renders fine (#322 review).
+        if (!isEntryRecord(value)) continue
         if (typeof value.secret === 'string') vault.entries[name].secret = sealSecret(fresh, openSecret(key, value.secret))
       }
       // #289:残留的 .new 属于上一次中断的轮换。store 创建时已给过它一次被采纳的机会

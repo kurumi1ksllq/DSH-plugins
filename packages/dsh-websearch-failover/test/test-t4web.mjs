@@ -201,7 +201,14 @@ test('POST /stats/reset zeroes stats for one id or the whole panel', async () =>
     // statePath defaults to $DSH_HOME/websearch-failover-state.json too. Nothing here
     // reads it today, but the next assertion that touches snapshot() or search()
     // would silently use the developer real state file (#182).
-    mod.apply(ctx, { statePath: join(dir, 'state.json'), runtimePath, configPath: join(dir, 'absent.json'), logPath: join(dir, 'plugin.log') })
+    // A config with the two providers, so the snapshot the route returns can be
+    // inspected per provider (#337).
+    const configPath = join(dir, 'providers.json')
+    writeFileSync(configPath, JSON.stringify({
+      defaults: { limit: 2, timeoutMs: 1000 },
+      providers: [{ id: 'a', kind: 'tavily', apiKey: 'k-a' }, { id: 'b', kind: 'exa', apiKey: 'k-b' }],
+    }))
+    mod.apply(ctx, { statePath: join(dir, 'state.json'), runtimePath, configPath, logPath: join(dir, 'plugin.log') })
     for (const fn of registered.effects) fn()
     // Snapshot to prove stats exist first.
     const snapshot = registered.snapshotPayload ?? (registered.routes.length > 0 ? null : null)
@@ -224,12 +231,18 @@ test('POST /stats/reset zeroes stats for one id or the whole panel', async () =>
       }
       handler(req, res)
     })
-    // Route contract matches the siblings: the response IS the updated runtime.
+    // #337: the response is the panel snapshot like every sibling route — the
+    // raw runtime record made the panel's normalizer throw bad-payload.
+    const statOf = (payload, id) => payload.providers.find((provider) => provider.id === id)?.stats ?? null
     const one = await post(API_BASE + '/stats/reset', { id: 'a' })
-    assert.equal(one.stats.a, undefined, 'single-id reset drops that provider')
-    assert.ok(one.stats.b, 'other provider untouched by a single-id reset')
+    assert.equal(one.ok, true, 'the response carries the snapshot envelope')
+    assert.ok(Array.isArray(one.providers), 'the response carries providers[]')
+    assert.equal(statOf(one, 'a')?.calls, 0, 'single-id reset zeroes that provider')
+    assert.equal(statOf(one, 'b')?.calls, 7, 'other provider untouched by a single-id reset')
     const all = await post(API_BASE + '/stats/reset', {})
-    assert.deepEqual(all.stats, {})
+    assert.equal(all.ok, true)
+    assert.equal(statOf(all, 'a')?.calls, 0)
+    assert.equal(statOf(all, 'b')?.calls, 0)
     const after = JSON.parse(readFileSync(runtimePath, 'utf8'))
     assert.equal(after.stats.a, undefined)
     assert.equal(after.stats.b, undefined)

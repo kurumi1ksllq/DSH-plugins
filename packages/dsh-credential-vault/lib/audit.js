@@ -133,7 +133,13 @@ export function trimAudit(dir) {
     const protectedLines = decorated.filter((d) => d.keep)
     const ordinary = decorated.filter((d) => !d.keep)
     const budget = Math.max(0, AUDIT_MAX_LINES - protectedLines.length)
-    const kept = [...protectedLines, ...ordinary.slice(-budget)]
+    // `ordinary.slice(-budget)` is WRONG when the budget is 0: `slice(-0)` is
+    // `slice(0)` — the whole array. The budget reaches 0 as soon as the log holds
+    // AUDIT_MAX_LINES reveal records, and then every trim wrote every ordinary
+    // line back: the file never shrank, the over-cap check stayed true for good,
+    // and every later self-trim re-read and re-sorted a growing log (#323).
+    const keptOrdinary = budget === 0 ? [] : ordinary.slice(-budget)
+    const kept = [...protectedLines, ...keptOrdinary]
       .sort((a, b) => a.time === b.time ? 0 : a.time < b.time ? -1 : 1)
       .map((d) => d.line)
     // Rewrite through a 0600 temp file + rename: an in-place writeFileSync used
