@@ -1,0 +1,12 @@
+{
+  "issue": 324,
+  "grade": "standard",
+  "stage": "pr",
+  "updatedAt": "2026-11-30T17:00:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "validateIncomingEntries 校验 ttlSeconds", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}

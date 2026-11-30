@@ -13,8 +13,6 @@ test-only changes are exempt.
 
 > 本段现有 14 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
-
-
 ### dsh-websearch-failover 0.7.6 — runtime.json 写失败不再报成功(#334)
 
 **问题**:`writeRuntime` 把失败吞成 `false`,面板三个改状态的接口(排序/启用停用/统计重置)不看返回值:
@@ -25,7 +23,6 @@ test-only changes are exempt.
 
 **验证**:新增 `test/issue-334-write-runtime-failure.test.mjs`(runtime 路径不可建时三个接口都返回
 500 `state-write-failed`,先红后绿);包内全绿。
-
 
 ### dsh-websearch-failover 0.7.5 — 状态写入的临时文件按次唯一(#332)
 
@@ -39,7 +36,6 @@ test-only changes are exempt.
 **验证**:新增 `test/issue-332-atomic-temp.test.mjs` 3 条(先红后绿:固定临时路径上放一个目录时旧实现
 写不进去;每次写入名字不同;正常写完无残留);包内 40 条全绿。
 
-
 ### dsh-websearch-failover 0.7.4 — `POST /stats/reset` 返回面板快照(#337)
 
 **问题**:该路由返回裸 runtime 记录(`{version, order, disabled, balances, stats, updatedAt}`),而其余四个
@@ -52,7 +48,6 @@ test-only changes are exempt.
 **验证**:`test/test-t4web.mjs` 9 条全绿(先红后绿:旧实现下 `the response carries the snapshot envelope` 失败);
 包内 37 条全绿。
 
-
 ### dsh-credential-vault 0.6.13 — 提示词索引压平全部 Cf 格式字符(#326)
 
 **问题**:`lib/hint.js` 的 `flatten` 自称最后一道防线,却只压平 C0/DEL/NEL/LS/PS;store.js 明令禁止的
@@ -64,7 +59,6 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 **验证**:新增 `test/issue-326-flatten-cf.test.mjs` 2 条(先红后绿,7 个 Cf 样本逐个断言不在输出里);
 包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
 
-
 ### dsh-credential-vault 0.6.12 — listMeta 缓存键不再被同尺寸改写命中(#321)
 
 **问题**:`listMeta()` 的缓存键是 `(mtimeMs, size)`。同尺寸改写 + 时间戳精度不足(或 `utimes` 回放旧 mtime)
@@ -75,8 +69,6 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 
 **验证**:新增 `test/issue-321-listmeta-cache.test.mjs`(先红后绿:写 `alpha` → 钉住 mtime → 同尺寸改名为
 `alpHa` 并回放 mtime → 缓存必须看见 `alpHa`);包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
-
-
 
 ### dsh-websearch-failover 0.7.3 — 非正数 timeoutMs 回退到默认值(#331)
 
@@ -91,8 +83,6 @@ defaults → `DEFAULT_TIMEOUT_MS`」逐级取第一个正数有限值。
 「行内 300ms / defaults 300ms 对 400ms 响应必失败」两条回退层级验收);包内全绿。
 
 **未覆盖**:余额探测(`probeBalance`)的同型 `0`/负数问题属 #335,未在本条目内修复。
-
-
 
 ### dsh-websearch-failover 0.7.2 — 快照补上 aborts 计数(#340)
 
@@ -109,7 +99,6 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 
 配合 `dsh-websearch-failover@0.7.2`:快照 `stats` 新增 `aborts`,工具页的本地统计由 4 格变 5 格
 (调用次数 / 成功 / 失败 / 中止 / 最近调用),中英词条同步。`client/` 源与构建产物 `client.js` 一致。
-
 
 ### dsh-websearch-failover 0.7.1 — 模板占位符只认自有键(#339)
 
@@ -136,7 +125,6 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 **验证**:新增 `test/issue-323-audit-trim-budget.test.mjs` 2 条(先红后绿:2000 reveal + 10 普通行
 裁剪回 2000 行且无普通行;1999 reveal + 100 普通行保留最新 1 条普通行)。
 
-
 ### dsh-credential-vault 0.6.10 — 非对象 entry 不再拖垮 list()/listMeta()(#322)
 
 **问题**:`vault.json` 的 `entries` 里出现 `null`(手改或外部合并写坏)时,`list()` 取 `value.secret`、
@@ -149,7 +137,6 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 
 **验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327)。
-
 
 ### dsh-websearch-failover 0.7.7 — basic-auth 提供方不再被索要 API key(#330)
 
@@ -325,7 +312,6 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 
 **验证**:新增 `test/issue-290-atomic-write.test.mjs` 4 条(注入只让写失败的 fs,断言目标文件保持原内容且不留临时文件;已存在 0644 文件写入后权限纠正为 0600;`writeState` 部分更新不丢字段;`writePatchEnabled` 不留临时文件)。换回 `writeFileSync` 时对应断言变红。
 
-
 ### dsh-inventory 0.14.8 — plugin-sync.json 损坏时不再清零 repo/token(#288)
 
 **问题**(原始 #267):`lib/sync-state.js` 的 `readState` 读到坏状态文件(截断 / 非法 JSON / 顶层不是对象)时返回默认值,默认值随后又被 `withMachineId` 写回同一个文件,于是 `repo` 与 `token` 永久清零 —— token 只存在这个文件里,repo 丢了也不知道往哪同步。
@@ -334,7 +320,6 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 
 **验证**:新增 4 条(截断 JSON 备份逐字节相同、顶层非对象同样处理、单字段类型错不清零不留备份、rename 失败不崩且原文件不变),并把既有「garbage 文件」用例改为断言 `corrupt === true`。反向验证:改回「默认值覆盖」→ 4 条变红。只做读侧,原子写属 #290。
 
-
 ### dsh-inventory 0.14.7 — bootstrapRepoClone 补齐 mkdir/explainError,首次克隆不再抛 ReferenceError(#287)
 
 **问题**(原始 #266):`lib/sync-apply.js` 的 `bootstrapRepoClone`(无底座时的一次性 shallow clone)引用了两个未定义标识符:`await mkdir(...)`(文件里导入的是 `mkdirSync`)与 `explainError(...)`(从未定义)。新机器首次同步走自动克隆这条路必抛 `ReferenceError`,错误信息还不是可读的引导语。
@@ -342,7 +327,6 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 **修复**:建目录改用 `mkdirSync(repoRoot, { recursive: true })`;失败文案改走同文件已定义但从未被调用的 `describeCloneFailure` 并补全分支 —— 缺 git 二进制 → 提示安装或配置 `options.gitBin`;超时 → 提示重试或加大 `timeoutMs`;stderr 命中鉴权特征 → 「鉴权失败,请检查 token 或仓库地址」;其余带退出码 + stderr 尾三行。
 
 **验证**:`test/sync-apply.test.mjs` 新增 4 条(`options.gitBin` 注入假 git 脚本,不碰网络):克隆成功落盘、已有底座不动、缺 git 报中文而非 ReferenceError、远端不可达报「退出码 128 + stderr」且清场可重试。反向验证:改回未定义标识符时三条变红。
-
 
 ### dsh-inventory 0.14.5 — clone 传输的清单路径必须落在克隆根内(#286)
 
@@ -627,7 +611,6 @@ lead 把 nudge 一行裸文本标注为 "leaked instruction / stray instruction"
 禁的是翻宿主实现;委派提示词禁写连坐令;收到 `skill-nudge` 宿主提醒先按名加载或写明不加载的理由。
 契约测试钉住条款(删即红)。
 
-
 ### dsh-task-dispatcher 0.9.0 — 工具探测假阴性:子 agent 用 globalThis.tools 判「无 skill 工具」(#216)
 
 **问题(实测)**:session-e46310c1 派出的 delegate_role 审查子 agent 在 run_code 里用 `globalThis.tools` 探测工具,
@@ -826,7 +809,6 @@ domains 给空。已把 domains 的 per-word 排除表搬过来(只静音 `注�
 react/jsx/tsx/next → react 族,vue/nuxt → vue 族,其余 → generic。新增 3 条测试,
 反向验证(去掉栈区分)实测变红 2 条。
 
-
 ### dsh-skill-surface 0.3.1 — 卡片标题如实反映行为 + 无 agent 时不再抛 WeakMap(#203 / #204)
 
 两条都出自 #201 / PR #202 的 review 发现。**注**:该轮 P2 只写在 PR #202 的 review 记录里,
@@ -898,7 +880,6 @@ query 分支去掉空白判断 → 203-2 红;让 query 压过 name → **只有 
 (256 个委派里 251 个是只读任务,98 次 domain 命中里 90 次落在只读审查员)、
 对照基线 26.5% 中 16/19 来自已移除的 `dev-flow` 技能(剔除后 2/49 vs 8/256,差距消失)。
 
-
 ### dev-flow 0.8.0 — Git 面板从左侧栏移到右侧栏(#197)
 
 **需求**:面板原本是左侧栏入口 + 占满主区的整页(`sidebar.panellist` + `main`),用户要求移到右侧栏。
@@ -952,9 +933,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 **review 后补三处**(轴 A 报 3 条 P1,均复现属实):① `https://github.com:443/me/repo` 被解析成 `443/me/repo`——原本只坏一条深链,slug 开始指名查询目标后会变成「查一个不存在的仓库」,比不传更糟;② 门禁接受任意 remote 而 slug 只读 origin,origin 非 GitHub 时门禁放行却拿不到 slug;③ 强制 origin 会覆盖 gh 自己的选择(实测 gh 2.62.0 优先 `upstream`,fork clone 的 PR 在上游)。已抽出唯一出口 `forgeRemoteOf`(门禁与 slug 同源)、按 `upstream → origin → 任意可解析` 排序、并给 `repoArgs` 加「只放行恰好 `owner/repo`」的闸。新增 6 条测试覆盖这三条路径,逐条反向验证(定向破坏实现后各自变红)。
 **看到新数据需要两步**(轴 A 提醒,否则修复容易被误判无效):① 宿主进程重新加载 dev-flow 的新代码——旧进程里的旧 `gh.js` 不会因文件改动自动生效;② 打开面板后点一次工具栏「刷新」(走 `?refresh=1` → `force: true` 绕过 30s 缓存)。面板没有轮询,只重启前端会看到「刷新了还是老样子」。
 
-
 > 教训:`gh` 的失败是**静默**的(返回 `null` 而非抛错),面板照常渲染,只是证据层空了。这类「降级得太平滑」的失败只能对着真实仓库看结果才发现,单元测试若喂手写快照永远抓不到——所以这次的测试桩特意复现的是**外部命令的失败模式**,而不是内部函数返回值。
-
 
 ### dsh-task-dispatcher 0.4.2 — role_search 支持中文检索(中英同义词表 + 词边界匹配)(#196)
 
@@ -992,7 +971,6 @@ none of the git remotes configured for this repository point to a known GitHub h
 > 测试强度教训:只断言「数字出现」在极性反转时仍绿(「→ 拆」改「→ 不拆」0 红)。现每条阈值都与方向同句绑定,并显式禁止反向措辞。
 
 **边界(如实说明)**:这仍是**提示层**的硬化,不是系统强制。模型读了可以不听;真正拦截需要把 `stall-governor` 从 `shadow` 调到拦截档并新增规则(那是独立改动,且 governor 默认 shadow 的原因是「并存顺序未在双引擎核实实测」)。本次不做。
-
 
 ### dsh-task-dispatcher 0.4.0 — 按角色委派子 agent:role_search + delegate_role(#194)
 
@@ -1133,7 +1111,6 @@ none of the git remotes configured for this repository point to a known GitHub h
 - 短名单里的名字必须在当前目录里真实存在且 `modelInvocable`，否则丢弃；全丢则整条不发。**一次最多点名 3 个**；前端领域按 react/vue 分栈，不会让 React 项目去看 `vue-patterns`。
 - 对两种加载器都生效：有官方 `skill` 指向 `skill`，只有本包 `skill_get` 的指向 `skill_get`。
 - 新增 `test/domain-trigger.test.mjs`（7 条）：含「回放用户原话必须命中」与「20 条普通消息误触发 ≤2」的噪音预算。
-
 
 ### dsh-deep-ptc-mode 1.13.1 — 缺依赖时按前置跳过(#167/#168)
 
@@ -1318,7 +1295,6 @@ none of the git remotes configured for this repository point to a known GitHub h
 - 捆入:flow-state 契约测试拆 doc/reader 两文件;SHIPPED/EXPECTED/loads 等仓库引用
   全量改名;CHANGELOG 头计数与各文档计数收口。
 
-
 ### dsh-git-bash-tool 0.1.1 — confined 分支改写 + 存在性探测回退 (#105)
 
 - **confined(沙箱)分支的 bash 改写此前静默失效**:沙箱把真实 argv 包在第一个
@@ -1356,7 +1332,6 @@ none of the git remotes configured for this repository point to a known GitHub h
 
 - 三个契约测试(§exports the host services / §defaults apply / §config overrides)此前直接读宿主真实 `~/.dsh/prompt-inject/state.json`,宿主存过自定义文本就红。现在包 `withTempProfile` 隔离。零产品改动;隔离后 23/23 全绿,且与宿主状态无关。
 
-
 ### dsh-credential-vault 0.5.3 — 宿主引用声明化 (T0.1/#98)
 
 - `peerDependencies` 补 `@deepseek-ai/dsh-tools`(lib/define-tool.js 的 lazy require 此前未声明,违反 0 侵入 B 项)。行为零变化。
@@ -1373,7 +1348,6 @@ none of the git remotes configured for this repository point to a known GitHub h
 ### dsh-stall-governor 0.1.1 — 宿主引用声明化 (T0.1/#98)
 
 - 补 2 个**可选** peer(`peerDependenciesMeta.optional`:dsh-llm、dsh-agent-loop,此前仅依赖元包声明)。惰性导入均 try/catch fail-open,行为零变化。
-
 
 ### dsh-stall-governor 0.1.0 — 失速治理单包双引擎(#96)
 
@@ -1563,7 +1537,6 @@ none of the git remotes configured for this repository point to a known GitHub h
   `machineId` (i.e. writes the state file) just to render the panel.
 
 ---
-
 
 Releases before this file existed were not tagged; the entries after this note
 record what was then each bundle's current version, so the running instance is
