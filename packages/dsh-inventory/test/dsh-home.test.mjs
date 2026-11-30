@@ -37,3 +37,18 @@ test('readDefaultWorkspace defaults to the shared resolver', () => {
     delete process.env.DSH_HOME
   }
 })
+
+test('an empty HOME is treated as unset, not as the process cwd (#387)', () => {
+  // Windows services / CI wrappers pass `HOME=`; `??` keeps the empty string,
+  // so every resolver fell back to the RELATIVE path `.dsh` inside the cwd —
+  // vault, sync state, skills and sessions would all point at the wrong place.
+  const home = dshHome({ HOME: '', USERPROFILE: 'C:/Users/u' })
+  assert.equal(home, join('C:/Users/u', '.dsh'))
+  assert.equal(vaultHome({ HOME: '', USERPROFILE: 'C:/Users/u' }), home)
+  assert.equal(stateHome({ HOME: '', USERPROFILE: 'C:/Users/u' }), home)
+
+  // With no usable home at all the OS answer is the last resort, never `.dsh`.
+  const noEnv = dshHome({ HOME: '', USERPROFILE: '' })
+  assert.notEqual(noEnv, '.dsh')
+  assert.ok(noEnv.endsWith('.dsh'))
+})

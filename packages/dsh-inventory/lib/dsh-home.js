@@ -15,8 +15,12 @@ import { join } from 'node:path'
  * @returns {string} absolute path of the DSH home.
  */
 export function dshHome(env = process.env) {
-  const explicit = env.DSH_HOME
-  if (typeof explicit === 'string' && explicit.length > 0) return explicit
-  const home = env.HOME ?? env.USERPROFILE ?? homedir()
-  return join(home, '.dsh')
+  // `??` alone keeps an EMPTY string, and `join('', '.dsh')` is the relative
+  // path `.dsh` — inside whatever cwd the host happened to have (#387).
+  // Windows services and CI wrappers do pass `HOME=`, so an empty value must be
+  // treated exactly like an unset one.
+  const pick = (value) => (typeof value === 'string' && value.length > 0 ? value : undefined)
+  const explicit = pick(env.DSH_HOME)
+  if (explicit !== undefined) return explicit
+  return join(pick(env.HOME) ?? pick(env.USERPROFILE) ?? homedir(), '.dsh')
 }
