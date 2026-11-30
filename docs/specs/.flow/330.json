@@ -1,0 +1,12 @@
+{
+  "issue": 330,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-11-30T18:14:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "providerNeedsKey + search/probeAll/keyPresent", "state": "done" }
+  ],
+  "ci": { "run": 1, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
+  "merge": { "authorized": false }
+}
