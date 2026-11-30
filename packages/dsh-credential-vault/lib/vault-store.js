@@ -41,6 +41,7 @@ const MAX_IMPORT_BACKUPS = 5
 function isEntryRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
+import { sweepAuditTmp } from './audit.js'
 
 /**
  * Drop the oldest import backups beyond MAX_IMPORT_BACKUPS.
@@ -100,6 +101,9 @@ function vaultStamp(dir) {
 
 export function createVaultStore(dir) {
   mkdirSync(dir, { recursive: true })
+  // #325: a trim that died between writing its temp file and the rename leaves
+  // a full audit copy behind. Sweep them when a store opens the directory.
+  sweepAuditTmp(dir)
   // Memoised `listMeta()` result for this store, keyed by the vault file stamp.
   let metaCache = null
   // Diagnostics: how many times listMeta() actually read the vault (#277 R14 F2).
