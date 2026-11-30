@@ -21,8 +21,8 @@
 
 - 不改 state 文件格式、合并写(`writeStateChanges`)的 read-merge-write 语义与互斥。
 - 不改 `runtime.json` 的写入(runtime.mjs 已在名字里带 pid;本次 issue 只点名 state)。
-- 不改清理策略:rename 成功后暂存文件即消失,失败时可能留下带唯一名的临时文件(与旧实现同险,但不再
-  阻塞后续写入)。
+- 清理策略:成功时 rename 后暂存文件即消失;失败路径显式 `unlinkSync` 暂存文件(review 指出唯一名会让
+  失败一次留一个孤儿,旧实现的固定名最多留一个且会被下次覆盖——必须显式清理才不劣化)。
 
 ## 4. 验收
 

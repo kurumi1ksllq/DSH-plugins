@@ -115,13 +115,19 @@ export function stateTempName(statePath) {
 }
 
 function writeState(state, statePath) {
+  let tmp = null;
   try {
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
-    const tmp = stateTempName(statePath);
+    tmp = stateTempName(statePath);
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
     fs.renameSync(tmp, statePath);
   } catch {
-    /* state is advisory; never fail a search over it */
+    // state is advisory; never fail a search over it. The staging file must not
+    // outlive the attempt: a unique name per write means an uncleaned failure
+    // path would leave one orphan per failed write (review finding on #332).
+    if (tmp !== null) {
+      try { fs.unlinkSync(tmp); } catch { /* already gone */ }
+    }
   }
 }
 
