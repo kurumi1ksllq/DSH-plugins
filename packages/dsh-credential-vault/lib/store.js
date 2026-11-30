@@ -288,7 +288,10 @@ export function readVault(dir) {
   const file = vaultFilePath(dir)
   if (!existsSync(file)) return emptyVault()
   const parsed = JSON.parse(readFileSync(file, 'utf8'))
-  if (!parsed || typeof parsed !== 'object' || typeof parsed.entries !== 'object' || parsed.entries === null) {
+  // An ARRAY also satisfies `typeof === 'object'`, but it is not an entries map:
+  // reading it as one yielded "no entries" and silently hid every credential
+  // (#322). Only refuse it on read; the bytes on disk stay untouched.
+  if (!parsed || typeof parsed !== 'object' || typeof parsed.entries !== 'object' || parsed.entries === null || Array.isArray(parsed.entries)) {
     throw new Error(`vault file at ${file} has no entries object`)
   }
   const version = typeof parsed.version === 'number' ? parsed.version : VAULT_VERSION
