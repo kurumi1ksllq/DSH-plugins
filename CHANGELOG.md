@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 29 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 32 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -331,6 +331,7 @@ env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全�
 
 **验证**:新增 `test/issue-389-redact-followup.test.mjs` 3 条(2 条先红);原 #389 三条仍绿;包内其余测试
 与 main 基线同样 11 条 Windows 既存失败。同批:收紧 #375 断言、删 #374 死条件、补测试文件换行、校正 #372 措辞。
+
 ### dsh-inventory 0.15.24 — 只勾选技能也会触发插件仓库克隆(#377)
 
 **问题**:`needsClone` 只看 repo 插件,而技能同样从 `<repoRoot>/skills/<name>` 复制。新机器只勾技能时
@@ -340,6 +341,39 @@ env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全�
 
 **验证**:新增 `test/issue-377-skill-clone.test.mjs`(先红后绿:只选 skill 时恰好一条结果且错误为
 「克隆插件仓库失败」);包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.23 — 读取舰队清单时拒绝 `__proto__` 分节(#379)
+
+**问题**:`machines[id] = section` 对 `"__proto__"` 走原型 setter:敌对分节没有成为自有键,而是替换了
+`machines` 的原型,任何 `for..in` 或缺失键查找都会拿到它;这与 `flattenFleet` 注释承诺的
+「reading must refuse one too」相反,也绕过了发布侧的拒绝。
+
+**修法**:解析循环先过 `isSafeSectionId`(`__proto__`/`constructor`/`prototype` 丢弃)。
+
+**验证**:新增 `test/issue-379-fleet-proto.test.mjs` 2 条(先红后绿:原型保持、`for..in` 干净、缺失键不落原型;
+全敌对文档报「没有任何机器分节」);包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.22 — diff 行保留 spec，git 来源可安装(#373)
+
+**问题**:`diffManifest` 的行丢掉 `spec`,而 `resolveSpec` 的 git 分支要求它。勾选 `source:'git'` 的插件后
+安装必然报「来源无法解析：git」,git 支持成了死代码,面板又没有补 `spec` 的入口。
+
+**修法**:`row()` 补 `spec: entry.spec`。
+
+**验证**:新增 `test/issue-373-row-spec.test.mjs` 2 条(先红后绿:行带 spec;交给 `applyItems` 后失败信息
+来自安装阶段而非来源解析);包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.21 — 条目的 kind 取所在数组语义(#382)
+
+**问题**:`parseManifest` 把缺省 kind 归一成 `unknown`,清单里不写 kind 的行于是变成 `unknown:<name>`:
+同一个条目同时以 `missing`(可勾选)和 `plugin:/mcp:/skill: local-only` 出现,点安装必报「不是插件」;
+行内写错 kind 还会让舰队按 `kind:name` 的跨机合并错位。
+
+**修法**:三个数组分别传自己的语义给 `normalizeEntry`,kind 不再读行内字段。
+
+**验证**:新增 `test/issue-382-manifest-kind.test.mjs` 3 条(先红后绿:key 取数组语义、矛盾 kind 不改变归属、
+diff 不再重复且无 missing);包内其余测试与 main 基线一致。
+
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。

@@ -190,16 +190,20 @@ export function parseManifest(text) {
       repo: typeof raw.repo === 'string' ? raw.repo : '',
       ref: typeof raw.ref === 'string' ? raw.ref : 'main',
       repoUrl: typeof raw.repoUrl === 'string' ? raw.repoUrl : '',
-      plugins: list(raw.plugins).map(normalizeEntry),
-      mcp: list(raw.mcp).map(normalizeEntry),
-      skills: list(raw.skills).map(normalizeEntry),
+      // #382: the ARRAY decides the kind. A row that omits `kind` used to become
+      // `unknown:<name>` (missing + local-only duplicate, unapplicable), and a
+      // contradictory inline kind would misplace it in the fleet merge, which
+      // keys entries by `kind:name`.
+      plugins: list(raw.plugins).map((row) => normalizeEntry(row, 'plugin')),
+      mcp: list(raw.mcp).map((row) => normalizeEntry(row, 'mcp')),
+      skills: list(raw.skills).map((row) => normalizeEntry(row, 'skill')),
     },
   }
 }
 
-function normalizeEntry(row) {
+function normalizeEntry(row, kind) {
   return {
-    kind: typeof row.kind === 'string' ? row.kind : 'unknown',
+    kind,
     name: row.name,
     version: typeof row.version === 'string' ? row.version : undefined,
     source: typeof row.source === 'string' ? row.source : 'unknown',
