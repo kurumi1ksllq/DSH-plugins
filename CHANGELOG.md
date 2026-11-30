@@ -505,7 +505,7 @@ diff 不再重复且无 missing);包内其余测试与 main 基线一致。
 **验证**:新增恶意 header 用例(2 GiB 声明 → 退出码 1,不分配);`#333` 用例改传 `configEnabled`;
 websearch 包内 70 条全绿。
 
-### dsh-deep-ptc-mode 0.9.7 — turn 边界清零步成功台账(#352)
+### dsh-deep-ptc-mode 1.19.3 — turn 边界清零步成功台账(#352)
 
 **问题**:`stepHadSuccess\` 以 turn 内步号为键且不在 \`turn/start\` 清理清单里：上一 turn 末步未结算留下的条目
 在新 turn 被同号步复用，旧结果冒充新步成功，零产出步被漏记（G1-A 计数少一步）。
