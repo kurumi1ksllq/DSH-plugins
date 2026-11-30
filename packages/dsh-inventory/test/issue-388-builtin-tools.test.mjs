@@ -15,10 +15,13 @@ import { BUILTIN_TOOLS } from '../lib/tool-owners.js'
 import { buildPluginToolIndex } from '../lib/plugin-tool-index.js'
 
 /** Names the host registers (extracted from the running app.asar, #388). */
+// `greet`/`my_cap`/`read_file` are doc-example names, not registrations
+// (review round 2): they must stay OFF the list so a plugin that really
+// registers them keeps its attribution.
 const HOST_REGISTERED = [
-  'apply_patch', 'cordis_inspect_list', 'cordis_inspect_query', 'greet',
-  'list_subagent_models', 'my_cap', 'office_convert', 'office_recalculate', 'office_render',
-  'plugin_manager', 'plugin_market', 'read_file',
+  'apply_patch', 'cordis_inspect_list', 'cordis_inspect_query',
+  'list_subagent_models', 'office_convert', 'office_recalculate', 'office_render',
+  'plugin_manager', 'plugin_market',
   'schedule_edit', 'schedule_view', 'str_replace_editor',
   'user_terminal_list', 'user_terminal_read',
 ]
@@ -49,7 +52,12 @@ test('a third-party package that merely mentions them cannot claim them', () => 
     builtinTools: BUILTIN_TOOLS,
   })
 
-  for (const name of HOST_REGISTERED.slice(0, 3)) {
+  for (const name of ['plugin_manager', 'schedule_view']) {
     assert.equal(index[name], undefined, `${name} was attributed to a third-party package`)
+  }
+})
+test('doc-example names stay off the builtin list', () => {
+  for (const name of ['greet', 'my_cap', 'read_file']) {
+    assert.equal(BUILTIN_TOOLS.includes(name), false, `${name} is a doc example, not a registration`)
   }
 })

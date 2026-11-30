@@ -45,16 +45,21 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
   let current = null
   let remaining = 0
   // #383: a native `tool/call` does not carry isError; the failure arrives on
-  // the matching `tool/result` (message.isError). Hold the loader's row until
-  // that result is known, so a failed load does not open a window.
-  let pending = null
+  // the matching `tool/result` (message.isError). Loads WAIT for their verdict:
+  // one with a call id only opens its window when that id's result succeeds, one
+  // without (older serial logs) waits for the next non-loader call. This keeps a
+  // late failure from retracting an already-open window and keeps a sibling
+  // tool's failure from cancelling a load that actually succeeded (#383 review).
+  const pending = []
+  const failedCalls = new Set()
+  const resultId = (data) => data?.message?.toolCallId ?? data?.message?.callId ?? data?.callId ?? null
 
   const commitPending = () => {
-    if (pending === null) return
-    current = pending
-    rows.push(current)
+    if (pending.length === 0) return
+    const row = pending.shift().row
+    current = row
+    rows.push(row)
     remaining = window
-    pending = null
   }
 
   for (const event of events) {
@@ -64,8 +69,19 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
     // is kept on the pending row and compared here.
     if (event?.type === 'tool/result') {
       const data = event.data
-      if (data && data.message?.isError === true && (pending === null || data.name === pending.tool)) {
-        pending = null
+      if (!data) continue
+      const id = resultId(data)
+      if (data.message?.isError === true && id !== null) failedCalls.add(id)
+      // Pair by call id when both sides carry one; otherwise by tool NAME, and
+      // only with an id-less load (an unnamed result must not claim a load whose
+      // own id-carrying result may still be in flight).
+      const index = id !== null
+        ? pending.findIndex((entry) => entry.id === id)
+        : pending.findIndex((entry) => entry.id === null && entry.tool === (typeof data.name === 'string' ? data.name : 'skill'))
+      if (index !== -1 && index < pending.length) {
+        const failed = data.message?.isError === true
+        if (failed) pending.splice(index, 1)
+        else commitPending()
       }
       continue
     }
@@ -79,20 +95,20 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
       // A failed load did not put anything in context, so it must not open a
       // window of witnessed use (same rule as handoff.mjs). Only dispatch
       // events carry isError; tool/call reports failure on tool/result.
-      if (data.isError === true) {
-        pending = null
-        continue
-      }
+      if (data.isError === true) continue
       const args = parseArguments(data.arguments)
       const skill = args && typeof args.name === 'string' ? args.name : null
       if (skill !== null) {
-        commitPending()
-        pending = { skill, tool: name, tools: new Map() }
+        const id = data.callId ?? data.toolCallId ?? null
+        if (id === null || !failedCalls.has(id)) pending.push({ id, tool: name, row: { skill, tools: new Map() } })
       }
       continue
     }
 
-    commitPending()
+    // A non-loader call commits the pending loads that have NO id (older serial
+    // logs have no verdict to wait for). An id-carrying load keeps waiting: a
+    // late failure must not leave a window open on a skill that never loaded.
+    while (pending.length > 0 && pending[0].id === null) commitPending()
     if (current === null) continue
     if (remaining <= 0) {
       current = null

@@ -33,10 +33,13 @@ export const BUILTIN_TOOLS = [
   'exit_plan_mode',
   // #388: the host registers these as first-party tools. Without them the
   // panel marks them `unknown`, and the plugin scan's weak match hands them to
-  // any third-party package that merely quotes the names in its docs.
-  'apply_patch', 'cordis_inspect_list', 'cordis_inspect_query', 'greet',
-  'list_subagent_models', 'my_cap', 'office_convert', 'office_recalculate', 'office_render',
-  'plugin_manager', 'plugin_market', 'read_file',
+  // any third-party package that merely quotes the names in its docs. Verified
+  // against real `defineTool`/`registerTool` registration sites — `greet`,
+  // `my_cap` and `read_file` only appear in DOC EXAMPLES and must stay off
+  // this list, or a plugin that registers them loses its attribution.
+  'apply_patch', 'cordis_inspect_list', 'cordis_inspect_query',
+  'list_subagent_models', 'office_convert', 'office_recalculate', 'office_render',
+  'plugin_manager', 'plugin_market',
   'schedule_edit', 'schedule_view', 'str_replace_editor',
   'user_terminal_list', 'user_terminal_read',
 ]

@@ -19,7 +19,7 @@ function stubbedFetch(captured) {
     const asText = String(url)
     captured.urls.push(asText)
     captured.headers.push(init.headers ?? {})
-    const isRepoProbe = asText.endsWith('/repos/o/r')
+    const isRepoProbe = asText.includes('/repos/o/r') && !asText.includes('/contents/')
     if (isRepoProbe) {
       return { ok: true, status: 200, json: async () => ({ default_branch: 'main' }) }
     }
