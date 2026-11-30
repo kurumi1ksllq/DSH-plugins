@@ -228,7 +228,11 @@ export async function probeBalance(provider, options = {}) {
   if (!spec) return unknownBalance('no-balance-api', now, resetOf(provider, null, undefined, now))
 
   const key = typeof options.key === 'string' ? options.key : ''
-  if (key.length === 0) return unknownBalance('key-missing', now, resetOf(provider, spec, undefined, now))
+  // #336: a keyOptional provider (a keyless local instance) still has a balance
+  // endpoint; returning key-missing meant it was never probed at all.
+  if (key.length === 0 && provider?.keyOptional !== true) {
+    return unknownBalance('key-missing', now, resetOf(provider, spec, undefined, now))
+  }
 
   const request = spec.request
   const url = fillTemplate(String(request.url ?? ''), key)

@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 37 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 38 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -396,6 +396,16 @@ Windows 专属);包内其余测试与 main 基线一致。
 
 **验证**:新增 `test/issue-382-manifest-kind.test.mjs` 3 条(先红后绿:key 取数组语义、矛盾 kind 不改变归属、
 diff 不再重复且无 missing);包内其余测试与 main 基线一致。
+
+### dsh-websearch-failover 0.7.14 — `keyOptional` 提供方仍可探测余额(#336)
+
+**问题**:`probeBalance` 对空 key 一律返回 `key-missing`,无密钥的本地实例(如 SearXNG
+`keyOptional: true`)连自己的余额接口都不请求,面板显示「未配置密钥」——而搜索明明能用。
+
+**修法**:只有「空 key 且不是 keyOptional」才判 `key-missing`;keyOptional 用空串继续探测。
+
+**验证**:新增 `test/issue-336-keyoptional-balance.test.mjs` 2 条(先红后绿:keyOptional 空 key 确实请求、
+非 keyOptional 仍不请求);websearch 包内 58 条全绿。
 
 ### dsh-websearch-failover 0.7.13 — 非正数/溢出的探测超时回退到默认值(#335)
 
