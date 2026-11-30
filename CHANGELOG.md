@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 50 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 51 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -569,6 +569,18 @@ websearch 包内 70 条全绿。
 **验证**:新增 `test/issue-368-clone-ref-path.test.mjs` 2 条(先红后绿:clone 用 dev 与子路径文件、
 无后缀时仍用 main);包内其余测试与 main 基线一致。
 
+### dsh-inventory 0.15.35 — 查询串 token 脱敏等 review 收尾(#369 #383 #368 review)
+
+**问题**:① `?access_token=` 这类查询串 token 不被脱敏层覆盖（gitee 探测把 token 放在 URL 里）；
+② #383 的失败门控按事件位置配对，交错的失败结果会误丢待决加载；
+③ #368 的测试夹具两文件同内容，核心断言不可区分；
+④ #349 的测试断言失败时残留模块级 `CONFIG`。
+
+**修法**:redact 增加查询串 token 规则（参数名保留、值替换，普通参数不动）；
+pending 行带工具名、失败结果按名配对；368 夹具写不同内容并断言命中 address；349 的 env 复原进 `after()`。
+
+**验证**:新增 `test/issue-369-redact-token.test.mjs`（2 条）与 `#383` 第 4 条（交错结果不取消）；
+368/349 用例收紧；inventory 674 条、deep-ptc 套件与基线一致。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。

@@ -1,25 +1,25 @@
 {
   "issue": 368,
   "grade": "standard",
-  "stage": "done",
-  "updatedAt": "2026-12-01T12:00:00+08:00",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T12:40:00+08:00",
   "tickets": [
     {
       "id": 1,
-      "title": "clone 用地址的 ref/path",
+      "title": "review 收尾",
       "state": "done"
     }
   ],
   "ci": {
-    "run": 1,
+    "run": 0,
     "max": 2,
-    "status": "green"
+    "status": "none"
   },
   "review": {
-    "state": "done",
+    "state": "not-started",
     "axes": 2
   },
   "merge": {
-    "authorized": true
+    "authorized": false
   }
 }

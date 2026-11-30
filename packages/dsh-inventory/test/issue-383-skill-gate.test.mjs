@@ -55,3 +55,17 @@ test('a failed load does not swallow the next successful one', () => {
   assert.equal(rows[0].skill, 'officecli')
   assert.equal(rows[0].tools.get('read'), 1)
 })
+test('a failure from another tool does not cancel a pending load', () => {
+  // Results interleave: the load's own result is not the next event. Cancelling
+  // by position would drop a load that actually succeeded.
+  const events = [
+    call('skill', { name: 'officecli' }),
+    { type: 'tool/result', data: { name: 'read', message: { isError: true } } },
+    result(false),
+    call('read'),
+  ]
+  const rows = collectSkillToolEvidence(events, { window: 8 })
+  assert.equal(rows.length, 1, `the pending load was dropped: ${JSON.stringify(rows)}`)
+  assert.equal(rows[0].skill, 'officecli')
+  assert.equal(rows[0].tools.get('read'), 1)
+})

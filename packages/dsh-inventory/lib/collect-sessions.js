@@ -58,10 +58,15 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
   }
 
   for (const event of events) {
-    // A failed result cancels the load that is still awaiting its verdict.
+    // A failed result cancels the load that is still awaiting its verdict — but
+    // only when the result belongs to that load. Results can interleave (#383
+    // review: pairing by position mis-cancels a pending load), so the tool name
+    // is kept on the pending row and compared here.
     if (event?.type === 'tool/result') {
       const data = event.data
-      if (data && data.message?.isError === true) pending = null
+      if (data && data.message?.isError === true && (pending === null || data.name === pending.tool)) {
+        pending = null
+      }
       continue
     }
     if (!event || !TOOL_EVENTS.has(event.type)) continue
@@ -82,7 +87,7 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
       const skill = args && typeof args.name === 'string' ? args.name : null
       if (skill !== null) {
         commitPending()
-        pending = { skill, tools: new Map() }
+        pending = { skill, tool: name, tools: new Map() }
       }
       continue
     }

@@ -13,8 +13,15 @@ import { CONFIG, ENV_BY_KEY, applySettings, envOwnedKeys, resetConfigFromEnv } f
 
 const ENV_NAMES = ['DSH_STALL_GOVERNOR_G1A_WINDOW', 'DSH_STALL_GOVERNOR_G1A_REASONING']
 
+// #349 review: restore the saved values in `after` as well, so an assertion
+// that throws does not leave the module-level CONFIG behind the test values.
+const saved = new Map(ENV_NAMES.map((name) => [name, process.env[name]]))
 after(() => {
-  for (const name of ENV_NAMES) delete process.env[name]
+  for (const [name, value] of saved) {
+    if (value === undefined) delete process.env[name]
+    else process.env[name] = value
+  }
+  resetConfigFromEnv()
 })
 
 test('the two env-backed keys are registered and win over persisted settings', () => {
@@ -35,7 +42,5 @@ test('the two env-backed keys are registered and win over persisted settings', (
   assert.equal(CONFIG.g1aWindowSize, 4, 'env must outrank the persisted file')
   assert.equal(CONFIG.g1aReasoningMin, 999)
 
-  delete process.env.DSH_STALL_GOVERNOR_G1A_WINDOW
-  delete process.env.DSH_STALL_GOVERNOR_G1A_REASONING
-  resetConfigFromEnv()
+  // `after` restores the previous environment.
 })
