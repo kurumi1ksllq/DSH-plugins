@@ -14,8 +14,12 @@
  */
 export function fillTemplateVars(template, vars) {
   if (typeof template !== 'string') return template
+  const source = vars ?? {}
   return template.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name) => {
-    const value = vars[name]
+    // OWN keys only: `vars[name]` also finds `constructor`, `toString`,
+    // `__proto__` … on Object.prototype, which stringified function source into
+    // the URL/headers/body whenever a template name was misspelled (#339).
+    const value = Object.hasOwn(source, name) ? source[name] : undefined
     return value === undefined ? '' : String(value)
   })
 }
