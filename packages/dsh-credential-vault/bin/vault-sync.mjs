@@ -85,7 +85,10 @@ export async function runExport({ vaultDir, out, passphrase, log = () => {}, err
   }
   const store = createVaultStore(vaultDir)
   const { entries, corrupt } = store.exportEntries()
-  const envelope = sealEnvelope(passphrase, { sourceVaultVersion: VAULT_VERSION, entries })
+  // Same payload shape the API seals (#328): the count of skipped corrupt
+  // entries travels with the file, so the importing side can report it instead
+  // of silently dropping them.
+  const envelope = sealEnvelope(passphrase, { sourceVaultVersion: VAULT_VERSION, entries, corruptCount: corrupt })
   writeFileSync(out, JSON.stringify(envelope, null, 2) + '\n', { mode: 0o600 })
   appendAudit(vaultDir, {
     name: null, outcome: 'ok', source: 'cli', action: 'export', sessionId: null,
@@ -110,6 +113,9 @@ export async function runImport({ vaultDir, in: inFile, passphrase, mode = 'skip
   const content = readFileSync(inFile, 'utf8')
   const envelope = JSON.parse(content)
   const payload = openEnvelope(passphrase, envelope)
+  // #328: entries the exporter had to skip are not in `entries`; the envelope
+  // carries their count so the import report does not claim everything arrived.
+  const corruptCount = Number.isInteger(payload.corruptCount) && payload.corruptCount > 0 ? payload.corruptCount : 0
   // Same rules the HTTP API applies (issue #51 review: the CLI is agent-reachable;
   // skipping this would let a crafted file inject newlines into the prompt index).
   validateIncomingEntries(payload.entries)
@@ -120,7 +126,7 @@ export async function runImport({ vaultDir, in: inFile, passphrase, mode = 'skip
   }))
   const merged = mergeImports({ localEntries, incomingEntries: payload.entries, mode })
 
-  log(`${dryRun ? 'dry run' : 'import'}: ${merged.imported} imported, ${merged.updated} updated, ${merged.skipped} skipped, ${merged.stale} stale, ${merged.conflicts.length} conflicts`)
+  log(`${dryRun ? 'dry run' : 'import'}: ${merged.imported} imported, ${merged.updated} updated, ${merged.skipped} skipped, ${merged.stale} stale, ${merged.conflicts.length} conflicts, ${corruptCount} corrupt`)
   for (const conflict of merged.conflicts) {
     log(`  conflict: incoming "${conflict.incomingName}" vs local "${conflict.localName ?? '?'}" (${conflict.reason})`)
   }
@@ -129,7 +135,7 @@ export async function runImport({ vaultDir, in: inFile, passphrase, mode = 'skip
   if (merged.writes.length > 0) store.applyImport(merged.writes)
   appendAudit(vaultDir, {
     name: null, outcome: 'ok', source: 'cli', action: 'import', sessionId: null,
-    reason: `${merged.imported} imported, ${merged.updated} updated, ${merged.skipped} skipped, ${merged.conflicts.length} conflicts`,
+    reason: `${merged.imported} imported, ${merged.updated} updated, ${merged.skipped} skipped, ${merged.conflicts.length} conflicts, ${corruptCount} corrupt`,
   })
   return merged.conflicts.length > 0 || merged.stale > 0 ? 1 : 0
 }
