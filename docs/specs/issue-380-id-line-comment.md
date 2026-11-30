@@ -26,4 +26,4 @@ id 是 `X`、值是真/假;`definedIds` 能识别带注释的定义块,`setPatch
    注释保留、文件里仍只有一条该 id 的 override(红:追加第二条)。
 3. 带 `name` 的定义块仍不被重写,追加一条 override(行为不变)。
 4. `disabled: true  # …` 仍被识别为 override 形态。
-5. 包内测试除 11 条 Windows 既存失败外全绿。
+5. 包内测试除 与 main 基线逐条相同的环境性失败（不新增失败）外全绿。

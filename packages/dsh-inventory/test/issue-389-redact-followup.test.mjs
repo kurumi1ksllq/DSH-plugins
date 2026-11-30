@@ -41,3 +41,13 @@ test('ordinary flags and prose containing the word key stay readable', () => {
   assert.equal(command('grep -n "the key name" src.js'), 'grep -n "the key name" src.js')
   assert.equal(command('node server.js --port 8080'), 'node server.js --port 8080')
 })
+
+test('a quoted header value does not swallow the closing quote or the rest of the line', () => {
+  const out = command('curl -sS -H "Authorization: Bearer sk123" https://api.example.com')
+  assert.ok(!out.includes('sk123'), `token leaked: ${out}`)
+  assert.ok(out.endsWith('" https://api.example.com'), `the URL and closing quote must survive: ${out}`)
+
+  const apiKey = command('curl -H "X-Api-Key: sk-live-1" https://h/p')
+  assert.ok(!apiKey.includes('sk-live-1'))
+  assert.ok(apiKey.endsWith('" https://h/p'), `quote/URL swallowed: ${apiKey}`)
+})

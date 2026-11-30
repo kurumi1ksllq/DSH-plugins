@@ -22,4 +22,4 @@ eligibility/disabled/版本比较之前,加 `if (entry.self === true) → skip` 
 1. 已安装 `self` + 清单版本更高 → `skip`,`actionable === 0`(红:旧实现 `outdated`)。
 2. 已安装 `self` + 版本相同 → `skip`(红:`current`)。
 3. 已安装 `self` + 本机禁用 → `skip`(红:`disabled`)。
-4. 包内测试除 11 条 Windows 既存失败外全绿。
+4. 包内测试除 与 main 基线逐条相同的环境性失败（不新增失败）外全绿。

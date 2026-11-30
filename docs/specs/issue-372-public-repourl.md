@@ -23,4 +23,4 @@
 1. 写入 `repoUrl` 后 `publicState(readState()).repoUrl` 原样返回(红:旧实现 `undefined`)。
 2. 保存 `ref` 时把面板显示值原样回传,地址不丢。
 3. `publicState` 仍不含 `token`,`hasToken` 语义不变。
-4. 包内测试除 main 基线 11 条 Windows 既存失败外全绿。
+4. 包内测试除 main 基线 与 main 基线逐条相同的环境性失败（不新增失败）外全绿。

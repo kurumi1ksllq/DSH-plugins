@@ -27,4 +27,4 @@
 1. `command` 含 `--api-key=ctx7sk-…` 时,`mcp[0].command` 不含密钥,且与 `rows[0].config.command` 完全相同(红:原样透传)。
 2. `-H "Authorization: Bearer ghp_…"`、`--header X-Api-Key:sk-…`、`https://user:secretpw@host/repo.git` 都被打码,host/path 保留(红:原样)。
 3. 普通命令(无凭据形态)一字不改。
-4. 包内测试除 11 条 Windows 既存失败外全绿。
+4. 包内测试除 与 main 基线逐条相同的环境性失败（不新增失败）外全绿。
