@@ -274,9 +274,9 @@ export function createVaultStore(dir) {
     listMeta() {
       // #277 R14 F2: the prompt section calls this on EVERY assembly, and it
       // used to re-read + re-parse + re-sort the whole vault each time. The
-      // index only changes when the file does, so memoise on (mtimeMs, size):
-      // an unchanged vault costs one stat, and a rewritten one — even with the
-      // same entry count — is still seen on the next call.
+      // index only changes when the file does, so memoise on a stat stamp
+      // (ns mtime/ctime/inode/size): an unchanged vault costs one stat. Every
+      // in-process write clears the cache explicitly (#321).
       const stamp = vaultStamp(dir)
       if (metaCache !== null && stamp !== null && stamp.key === metaCache.key) return metaCache.value
       stats.listMetaReads += 1
@@ -373,6 +373,10 @@ export function createVaultStore(dir) {
       }
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
       return { name, updated: previous !== undefined }
     },
 
@@ -418,6 +422,10 @@ export function createVaultStore(dir) {
       }
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
       return true
     },
 
@@ -429,6 +437,10 @@ export function createVaultStore(dir) {
       delete vault.entries[name]
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
       return true
     },
 
@@ -481,6 +493,10 @@ export function createVaultStore(dir) {
       if (migrated) {
         assertVaultUnchanged(dir, stamp)
         writeVault(dir, vault)
+        // Every in-process write invalidates the memoised index. The stat key below
+        // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+        // and our own writes are exactly the case we can make exact.
+        metaCache = null
       }
       return { entries, corrupt }
     },
@@ -523,6 +539,10 @@ export function createVaultStore(dir) {
       vault.version = VAULT_VERSION
       assertVaultUnchanged(dir, stamp)
       writeVault(dir, vault)
+      // Every in-process write invalidates the memoised index. The stat key below
+      // cannot see a same-size rewrite on a coarse-timestamp filesystem (#321),
+      // and our own writes are exactly the case we can make exact.
+      metaCache = null
     },
 
     /**
