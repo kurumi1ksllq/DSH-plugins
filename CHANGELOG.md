@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 16 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 20 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -186,6 +186,58 @@ CLI 导入摘要含 `1 corrupt`);包内其余测试与改动前同样的 3 条 W
 
 **验证**:新增 `test/issue-390-assign-mcp.test.mjs` 2 条(先红后绿:四个合法名字可声明+删除且落盘为自有键;
 从未声明时删除失败且不创建文件);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.11 — 空 `HOME` 视同未设置(#387)
+
+**问题**:`dshHome()` 只对 `DSH_HOME` 防空串,`env.HOME ?? env.USERPROFILE ?? homedir()` 里的 `??`
+只跳过 `undefined`/`null`。Windows 服务、CI 包装脚本传 `HOME=` 时,结果是相对路径 `.dsh`——
+凭据库、同步状态、技能根、会话目录全部跟着落到进程 cwd,且 `USERPROFILE` 明明可用也不看。
+
+**修法**:新增 `pick()` 统一过滤,`DSH_HOME`/`HOME`/`USERPROFILE` 同一口径;`vault.js`、`sync-state.js`
+经重新导出自动跟随。
+
+**验证**:新增 `dsh-home.test.mjs` 一条(先红后绿:空 HOME + USERPROFILE → `<USERPROFILE>/.dsh`;
+两者都空 → 回落 `os.homedir()`,绝不为 `.dsh`);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.10 — `sk-` 密钥规则补左边界(#384)
+
+**问题**:`/sk-[A-Za-z0-9-]{16,}/` 没有左边界,单词内部的 `sk-` 也会命中:`desk-notification-service`
+被截成 `de<REDACTED>`,`dsh-desk-notification-helper` 被截成 `dsh-de<REDACTED>`。这个残片会写进发布清单,
+目标机按名安装必然找不到;同一匹配还被扫描报成「发现密钥」,误导用户。
+
+**修法**:改为 `(?<![A-Za-z0-9])sk-[A-Za-z0-9-]{16,}`,只在字符串开头或非字母数字之后命中。
+scan 与 redact 共用同一张表,口径一致。
+
+**验证**:新增 `test/issue-384-sk-boundary.test.mjs` 2 条(先红后绿:四个普通标识符一字不变且扫描 0 命中;
+真 key 在开头/`=`后/引号内仍被替换并命中);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.9 — 常见简写口令键 pass/pwd/passcode 纳入脱敏(#386)
+
+**问题**:`SECRET_KEYS` 有 `password`/`passwd`/`passphrase`,却没有 MCP/插件配置里最常见的缩写 `pass`、`pwd`、
+`passcode`;短口令也不是 token 形状,于是 `{pass:'s3cr3t!'}` 原样发布,`scanForSecrets` 同样不报。
+
+**修法**:三个键加入 `SECRET_KEYS`;因 `pass` 兼作状态词(`pass: true`),新增
+`STRING_ONLY_SECRET_KEYS`——这三个键只在值为**非空字符串**时整值替换,布尔/数字保持可读。
+`redactValue` 与 `scanForSecrets` 用同一判断,口径一致。
+
+**验证**:新增 `test/issue-386-pass-keys.test.mjs` 4 条(先红后绿);包内其余测试与 main 基线同样 11 条
+Windows 既存失败。
+
+### dsh-inventory 0.15.8 — URL 里的用户名/口令纳入脱敏与扫描(#385)
+
+**问题**:脱敏表只认凭据**形状**与密钥**键名**,URL userinfo 两者都不是:`isSecretKey('url'/'baseURL'/'repoUrl')`
+为 false,字符规则也只覆盖 bearer/basic 行与各家 token 前缀。于是 `repoUrl:'https://deploy:SuperSecret123@gitlab.internal/o/r.git'`
+或 MCP 的 `http://user:pass@proxy:8080` 原样进入发布清单,而 `scanForSecrets` 返回 `[]`——面板告诉用户
+「没有需要脱敏的内容」,清单(公开仓库文件)却带着明文口令。
+
+**修法**:`SECRET_PATTERNS` 增加一条 URL userinfo 规则 `(?<=scheme://)[^/\s"'`<>@?#]+(?=@)`,
+只替换 `user:pass`、保留 scheme/host/path;`?`/`#` 排除在外,查询串里的 `@` 不算 userinfo。
+redact 与 scan 共用同一张 pattern 表,口径天然一致。
+
+**验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
+无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
+11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
+
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
