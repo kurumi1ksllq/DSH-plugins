@@ -32,6 +32,7 @@ import {applyRuntime,
   setBalance,
   setEnabled as setEnabledRuntime,
   writeRuntime,
+  writeRuntimeOrThrow,
   createMutex, resetStats } from './lib/runtime.mjs'
 import { probeBalance } from './lib/balance.mjs'
 import { API_BASE, createApiHandler } from './lib/api.mjs'
@@ -215,14 +216,14 @@ export function apply(ctx, config = {}) {
 
   /** Persist a new priority order and return the fresh snapshot. */
   function reorder(ids) {
-    writeRuntime(reorderRuntime(readRuntime(runtimePath), ids), runtimePath)
+    writeRuntimeOrThrow(reorderRuntime(readRuntime(runtimePath), ids), runtimePath)
     appendLog(logPath, `order -> ${Array.isArray(ids) ? ids.join(' > ') : '(invalid payload ignored)'}`)
     return snapshot()
   }
 
   /** Enable or disable one provider (persisted as a runtime override). */
   function setEnabled(id, enabled) {
-    writeRuntime(setEnabledRuntime(readRuntime(runtimePath), id, enabled), runtimePath)
+    writeRuntimeOrThrow(setEnabledRuntime(readRuntime(runtimePath), id, enabled), runtimePath)
     appendLog(logPath, `provider ${id} -> ${enabled ? 'enabled' : 'disabled'}`)
     return snapshot()
   }
@@ -272,7 +273,9 @@ export function apply(ctx, config = {}) {
         if (incomingAt < currentAt) continue
         runtime = setBalance(runtime, reading.id, reading.balance)
       }
-      writeRuntime(runtime, runtimePath)
+      if (!writeRuntime(runtime, runtimePath)) {
+        appendLog(logPath, 'WARN runtime.json write failed: balance readings were not persisted')
+      }
       if (readings.length > 0) {
         appendLog(logPath, `balances: ${readings.map((reading) => `${reading.id}=${reading.balance.status}`).join(', ')}`)
       }
@@ -390,7 +393,7 @@ export function apply(ctx, config = {}) {
   // balance probe (#103 T1.web taught this the hard way).
   const resetStatsFn = (id) => refreshMutex.run(() => {
     const next = resetStats(readRuntime(runtimePath), id)
-    writeRuntime(next, runtimePath)
+    writeRuntimeOrThrow(next, runtimePath)
     return next
   })
   // issue-232: clearing a cooldown is a state-file write like resetStats, so it
