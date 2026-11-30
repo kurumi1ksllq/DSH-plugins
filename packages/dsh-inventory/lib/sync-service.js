@@ -345,7 +345,6 @@ export async function syncPublish({ snapshot, state = readState(), options = {},
     repoUrl: state.repoUrl,
     repo: transport.kind === 'http' ? transport.url : repoSlug(transport.parsed),
     ref: effectiveRef,
-    repoUrl: state.repoUrl,
   })
 
   let result = null
