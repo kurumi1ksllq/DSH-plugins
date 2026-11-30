@@ -31,4 +31,6 @@
 1. 新建 `api-key` 条目后,用 `{name, secret:'', service:'Example'}` 更新 → 200,再次读取 `kind` 仍是 `api-key`。
 2. 显式 `{kind:'token'}` 更新 → kind 变为 `token`。
 3. `{kind:'not-a-kind'}` → 400 `invalid-kind`(与现状一致)。
-4. 包内 `node --test test/*.test.mjs` 全绿;根 `pnpm test`、`pnpm verify` 全绿。
+4. 包内 `node --test test/*.test.mjs`:除 3 条 Windows 既存失败(#327:两条 0600 断言、一条 LF 正则)外全绿;
+   CI(ubuntu, LF)必须全绿。本机 autocrlf 检出会让仓库级 `docs-contract`/`check-bundle-versions` 在 main 与
+   分支上同样红,不作为本分支的验收项。
