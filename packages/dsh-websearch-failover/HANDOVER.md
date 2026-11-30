@@ -190,7 +190,7 @@ Base：`/websearch-failover/api`（`prefix` 路由，`kind: 'prefix'`）。
 
 - 所有 POST 都做同源校验（`sec-fetch-site: cross-site` → 403；`Origin.host !== Host` → 403），因为路由绕过 `/api` 授权层。
 - body 上限 128 KiB（413）；坏 JSON 400；非数组 order 400；未知路径 404；方法不符 405 带 `Allow`；服务内部异常 500 带 message。
-- 快照字段：`{ok, generatedAt, order:[id], providers:[{id, kind, label, enabled, rank, keyPresent, balance|null, cooldown:{active,until,reason,message}, stats:{calls,successes,failures,lastUsedAt,lastOutcome,lastError}}]}`；`balance` 内的 `resetKind` / `resetsAt` 见 §4。
+- 快照字段：`{ok, generatedAt, order:[id], providers:[{id, kind, label, enabled, rank, keyPresent, balance|null, cooldown:{active,until,reason,message}, stats:{calls,successes,failures,aborts,lastUsedAt,lastOutcome,lastError}}]}`；`balance` 内的 `resetKind` / `resetsAt` 见 §4。
 
 排序语义唯一实现：`lib/runtime.mjs` 的 `applyRuntime(providers, runtime)` —— 先按 `disabled` 过滤，再按 `order` 里的下标稳定排序，`order` 里不存在的 id 保持配置顺序；过期/未知 id 自动忽略。
 

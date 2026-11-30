@@ -96,6 +96,10 @@ function statsOf(runtime, id) {
     calls: Number.isFinite(entry.calls) ? entry.calls : 0,
     successes: Number.isFinite(entry.successes) ? entry.successes : 0,
     failures: Number.isFinite(entry.failures) ? entry.failures : 0,
+    // Aborted attempts are user intent, not provider failure: recordResult keeps
+    // them in their own bucket (#340). Omitting it here made the panel show
+    // "1 call, 0 successes, 0 failures" with no way to account for the call.
+    aborts: Number.isFinite(entry.aborts) ? entry.aborts : 0,
     lastUsedAt: typeof entry.lastUsedAt === 'string' ? entry.lastUsedAt : null,
     lastOutcome: typeof entry.lastOutcome === 'string' ? entry.lastOutcome : null,
     lastError: typeof entry.lastError === 'string' ? entry.lastError : null,
