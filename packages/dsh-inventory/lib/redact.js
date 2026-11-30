@@ -55,8 +55,10 @@ const SECRET_PATTERNS = [
   /ctx7sk-[A-Za-z0-9-]{10,}/g,
   // GitHub tokens
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
-  // OpenAI / DeepSeek style keys
-  /sk-[A-Za-z0-9-]{16,}/g,
+  // OpenAI / DeepSeek style keys. The left boundary is load-bearing (#384):
+  // without it the `sk-` inside `desk-`/`task-`/`risk-` matched, so an ordinary
+  // plugin name was truncated and then published as a corrupted id.
+  /(?<![A-Za-z0-9])sk-[A-Za-z0-9-]{16,}/g,
   // AWS access key ids
   /AKIA[0-9A-Z]{16}/g,
   // Bearer tokens in a literal. Case-insensitive: a hand-written lowercase
