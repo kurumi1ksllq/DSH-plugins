@@ -333,10 +333,6 @@ function describeCloneFailure(error) {
 
 
 /**
- * Does this entry need a plugin repository clone that is not there yet?
- * Cheap, side-effect free: reuses resolveSpec's repo branch without doing work.
- */
-/**
  * Does this entry need the plugin-repository clone that is not there yet?
  *
  * Repo-source plugins and every skill read from the same clone; testing only
@@ -351,6 +347,10 @@ function needsRepoClone(entry, options) {
   return fromRepo && resolveNeedsClone(entry, options)
 }
 
+/**
+ * Does this entry need a plugin repository clone that is not there yet?
+ * Cheap, side-effect free: reuses resolveSpec's repo branch without doing work.
+ */
 function resolveNeedsClone(entry, options) {
   const repoRoot = options.repoRoot ?? defaultRepoRoot()
   if (repoRoot === null || !existsSync(repoRoot)) {
