@@ -13,7 +13,6 @@ test-only changes are exempt.
 
 > 本段现有 3 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
-<<<<<<< HEAD
 ### dsh-credential-vault 0.6.10 — 非对象 entry 不再拖垮 list()/listMeta()(#322)
 
 **问题**:`vault.json` 的 `entries` 里出现 `null`(手改或外部合并写坏)时,`list()` 取 `value.secret`、
@@ -26,7 +25,6 @@ test-only changes are exempt.
 
 **验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327)。
-=======
 ### dsh-credential-vault 0.6.9 — keep-secret 更新省略 kind 时保留已存 kind(#329)
 
 **问题**:`POST /set` 把「请求体没提 `kind`」和「非法值」一起归一成 `'other'`,随后无条件传给
@@ -40,7 +38,6 @@ test-only changes are exempt.
 
 **验证**:新增 `test/issue-329-kind-preserve.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327 记录在案,与本改动无关)。
->>>>>>> main
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
