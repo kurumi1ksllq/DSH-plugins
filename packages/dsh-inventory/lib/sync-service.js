@@ -132,6 +132,15 @@ async function fetchFleet(state, options = {}) {
 }
 
 /**
+ * Drop the memoised remote manifest (call after a successful install so the
+ * next status read reflects it, #371 review).
+ * @returns {void}
+ */
+export function invalidateRemoteCache() {
+  remoteCache = null
+}
+
+/**
  * Build the status payload.
  *
  * `snapshot` is the cached inventory snapshot — the evidence of what this
@@ -167,7 +176,11 @@ export async function syncStatus({ snapshot, state = readState(), options = {} }
     ? options.now()
     : Number.isFinite(options.now) ? options.now : Date.now()
   const ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs > 0 ? options.ttlMs : 0
-  if (ttlMs > 0 && remoteCache !== null && now - remoteCache.at < ttlMs) {
+  // #371: the cache must be keyed by the repository it describes. Without this a
+  // TTL hit after switching repo/ref/path/mode served the PREVIOUS repository's
+  // rows for the whole window.
+  const cacheKey = JSON.stringify([transport.kind, state.mode ?? '', state.repo ?? '', state.ref ?? '', state.path ?? ''])
+  if (ttlMs > 0 && remoteCache !== null && remoteCache.key === cacheKey && now - remoteCache.at < ttlMs) {
     // Fresh enough to skip the network — but the envelope (state view +
     // capability flags) reflects the CONFIG AT CACHE TIME. Recompute it from
     // the live state so a configure-during-TTL (new token, new repo) is never
@@ -180,7 +193,19 @@ export async function syncStatus({ snapshot, state = readState(), options = {} }
         reason: transport.error ?? null,
       },
     }
-    return { ...remoteCache.payload, ...freshBase, fromCache: true, cacheAgeMs: now - remoteCache.at }
+    // #371 review: `rows`/`counts` depend on THIS machine's snapshot, not on the
+    // remote. Reusing the cached ones showed a just-installed entry as `missing`
+    // for the rest of the window. Recompute them from the cached manifest.
+    const capabilities = options.capabilities ?? probeCapabilities(options)
+    const rows = diffManifest(remoteCache.manifest, snapshot, { capabilities })
+    return {
+      ...remoteCache.payload,
+      ...freshBase,
+      rows,
+      counts: summarizeDiff(rows),
+      fromCache: true,
+      cacheAgeMs: now - remoteCache.at,
+    }
   }
   const fetched = await fetchFleet(readOnlyState, options)
   if (fetched.error !== undefined) {
@@ -244,7 +269,7 @@ export async function syncStatus({ snapshot, state = readState(), options = {} }
     rows,
     counts: summarizeDiff(rows),
   }
-  remoteCache = { at: now, payload }
+  remoteCache = { key: cacheKey, at: now, payload, manifest: fetched.manifest }
   return payload
 }
 
