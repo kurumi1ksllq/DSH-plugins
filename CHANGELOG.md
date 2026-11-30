@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 15 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 16 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -176,6 +176,20 @@ CLI 导入摘要含 `1 corrupt`);包内其余测试与改动前同样的 3 条 W
 **验证**:新增 `test/issue-329-kind-preserve.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327 记录在案,与本改动无关)。
 
+### dsh-inventory 0.15.8 — URL 里的用户名/口令纳入脱敏与扫描(#385)
+
+**问题**:脱敏表只认凭据**形状**与密钥**键名**,URL userinfo 两者都不是:`isSecretKey('url'/'baseURL'/'repoUrl')`
+为 false,字符规则也只覆盖 bearer/basic 行与各家 token 前缀。于是 `repoUrl:'https://deploy:SuperSecret123@gitlab.internal/o/r.git'`
+或 MCP 的 `http://user:pass@proxy:8080` 原样进入发布清单,而 `scanForSecrets` 返回 `[]`——面板告诉用户
+「没有需要脱敏的内容」,清单(公开仓库文件)却带着明文口令。
+
+**修法**:`SECRET_PATTERNS` 增加一条 URL userinfo 规则 `(?<=scheme://)[^/\s"'`<>@?#]+(?=@)`,
+只替换 `user:pass`、保留 scheme/host/path;`?`/`#` 排除在外,查询串里的 `@` 不算 userinfo。
+redact 与 scan 共用同一张 pattern 表,口径天然一致。
+
+**验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
+无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
+11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
