@@ -22,6 +22,7 @@ import {
   loadConfig,
   readState,
   resolveKey,
+  providerNeedsKey,
   search as coreSearch,
 } from './lib/core.mjs'
 import {applyRuntime,
@@ -167,6 +168,9 @@ export function apply(ctx, config = {}) {
   }
 
   function keyPresent(provider) {
+    // A basic-auth provider has no key to configure (#330); reporting "key
+    // missing" for it made a working instance look broken in the panel.
+    if (!providerNeedsKey(provider)) return true
     try {
       resolveKey(provider)
       return true

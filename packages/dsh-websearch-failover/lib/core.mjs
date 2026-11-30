@@ -64,6 +64,19 @@ export function loadConfig(configPath = defaultConfigPath()) {
 
 // ---------------------------------------------------------------- keys
 
+/**
+ * Whether the provider's adapter consumes an API key at all.
+ *
+ * `auth.type: 'basic'` builds the Authorization header from usernameEnv /
+ * passwordEnv and never reads the key (#330); demanding one classified a healthy
+ * instance as an auth failure and cooled it down for a day.
+ * @param {object} provider
+ * @returns {boolean}
+ */
+export function providerNeedsKey(provider) {
+  return provider?.auth?.type !== 'basic';
+}
+
 export function resolveKey(provider) {
   if (typeof provider.apiKey === 'string' && provider.apiKey.length > 0) return provider.apiKey;
   for (const name of [provider.apiKeyEnv, ...(provider.apiKeyEnvFallbacks ?? [])].filter(Boolean)) {
@@ -573,7 +586,7 @@ export async function search({ query, limit, config, statePath, force = false, s
 
     const started = Date.now();
     try {
-      const key = resolveKey(provider);
+      const key = providerNeedsKey(provider) ? resolveKey(provider) : '';
       const adapter = ADAPTERS[provider.kind];
       if (!adapter) throw new SearchError(`unknown provider kind "${provider.kind}" (known: ${KINDS.join(', ')})`, 'CONFIG_INVALID');
       // issue-232: a caller-supplied timeout (the CLI's --timeout) wins over both
@@ -661,7 +674,7 @@ export async function probeAll({ config, signal, query = 'deepseek harness', lim
   for (const provider of config.providers) {
     const started = Date.now();
     try {
-      const key = resolveKey(provider);
+      const key = providerNeedsKey(provider) ? resolveKey(provider) : '';
       const adapter = ADAPTERS[provider.kind];
       if (!adapter) throw new SearchError(`unknown provider kind "${provider.kind}"`, 'CONFIG_INVALID');
       const sources = await adapter(

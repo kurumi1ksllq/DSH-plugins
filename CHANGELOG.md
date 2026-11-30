@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 4 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 5 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-credential-vault 0.6.11 — 审计裁剪 budget=0 时不再把普通行全放回来(#323)
 
@@ -41,6 +41,19 @@ test-only changes are exempt.
 
 **验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327)。
+
+
+### dsh-websearch-failover 0.7.7 — basic-auth 提供方不再被索要 API key(#330)
+
+**问题**:`search`/`probeAll` 在进适配器前无条件 `resolveKey`。配了 `auth:{type:'basic',usernameEnv,passwordEnv}`
+且没有任何 key 字段的 SearXNG 实例因此抛 `KEY_MISSING`,被归类成 auth 失败并冷却 86400s——一个完全正常的
+本地实例被静默停用一天;面板的 `keyPresent` 也报"未配置密钥"。
+
+**修法**:新增导出 `providerNeedsKey()`(`auth.type === 'basic'` 即不需要 key);search/probeAll 只在需要时
+才解析 key,面板 `keyPresent` 对 basic-auth 提供方直接报已配置。
+
+**验证**:新增 `test/issue-330-basic-auth-key.test.mjs` 2 条(先红后绿:`Basic` 头按 env 发出、不写冷却;
+`probeAll` 同型 `ok:true`);包内 39 条全绿。
 
 ### dsh-credential-vault 0.6.9 — keep-secret 更新省略 kind 时保留已存 kind(#329)
 
