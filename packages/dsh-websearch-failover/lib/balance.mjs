@@ -247,7 +247,15 @@ export async function probeBalance(provider, options = {}) {
     if (headers['content-type'] === undefined) headers['content-type'] = 'application/json'
   }
 
-  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 8000
+  // #335: `0` (users write it for "no limit"), negatives and values above the
+  // 32-bit timer ceiling all became a 0–1 ms timer — the probe aborted before the
+  // request left and every refresh showed "timeout" for a healthy provider.
+  const MAX_PROBE_TIMEOUT_MS = 2 ** 31 - 1
+  const timeoutMs = Number.isFinite(options.timeoutMs)
+    && options.timeoutMs > 0
+    && options.timeoutMs <= MAX_PROBE_TIMEOUT_MS
+    ? options.timeoutMs
+    : 8000
   const controller = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {

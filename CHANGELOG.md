@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 35 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 38 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -406,6 +406,40 @@ diff 不再重复且无 missing);包内其余测试与 main 基线一致。
 
 **验证**:新增 `test/issue-336-keyoptional-balance.test.mjs` 2 条(先红后绿:keyOptional 空 key 确实请求、
 非 keyOptional 仍不请求);websearch 包内 58 条全绿。
+
+### dsh-websearch-failover 0.7.13 — 非正数/溢出的探测超时回退到默认值(#335)
+
+**问题**:`probeBalance` 只用 `Number.isFinite` 校验 `timeoutMs`:`0`(常表示不限时)、负数与超过
+`2^31-1` 的值都被 Node 夹成 0–1ms,请求还没发出就中止,面板对健康提供方恒显示
+「读取失败 · balance probe timeout after 0ms」。
+
+**修法**:判定加 `> 0` 与上界 `2^31-1`,否则回退内置 8000ms(与搜索路径 #331 同口径)。
+
+**验证**:新增 `test/issue-335-balance-timeout.test.mjs` 4 条(先红后绿:三种非法值不再 timeout、
+显式 5ms 仍按时超时);websearch 包内 60 条全绿。
+
+### dsh-websearch-failover 0.7.12 — 面板「启用」能打开配置里 `enabled:false` 的提供方(#333)
+
+**问题**:`setEnabled(true)` 只删 `disabled` 覆盖,而快照与引擎仍按配置行的 `enabled:false` 判否:
+面板开关像坏的,回到停用;用户只能手改 providers.json——正是文档承诺不必做的事。
+
+**修法**:runtime 增加 `enabled` 强制开覆盖;`setEnabled` 同时维护两张表;`applyRuntime` 的过滤改为
+「未停用且(配置非 false 或 被强制开)」;`loadConfig` 不再在加载时过滤禁用行(交给运行时);快照同步。
+
+**验证**:新增 `test/issue-333-enable-override.test.mjs` 3 条(先红后绿:强制开后进入调度、再关掉移除、
+`loadConfig` 保留禁用行);websearch 包内全绿。
+
+### dsh-websearch-failover 0.7.11 — asar 数据区起点按 4 字节对齐(#338)
+
+**问题**:`tools/asar-get.cjs` 用 `16 + headerSize` 当数据基址,忽略 Electron asar 头部 JSON 之后的
+4 字节对齐填充。header 长度不是 4 的倍数时(本机真实 app.asar 即如此),读出的每个文件从头少 1–3 字节、
+尾部被截断,JSON 解析必失败,而工具退出码仍是 0。
+
+**修法**:`base = 16 + Math.ceil(headerSize / 4) * 4`(等价于 Electron 自己的算法)。
+
+**验证**:新增 `test/issue-338-asar-align.test.mjs`:构造 header 长度非 4 倍数的单文件 asar,读出内容与
+写入完全一致(红:错位);websearch 包内 57 条全绿。
+
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
