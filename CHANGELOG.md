@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 30 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 31 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -331,6 +331,17 @@ env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全�
 
 **验证**:新增 `test/issue-389-redact-followup.test.mjs` 3 条(2 条先红);原 #389 三条仍绿;包内其余测试
 与 main 基线同样 11 条 Windows 既存失败。同批:收紧 #375 断言、删 #374 死条件、补测试文件换行、校正 #372 措辞。
+
+### dsh-inventory 0.15.23 — 读取舰队清单时拒绝 `__proto__` 分节(#379)
+
+**问题**:`machines[id] = section` 对 `"__proto__"` 走原型 setter:敌对分节没有成为自有键,而是替换了
+`machines` 的原型,任何 `for..in` 或缺失键查找都会拿到它;这与 `flattenFleet` 注释承诺的
+「reading must refuse one too」相反,也绕过了发布侧的拒绝。
+
+**修法**:解析循环先过 `isSafeSectionId`(`__proto__`/`constructor`/`prototype` 丢弃)。
+
+**验证**:新增 `test/issue-379-fleet-proto.test.mjs` 2 条(先红后绿:原型保持、`for..in` 干净、缺失键不落原型;
+全敌对文档报「没有任何机器分节」);包内其余测试与 main 基线一致。
 
 ### dsh-inventory 0.15.22 — diff 行保留 spec，git 来源可安装(#373)
 

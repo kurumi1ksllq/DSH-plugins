@@ -89,6 +89,10 @@ export function parseFleetDocument(text) {
   if (raw.fleetVersion === FLEET_VERSION) {
     const machines = {}
     for (const [id, section] of Object.entries(safeObject(raw.machines))) {
+      // #379: `machines['__proto__'] = section` runs the prototype setter — the
+      // section becomes the MAP'S prototype instead of an own key, and leaks to
+      // every missing-key lookup. Reading must refuse what publishing refuses.
+      if (!isSafeSectionId(id)) continue
       if (section === null || typeof section !== 'object' || Array.isArray(section)) continue
       machines[id] = section
     }
