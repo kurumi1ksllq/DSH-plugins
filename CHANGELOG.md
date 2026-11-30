@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 28 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 29 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -331,6 +331,16 @@ env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全�
 
 **验证**:新增 `test/issue-389-redact-followup.test.mjs` 3 条(2 条先红);原 #389 三条仍绿;包内其余测试
 与 main 基线同样 11 条 Windows 既存失败。同批:收紧 #375 断言、删 #374 死条件、补测试文件换行、校正 #372 措辞。
+### dsh-inventory 0.15.21 — 条目的 kind 取所在数组语义(#382)
+
+**问题**:`parseManifest` 把缺省 kind 归一成 `unknown`,清单里不写 kind 的行于是变成 `unknown:<name>`:
+同一个条目同时以 `missing`(可勾选)和 `plugin:/mcp:/skill: local-only` 出现,点安装必报「不是插件」;
+行内写错 kind 还会让舰队按 `kind:name` 的跨机合并错位。
+
+**修法**:三个数组分别传自己的语义给 `normalizeEntry`,kind 不再读行内字段。
+
+**验证**:新增 `test/issue-382-manifest-kind.test.mjs` 3 条(先红后绿:key 取数组语义、矛盾 kind 不改变归属、
+diff 不再重复且无 missing);包内其余测试与 main 基线一致。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
