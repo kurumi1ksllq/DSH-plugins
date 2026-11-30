@@ -84,6 +84,10 @@ const SECRET_PATTERNS = [
   /glpat-[A-Za-z0-9_-]{20,}/g,
   // Slack tokens
   /xox[baprs]-[A-Za-z0-9-]{10,}/g,
+  // #369 review: tokens carried as URL query parameters (`?access_token=…`,
+  // which is how gitee's API is called). The lookup keeps the parameter name and
+  // drops only the value, so the URL still shows which endpoint was asked.
+  /(?<=[?&](?:access_token|auth_token|api_token|api_key|apikey|api-secret|token)=)[^&\s"'`<>]*/gi,
 ]
 
 /** Object keys whose value is always a credential, whatever it looks like. */

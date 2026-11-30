@@ -158,9 +158,13 @@ export function check(upstreamPath) {
   assertPeerCoverage();
   const fixtureUrl = new URL(`test/fixtures/ptc-${provenance.verifiedUpstream}.patch.yml`, root);
   const file = upstreamPath === undefined ? fixtureUrl : upstreamPath;
+  // The pinned hash was taken over LF-normalized bytes (#144-era authoring on
+  // Linux): hashing the raw bytes made every Windows checkout (core.autocrlf)
+  // fail this test while CI (ubuntu) stayed green.
   const text = readFileSync(file);
   if (upstreamPath === undefined && provenance.snapshotSha256 !== undefined) {
-    assert.equal(createHash('sha256').update(text).digest('hex'), provenance.snapshotSha256, 'pinned fixture matches compatibility.json');
+    const lfNormalized = text.toString('utf8').replace(/\r\n/g, '\n');
+    assert.equal(createHash('sha256').update(lfNormalized).digest('hex'), provenance.snapshotSha256, 'pinned fixture matches compatibility.json');
   }
   const upstream = parseOfficialPreset(text.toString('utf8'));
   assert.equal(upstream.id, OFFICIAL_PRESET_ID);

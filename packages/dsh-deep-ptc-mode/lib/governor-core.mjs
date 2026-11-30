@@ -246,8 +246,19 @@ function resetConfigFromEnv() {
 	CONFIG.g1bFingerprintSteps = intEnv("DSH_STALL_GOVERNOR_G1B_K", GOVERNOR_SETTINGS_DEFAULTS.g1bFingerprintSteps);
 	CONFIG.g1cMaxStepsPerTurn = intEnv("DSH_STALL_GOVERNOR_G1C_MAX", GOVERNOR_SETTINGS_DEFAULTS.g1cMaxStepsPerTurn);
 	CONFIG.g1aWindowSize = intEnv("DSH_STALL_GOVERNOR_G1A_WINDOW", GOVERNOR_SETTINGS_DEFAULTS.g1aWindowSize);
+	// #349 review: env values become uncorrectable once registered as env-owned,
+	// so an out-of-range hand typo would be frozen forever. Clamp to the same
+	// schema bounds the settings card applies.
+	{
+		const spec = GOVERNOR_SETTINGS_SCHEMA.find((entry) => entry.key === "g1aWindowSize");
+		if (spec) CONFIG.g1aWindowSize = Math.max(spec.min, Math.min(spec.max, CONFIG.g1aWindowSize));
+	}
 	CONFIG.g1aSuccessRatioMax = GOVERNOR_SETTINGS_DEFAULTS.g1aSuccessRatioMax;
 	CONFIG.g1aReasoningMin = intEnv("DSH_STALL_GOVERNOR_G1A_REASONING", GOVERNOR_SETTINGS_DEFAULTS.g1aReasoningMin);
+	{
+		const spec = GOVERNOR_SETTINGS_SCHEMA.find((entry) => entry.key === "g1aReasoningMin");
+		if (spec) CONFIG.g1aReasoningMin = Math.max(spec.min, Math.min(spec.max, CONFIG.g1aReasoningMin));
+	}
 	CONFIG.g2aSameTargetCalls = intEnv("DSH_STALL_GOVERNOR_G2A_M", GOVERNOR_SETTINGS_DEFAULTS.g2aSameTargetCalls);
 	CONFIG.g2bConsecutiveFailures = intEnv("DSH_STALL_GOVERNOR_G2B_F", GOVERNOR_SETTINGS_DEFAULTS.g2bConsecutiveFailures);
 	CONFIG.g1MaxAutoResume = GOVERNOR_SETTINGS_DEFAULTS.g1MaxAutoResume;

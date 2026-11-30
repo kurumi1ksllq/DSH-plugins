@@ -23,9 +23,10 @@ function captureClone() {
     const root = join(dir, 'dsh-manifest.json')
     const file = join(dir, 'manifests', 'list.json')
     mkdirSync(dirname(file), { recursive: true })
-    // Write both the root file and the address's file so either read succeeds.
-    writeFileSync(root, '{"manifestVersion":1}')
-    writeFileSync(file, '{"manifestVersion":1}')
+    // Distinct contents (#368 review): with identical files the final assertion
+    // could not tell which one was read.
+    writeFileSync(root, '{"which":"root"}')
+    writeFileSync(file, '{"which":"address"}')
   }
   return { calls, clone }
 }
@@ -44,7 +45,8 @@ test('the clone fallback uses the ref and path from the repository address', asy
   const args = calls[0].args
   assert.ok(args.includes('dev'), `clone must take the URL's branch: ${JSON.stringify(args)}`)
   assert.ok(!args.includes('main'), 'clone must not fall back to the configured main')
-  assert.equal(result.text, '{"manifestVersion":1}', "the address's file, not the root manifest")
+  assert.match(result.text, /"address"/, "the read must come from the address's file, not the root manifest")
+  assert.doesNotMatch(result.text, /"root"/)
 })
 
 test('a config without a URL suffix still reads main and the root path', async () => {

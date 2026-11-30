@@ -1,7 +1,7 @@
 # 深度 PTC 模式
 
 <<<<<<< HEAD
-[English](README.md) · MIT · 当前版本：**1.19.3**
+[English](README.md) · MIT · 当前版本：**1.19.4**
 =======
 [English](README.md) · MIT · 当前版本：**1.19.2**
 >>>>>>> issue-349-env-keys
@@ -158,7 +158,7 @@ WSL 命令使用 Linux/POSIX 语法；文件工具和 `workdir` 仍用 Windows �
 
 ```js
 <<<<<<< HEAD
-plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.3" })
+plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.4" })
 =======
 plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.2" })
 >>>>>>> issue-349-env-keys
