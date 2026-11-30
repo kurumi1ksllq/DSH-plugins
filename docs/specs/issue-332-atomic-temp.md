@@ -20,7 +20,8 @@
 ## 3. 边界
 
 - 不改 state 文件格式、合并写(`writeStateChanges`)的 read-merge-write 语义与互斥。
-- 不改 `runtime.json` 的写入(runtime.mjs 已在名字里带 pid;本次 issue 只点名 state)。
+- 不改 `runtime.json` 的写入。注意(review 提示):runtime 的临时名只是 `${runtimePath}.${pid}.tmp`，同一进程
+  并发写仍共用一个暂存名——与 state 侧同一类风险，本次按 issue 口径只修 state；后续可按同法补 uuid 与失败清理。
 - 清理策略:成功时 rename 后暂存文件即消失;失败路径显式 `unlinkSync` 暂存文件(review 指出唯一名会让
   失败一次留一个孤儿,旧实现的固定名最多留一个且会被下次覆盖——必须显式清理才不劣化)。
 
