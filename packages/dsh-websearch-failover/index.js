@@ -195,7 +195,9 @@ export function apply(ctx, config = {}) {
     const runtime = readRuntime(runtimePath)
     const cooldowns = readState(statePath).providers ?? {}
     const raw = readRawProviders()
-    const ordered = applyRuntime(raw, { ...runtime, disabled: {} })
+    // #333 review: the panel must still SEE a row whose config says
+    // `enabled:false` — otherwise there is no switch to turn it on.
+    const ordered = applyRuntime(raw, { ...runtime, disabled: {} }, { keepConfigDisabled: true })
     const now = Date.now()
 
     return {

@@ -124,14 +124,19 @@ export function writeRuntime(state, runtimePath = defaultRuntimePath()) {
  * Apply the user's order and enable/disable overrides to a provider list.
  * Array position is priority: the first provider is tried first. Disabled
  * providers are removed; unknown ids in `order` are ignored.
+ * `keepConfigDisabled` keeps rows whose CONFIG says `enabled:false` in the
+ * result, for the panel snapshot: the panel must show them so the user can
+ * force them on (#333 review). Scheduling never passes it.
  * @param {Array<{id: string}>} providers
  * @param {object} runtime
+ * @param {{keepConfigDisabled?: boolean}} [options]
  */
-export function applyRuntime(providers, runtime) {
+export function applyRuntime(providers, runtime, options = {}) {
   const list = Array.isArray(providers) ? providers.filter((p) => p && typeof p.id === 'string') : []
   const state = normalizeRuntime(runtime)
+  const keepConfigDisabled = options?.keepConfigDisabled === true
   const kept = list.filter((p) => state.disabled[p.id] !== true
-    && (p.enabled !== false || state.enabled[p.id] === true))
+    && (keepConfigDisabled || p.enabled !== false || state.enabled[p.id] === true))
 
   const rank = new Map()
   state.order.forEach((id, index) => rank.set(id, index))

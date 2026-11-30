@@ -23,14 +23,21 @@ after(() => {
 })
 
 /** Build a minimal one-file asar whose header JSON length is NOT a multiple of 4. */
-function makeAsar(contents) {
+function makeAsar(contents, { aligned = false } = {}) {
   let name = 'a.txt'
   const treeFor = () => ({ files: { [name]: { size: contents.length, offset: '0' } } })
   let json = JSON.stringify(treeFor())
-  // Grow the name until the header JSON is deliberately unaligned.
-  while (Buffer.byteLength(json, 'utf8') % 4 === 0) {
-    name += 'x'
-    json = JSON.stringify(treeFor())
+  if (aligned) {
+    // JSON.parse tolerates trailing whitespace: pad the header to a 4-byte
+    // boundary to exercise the formula's exact-division branch.
+    const pad = (4 - (Buffer.byteLength(json, 'utf8') % 4)) % 4
+    json += ' '.repeat(pad)
+  } else {
+    // Grow the name until the header JSON is deliberately unaligned.
+    while (Buffer.byteLength(json, 'utf8') % 4 === 0) {
+      name += 'x'
+      json = JSON.stringify(treeFor())
+    }
   }
   const jsonBuf = Buffer.from(json, 'utf8')
   const dataBase = 16 + Math.ceil(jsonBuf.length / 4) * 4
@@ -57,4 +64,14 @@ test('a file is read from the aligned data base', () => {
     encoding: 'utf8',
   })
   assert.equal(out, contents, 'the read must start at 16 + align4(headerSize)')
+})
+test('an already-aligned header reads correctly too', () => {
+  const contents = 'aligned-header-ok'
+  const { path, name, jsonLength } = makeAsar(contents, { aligned: true })
+  assert.equal(jsonLength % 4, 0, 'the fixture must have an aligned header')
+  const out = execFileSync(process.execPath, [tool, `/${name}`], {
+    env: { ...process.env, ASAR: path },
+    encoding: 'utf8',
+  })
+  assert.equal(out, contents)
 })
