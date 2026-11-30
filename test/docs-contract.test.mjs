@@ -676,6 +676,10 @@ test('the CHANGELOG Unreleased note count matches the entries it describes', () 
   // archival; leaving it at an old number is a factual error, not a typo.
   const unreleased = unreleasedSection(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'))
   const entries = (unreleased.match(/^### /gm) || []).length
+  // Exactly one note line: a merge that unions both sides can silently carry a
+  // second (stale) count line in, and the first-match read above would stay green.
+  const notes = unreleased.match(/^> 本段现有 /gm) || []
+  assert.equal(notes.length, 1, `CHANGELOG Unreleased carries ${notes.length} note lines, expected 1`)
   const claimed = unreleased.match(/本段现有 (\d+) 个条目/)
   assert.ok(claimed, 'CHANGELOG Unreleased must state how many entries it holds')
   assert.equal(

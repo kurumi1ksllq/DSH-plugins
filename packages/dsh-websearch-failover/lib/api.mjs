@@ -3,7 +3,7 @@
 //   POST /websearch-failover/api/order       → { order: [id, ...] }
 //   POST /websearch-failover/api/refresh     → { ids?: [id, ...] } (omit = all)
 //   POST /websearch-failover/api/enable      → { id, enabled }
-//   POST /websearch-failover/api/stats/reset → { id? } (omit = all)
+//   POST /websearch-failover/api/stats/reset → { id? } (omit = all; answers with the snapshot, #337)
 //   POST /websearch-failover/api/clear-cooldown → { id? } (omit = all, issue-232)
 import { MAX_BODY_BYTES, isForbiddenOrigin, readJsonBody, sendJson, truncate } from './http.mjs'
 
@@ -78,13 +78,19 @@ export function createApiHandler(service) {
     },
     [`${API_BASE}/stats/reset`]: {
       methods: ['POST'],
-      run: ({ body }) => {
+      // ASYNC on purpose: resetStats rides the state mutex, so the snapshot is
+      // taken AFTER the write (#337).
+      run: async ({ body }) => {
         // T4.web resetStats: { id } zeroes one provider, {} zeroes the panel.
         if (body?.id !== undefined && (typeof body.id !== 'string' || body.id.trim().length === 0)) {
           throw new ApiError(400, 'invalid-reset', 'id must be a non-empty string when present')
         }
         if (typeof resetStatsFn !== 'function') throw new ApiError(500, 'unsupported', 'resetStats is not wired in this deployment')
-        return resetStatsFn(typeof body?.id === 'string' ? body.id.trim() : undefined)
+        await resetStatsFn(typeof body?.id === 'string' ? body.id.trim() : undefined)
+        // The answer is the SAME `{ok, generatedAt, providers[]}` snapshot as
+        // every sibling route: the raw runtime record it used to return made the
+        // panel's normalizeProviders throw bad-payload (#337).
+        return snapshot()
       },
     },
   }
@@ -128,6 +134,12 @@ export function createApiHandler(service) {
     } catch (error) {
       if (error instanceof ApiError) {
         sendJson(res, error.status, { ok: false, error: error.code, message: error.message })
+        return
+      }
+      // #334: a panel mutation whose state could not be persisted must not be
+      // reported as done — the panel would render a change a restart loses.
+      if (error?.code === 'state-write-failed') {
+        sendJson(res, 500, { ok: false, error: 'state-write-failed', message: truncate(error.message, 300) })
         return
       }
       sendJson(res, 500, {

@@ -11,7 +11,116 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 5 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 14 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+
+
+### dsh-websearch-failover 0.7.6 — runtime.json 写失败不再报成功(#334)
+
+**问题**:`writeRuntime` 把失败吞成 `false`,面板三个改状态的接口(排序/启用停用/统计重置)不看返回值:
+磁盘写不进去时 API 仍 200、日志声称已改,面板显示只存在内存里的新状态,重启即丢。
+
+**修法**:新增 `writeRuntimeOrThrow()`;上述三个接口改用它,写失败抛 `state-write-failed`,API 映射成
+500 同码响应。搜索统计 / 余额读数这类附带写仍 best-effort,但失败会往 plugin.log 记 WARN,不再静默。
+
+**验证**:新增 `test/issue-334-write-runtime-failure.test.mjs`(runtime 路径不可建时三个接口都返回
+500 `state-write-failed`,先红后绿);包内全绿。
+
+
+### dsh-websearch-failover 0.7.5 — 状态写入的临时文件按次唯一(#332)
+
+**问题**:`writeState` 固定用 `${statePath}.tmp` 落盘再 rename。两个进程写同一份 state 时互相踩踏对方
+的暂存文件;该路径上只要残留任何对象(崩溃的复制、目录),此后每次写入都静默失败——冷却记录与
+启用/停用覆盖都走这条路。
+
+**修法**:新增 `stateTempName()`(`${statePath}.${pid}.${uuid}.tmp`;同目录才能保证 rename 的原子性),
+`writeState` 改用它。
+
+**验证**:新增 `test/issue-332-atomic-temp.test.mjs` 3 条(先红后绿:固定临时路径上放一个目录时旧实现
+写不进去;每次写入名字不同;正常写完无残留);包内 40 条全绿。
+
+
+### dsh-websearch-failover 0.7.4 — `POST /stats/reset` 返回面板快照(#337)
+
+**问题**:该路由返回裸 runtime 记录(`{version, order, disabled, balances, stats, updatedAt}`),而其余四个
+路由返回 `{ok, generatedAt, providers[]}`;面板的 `normalizeProviders` 对前者必抛 `bad-payload`,
+「重置」按钮实际不可用。
+
+**修法**:路由改 async,先 `await resetStatsFn(id)`(走状态互斥),再 `return snapshot()`;响应与兄弟路由同构。
+`test/test-t4web.mjs` 的旧断言编码了缺陷本身,改成断言快照形状与重置效果。
+
+**验证**:`test/test-t4web.mjs` 9 条全绿(先红后绿:旧实现下 `the response carries the snapshot envelope` 失败);
+包内 37 条全绿。
+
+
+### dsh-credential-vault 0.6.13 — 提示词索引压平全部 Cf 格式字符(#326)
+
+**问题**:`lib/hint.js` 的 `flatten` 自称最后一道防线,却只压平 C0/DEL/NEL/LS/PS;store.js 明令禁止的
+Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入系统提示词,在不改变长度的前提下伪装/重排文本。
+
+**修法**:正则改为 `[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+`(带 `u`),仍替换为空格并 trim。Cf 覆盖比 store.js 的手写枚举更完整。
+例外:`U+200D` 保留——它粘合 emoji 序列,而索引里的 NAME 必须与库里的键逐字一致才能被 `use` 回传。
+
+**验证**:新增 `test/issue-326-flatten-cf.test.mjs` 2 条(先红后绿,7 个 Cf 样本逐个断言不在输出里);
+包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
+
+
+### dsh-credential-vault 0.6.12 — listMeta 缓存键不再被同尺寸改写命中(#321)
+
+**问题**:`listMeta()` 的缓存键是 `(mtimeMs, size)`。同尺寸改写 + 时间戳精度不足(或 `utimes` 回放旧 mtime)
+得到同一个键,提示词索引会长期停在旧元数据上。
+
+**修法**:`vaultStamp` 改用 bigint stat 的 `mtimeNs:ctimeNs:ino:size` —— ctime 用户态不可设置、ino 固定文件身份,
+三者相加才能描述"这份文件没变过"。
+
+**验证**:新增 `test/issue-321-listmeta-cache.test.mjs`(先红后绿:写 `alpha` → 钉住 mtime → 同尺寸改名为
+`alpHa` 并回放 mtime → 缓存必须看见 `alpHa`);包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
+
+
+
+### dsh-websearch-failover 0.7.3 — 非正数 timeoutMs 回退到默认值(#331)
+
+**问题**:提供方行或 `defaults.timeoutMs` 写 `0`(通常表示"不限时")或负数时,值原样传给
+`setTimeout`:请求发出前就被中止,提供方被判 TRANSPORT 错误并冷却 60s,配置本身看不出问题。
+调用方 `--timeout` 有 `> 0` 守卫,配置来源没有。
+
+**修法**:新增 `positiveTimeout()` 收口;`search()` 与 `probeAll()` 对「调用方 → 提供方行 →
+defaults → `DEFAULT_TIMEOUT_MS`」逐级取第一个正数有限值。
+
+**验证**:新增 `test/issue-331-timeout-guard.test.mjs` 6 条(先红后绿,stub fetch 遵守 abort 信号;含
+「行内 300ms / defaults 300ms 对 400ms 响应必失败」两条回退层级验收);包内全绿。
+
+**未覆盖**:余额探测(`probeBalance`)的同型 `0`/负数问题属 #335,未在本条目内修复。
+
+
+
+### dsh-websearch-failover 0.7.2 — 快照补上 aborts 计数(#340)
+
+**问题**:`recordResult` 把中止的尝试记进 `aborts`(不计入 `failures`),但快照用的 `statsOf` 重建 stats 时
+整个字段丢掉:面板显示「调用次数 1 / 成功 0 / 失败 0」,三个数加起来对不上,`aborts` 只写不读。
+
+**修法**:`index.js` 的 `statsOf` 补 `aborts`;`HANDOVER.md` 的快照字段清单同步补上。
+inventory 工具面板的本地统计格子里加「中止」一格。
+
+**验证**:新增 `test/issue-340-stats-aborts.test.mjs`(真实 boot + GET /state,断言 `aborts === 1` 且
+`calls === successes + failures + aborts`,先红后绿);websearch 包内 38 条全绿。
+
+### dsh-inventory 0.15.7 — 提供方统计显示「中止」次数(#340)
+
+配合 `dsh-websearch-failover@0.7.2`:快照 `stats` 新增 `aborts`,工具页的本地统计由 4 格变 5 格
+(调用次数 / 成功 / 失败 / 中止 / 最近调用),中英词条同步。`client/` 源与构建产物 `client.js` 一致。
+
+
+### dsh-websearch-failover 0.7.1 — 模板占位符只认自有键(#339)
+
+**问题**:`fillTemplateVars` 用 `vars[name]` 取值,`${constructor}` / `${toString}` / `${__proto__}` 等
+从 `Object.prototype` 取到函数/对象并被 `String()` 拼进 URL、请求头或 body;注释承诺的
+「unknown placeholders are removed」只对不在原型链上的名字成立。
+
+**修法**:改成 `Object.hasOwn(vars, name)` 判定,非自有键一律按未知占位符替换成空串。
+`${nope}` 与原值含 `$&` 的行为不变(#271 F2)。
+
+**验证**:新增 `test/issue-339-template-vars.test.mjs` 3 条(先红后绿);包内 `node --test` 40 条全绿。
 
 ### dsh-credential-vault 0.6.11 — 审计裁剪 budget=0 时不再把普通行全放回来(#323)
 
@@ -27,7 +136,6 @@ test-only changes are exempt.
 **验证**:新增 `test/issue-323-audit-trim-budget.test.mjs` 2 条(先红后绿:2000 reveal + 10 普通行
 裁剪回 2000 行且无普通行;1999 reveal + 100 普通行保留最新 1 条普通行)。
 
-> 本段现有 3 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-credential-vault 0.6.10 — 非对象 entry 不再拖垮 list()/listMeta()(#322)
 

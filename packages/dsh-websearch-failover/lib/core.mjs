@@ -1,6 +1,7 @@
 // Ordered multi-provider web search with quota-aware failover.
 // No dependencies. Node >= 20 (global fetch / AbortSignal.timeout).
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { fillTemplateVars } from './template.mjs'
 import path from 'node:path';
 import os from 'node:os';
@@ -18,6 +19,20 @@ export class SearchError extends Error {
 export const DEFAULT_COOLDOWN = { quota: 1800, auth: 86400, error: 60 };
 export const DEFAULT_TIMEOUT_MS = 15000;
 export const DEFAULT_LIMIT = 8;
+
+/**
+ * A usable request timeout in ms, or `undefined` when the value is not a
+ * positive finite number. Both `0` (commonly written meaning "no limit") and a
+ * negative value used to reach `setTimeout` unchanged, which aborted the request
+ * before it was sent, blamed the provider and put it on a 60 s error cooldown
+ * (#331). `search()`/`probeAll()` put every configured value through this guard;
+ * the balance probe has its own timeout and is tracked by #335.
+ * @param {unknown} value
+ * @returns {number | undefined}
+ */
+function positiveTimeout(value) {
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
 
 // ---------------------------------------------------------------- config
 
@@ -110,14 +125,36 @@ export function readState(statePath = defaultStatePath()) {
   }
 }
 
+/**
+ * Staging path for one atomic state write.
+ *
+ * The name must be unique PER WRITE. A fixed `${statePath}.tmp` made two
+ * processes writing the same state clobber each other's staging file between
+ * write and rename, and any stale object at that exact path (a leftover from a
+ * crashed copy, a directory) made every later write fail silently (#332). It
+ * stays in the same directory on purpose: rename is only atomic within one
+ * filesystem.
+ * @param {string} statePath
+ * @returns {string}
+ */
+export function stateTempName(statePath) {
+  return `${statePath}.${process.pid}.${randomUUID()}.tmp`;
+}
+
 function writeState(state, statePath) {
+  let tmp = null;
   try {
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
-    const tmp = `${statePath}.tmp`;
+    tmp = stateTempName(statePath);
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
     fs.renameSync(tmp, statePath);
   } catch {
-    /* state is advisory; never fail a search over it */
+    // state is advisory; never fail a search over it. The staging file must not
+    // outlive the attempt: a unique name per write means an uncleaned failure
+    // path would leave one orphan per failed write (review finding on #332).
+    if (tmp !== null) {
+      try { fs.unlinkSync(tmp); } catch { /* already gone */ }
+    }
   }
 }
 
@@ -591,9 +628,12 @@ export async function search({ query, limit, config, statePath, force = false, s
       if (!adapter) throw new SearchError(`unknown provider kind "${provider.kind}" (known: ${KINDS.join(', ')})`, 'CONFIG_INVALID');
       // issue-232: a caller-supplied timeout (the CLI's --timeout) wins over both
       // the provider row and the config default, so the flag is not decorative.
-      const effectiveTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0
-        ? timeoutMs
-        : (provider.timeoutMs ?? defaults.timeoutMs);
+      // #331: every source of the value is guarded — a configured 0/negative
+      // falls back instead of aborting the request instantly.
+      const effectiveTimeout = positiveTimeout(timeoutMs)
+        ?? positiveTimeout(provider.timeoutMs)
+        ?? positiveTimeout(defaults.timeoutMs)
+        ?? DEFAULT_TIMEOUT_MS;
       const sources = await adapter({ ...provider, timeoutMs: effectiveTimeout }, { query, limit: want, key }, signal);
       const elapsedMs = Date.now() - started;
       if (sources.length === 0) {
@@ -680,9 +720,12 @@ export async function probeAll({ config, signal, query = 'deepseek harness', lim
       const sources = await adapter(
         {
           ...provider,
-          timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0
-            ? timeoutMs
-            : (provider.timeoutMs ?? config.defaults.timeoutMs),
+          // #331: same guard as search() — a configured 0/negative must not abort
+          // the probe before it is sent.
+          timeoutMs: positiveTimeout(timeoutMs)
+            ?? positiveTimeout(provider.timeoutMs)
+            ?? positiveTimeout(config.defaults.timeoutMs)
+            ?? DEFAULT_TIMEOUT_MS,
         },
         { query, limit, key },
         signal,
