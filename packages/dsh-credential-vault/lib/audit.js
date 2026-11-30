@@ -8,7 +8,7 @@
 // the zero-plaintext `use` path from the audited `reveal` escape hatch.
 // No record ever contains a value.
 
-import { chmodSync, closeSync, existsSync, fchmodSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, fchmodSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const AUDIT_FILE = 'audit.log'
