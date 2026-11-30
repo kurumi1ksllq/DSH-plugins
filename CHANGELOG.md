@@ -11,7 +11,20 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-credential-vault 0.6.10 — 非对象 entry 不再拖垮 list()/listMeta()(#322)
+
+**问题**:`vault.json` 的 `entries` 里出现 `null`(手改或外部合并写坏)时,`list()` 取 `value.secret`、
+`listMeta()` 取 `value.id` 直接抛 TypeError,被 API 的 catch-all 变成 500,整个凭据面板打不开;
+`readVault` 还放行了数组形式的 `entries`(`typeof [] === 'object'`),读成「没有条目」。
+
+**修法**:`readVault` 拒绝数组 `entries`;`list()`/`listMeta()` 把非对象值读成空记录,
+`list()` 对该条目置 `corrupt: true`(预览 null),`listMeta()` 的 `id` 为 null、`hasSecret` 为 false。
+磁盘上的原始值原样保留(沿用 #52 口径),不改写用户数据。
+
+**验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
+3 条 Windows 既存失败(#327)。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

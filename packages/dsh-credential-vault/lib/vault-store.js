@@ -32,6 +32,17 @@ const MASTER_KEY_BYTES = 32
 const MAX_IMPORT_BACKUPS = 5
 
 /**
+ * A vault entry must be a plain object. `null`, a scalar or an array is damaged
+ * data (hand edit, external merge): the read paths treat it as an empty record
+ * and flag it corrupt instead of throwing (#322).
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isEntryRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
  * Drop the oldest import backups beyond MAX_IMPORT_BACKUPS.
  *
  * Every applyImport used to leave one full copy of vault.json behind, so a
@@ -206,10 +217,15 @@ export function createVaultStore(dir) {
     list() {
       const vault = readVault(dir)
       return Object.entries(vault.entries)
-        .map(([name, value]) => {
+        .map(([name, raw]) => {
+          // A non-object entry (hand-edited `null`, a scalar, an array) is user
+          // data this store refuses to rewrite; read it as an empty record and
+          // flag it corrupt, so one damaged entry cannot throw out of list() and
+          // take the whole panel down (#322).
+          const value = isEntryRecord(raw) ? raw : {}
           const hasSecret = typeof value.secret === 'string' && value.secret.length > 0
           let preview = null
-          let corrupt = false
+          let corrupt = value !== raw
           if (hasSecret) {
             try {
               preview = maskSecret(openSecret(key, value.secret))
@@ -261,22 +277,27 @@ export function createVaultStore(dir) {
       stats.listMetaReads += 1
       const vault = readVault(dir)
       const value = Object.entries(vault.entries)
-        .map(([name, value]) => ({
-          name,
-          slug: slugOf(name),
-          id: value.id ?? null,
-          unsafeName: isDangerousKey(name),
-          kind: value.kind ?? 'other',
-          service: value.service ?? null,
-          aliases: normalizeAliases(value.aliases),
-          hasSecret: typeof value.secret === 'string' && value.secret.length > 0,
-          username: value.username ?? null,
-          url: value.url ?? null,
-          note: value.note ?? null,
-          ttlSeconds: value.ttlSeconds ?? null,
-          createdAt: value.createdAt ?? null,
-          updatedAt: value.updatedAt ?? null,
-        }))
+        .map(([name, raw]) => {
+          // Same degradation as list(): a damaged value reads as an empty record
+          // instead of throwing out of prompt assembly and name resolution (#322).
+          const entry = isEntryRecord(raw) ? raw : {}
+          return {
+            name,
+            slug: slugOf(name),
+            id: entry.id ?? null,
+            unsafeName: isDangerousKey(name),
+            kind: entry.kind ?? 'other',
+            service: entry.service ?? null,
+            aliases: normalizeAliases(entry.aliases),
+            hasSecret: typeof entry.secret === 'string' && entry.secret.length > 0,
+            username: entry.username ?? null,
+            url: entry.url ?? null,
+            note: entry.note ?? null,
+            ttlSeconds: entry.ttlSeconds ?? null,
+            createdAt: entry.createdAt ?? null,
+            updatedAt: entry.updatedAt ?? null,
+          }
+        })
         .sort((a, b) => a.name.localeCompare(b.name))
       if (stamp !== null) metaCache = { key: stamp.key, value }
       return value
