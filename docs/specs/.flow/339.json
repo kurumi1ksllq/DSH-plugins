@@ -1,12 +1,12 @@
 {
   "issue": 339,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-11-30T14:15:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-11-30T16:06:00+08:00",
   "tickets": [
     { "id": 1, "title": "占位符只认自有键", "state": "done" }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
+  "ci": { "run": 1, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
   "merge": { "authorized": false }
 }
