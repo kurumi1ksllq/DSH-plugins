@@ -1,0 +1,12 @@
+{
+  "issue": 338,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T06:50:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "数据基址 4 字节对齐", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}
