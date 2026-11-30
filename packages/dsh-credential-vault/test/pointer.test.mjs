@@ -36,7 +36,8 @@ test('the pointer context registers as required, so subagents see it too', () =>
 });
 
 test('the credential tool description also points at the vault before interactive logins (issue-224)', () => {
-  const desc = INDEX_SOURCE.match(/description:\n\s*'Read credentials[\s\S]*?' +/);
+  // #327: a CRLF checkout (core.autocrlf=true) puts \r before each \n.
+  const desc = INDEX_SOURCE.match(/description:\r?\n\s*'Read credentials[\s\S]*?' +/);
   assert.ok(desc, 'the credential tool description is present');
   for (const cli of ['gh auth login', 'docker login', 'ssh-add']) {
     assert.ok(desc[0].includes(cli), 'tool description must name ' + cli);
