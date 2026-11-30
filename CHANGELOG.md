@@ -11,7 +11,8 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 11 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 12 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
 
 
 ### dsh-credential-vault 0.6.13 — 提示词索引压平全部 Cf 格式字符(#326)
@@ -110,6 +111,19 @@ inventory 工具面板的本地统计格子里加「中止」一格。
 
 **验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327)。
+
+
+### dsh-credential-vault 0.6.15 — CLI 导出/导入如实传递损坏条目数(#328)
+
+**问题**:API 的导出信封已经封了 `corruptCount`,但 CLI 导出只封 `{sourceVaultVersion, entries}`;
+同一份导出文件经 CLI 导入时,导出的日志说「1 corrupt skipped」,导入却报「0 corrupt」——损坏条目被
+无声丢弃,两侧口径不一致。
+
+**修法**:CLI 导出补 `corruptCount`;CLI 导入读出该计数,写进导入摘要(日志 + 审计 reason),与 API 对齐。
+(issue 原文称 API 导出也漏该字段,实测 `api.mjs:68` 自 #64 起就带着 `corruptCount`,故 API 侧无需改动。)
+
+**验证**:新增 `test/issue-328-corrupt-envelope.test.mjs` 2 条(先红后绿:信封里 `corruptCount === 1`;
+CLI 导入摘要含 `1 corrupt`);包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
 
 ### dsh-credential-vault 0.6.14 — CLI 导入补齐 ttlSeconds 校验(#324)
 
