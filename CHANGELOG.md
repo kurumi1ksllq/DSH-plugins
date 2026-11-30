@@ -11,7 +11,18 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-websearch-failover 0.7.1 — 模板占位符只认自有键(#339)
+
+**问题**:`fillTemplateVars` 用 `vars[name]` 取值,`${constructor}` / `${toString}` / `${__proto__}` 等
+从 `Object.prototype` 取到函数/对象并被 `String()` 拼进 URL、请求头或 body;注释承诺的
+「unknown placeholders are removed」只对不在原型链上的名字成立。
+
+**修法**:改成 `Object.hasOwn(vars, name)` 判定,非自有键一律按未知占位符替换成空串。
+`${nope}` 与原值含 `$&` 的行为不变(#271 F2)。
+
+**验证**:新增 `test/issue-339-template-vars.test.mjs` 3 条(先红后绿);包内 `node --test` 40 条全绿。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
