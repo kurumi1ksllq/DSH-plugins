@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 25 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 26 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -252,6 +252,18 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 **验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
 11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
+
+### dsh-inventory 0.15.18 — MCP 卡片的 `command` 走同一套脱敏(#389)
+
+**问题**:`buildSnapshot` 给 `rows[].config.command` 做了 `redactCommand`,却把 `mcp[].command` 原样透传,
+而面板渲染的正是后者:stdio 启动串 `node server.js --api-key=ctx7sk-…` 的密钥明文出现在概览卡与工作区详情。
+`redactCommand` 本身也漏了 Authorization 头与 URL userinfo。
+
+**修法**:mcp 投影改走 `redactCommand`;该函数补 authorization 头、常见 api-key 头与 URL userinfo
+(与 #385 同口径:只替换含 `:` 的 userinfo)。
+
+**验证**:新增 `test/issue-389-mcp-command-redact.test.mjs` 3 条(2 条先红:mcp 卡片与行 config 一致且不含密钥、
+三种凭据形态都被打码、普通命令不改);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
 
 ### dsh-inventory 0.15.17 — `- id:` 行内注释不再污染 id(#380)
 
