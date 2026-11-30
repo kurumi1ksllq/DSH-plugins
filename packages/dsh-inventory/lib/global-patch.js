@@ -39,7 +39,12 @@ function stripInlineComment(raw) {
       if (char === quote) quote = null
       continue
     }
-    if (char === '"' || char === "'") { quote = char; continue }
+    // Only a quote that STARTS the scalar opens quoting: `it's` is a plain
+    // YAML scalar whose apostrophe is just a character (#380 review).
+    if (char === '"' || char === "'") {
+      if (index === 0 || /\s/.test(value[index - 1])) quote = char
+      continue
+    }
     if (char === '#' && (index === 0 || /\s/.test(value[index - 1]))) {
       return value.slice(0, index).trimEnd()
     }

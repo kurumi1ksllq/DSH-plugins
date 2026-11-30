@@ -31,19 +31,47 @@ function redactValue(value) {
   return value
 }
 
+/**
+ * Replace a header value, keeping its quotes.
+ *
+ * The value must stop at a quote (#389 review): matching `\S+` swallowed the
+ * closing quote of `-H "Authorization: Bearer sk"` and then the URL after it.
+ */
+function redactHeaderValue(value) {
+  const quote = value[0]
+  const quoted = (quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)
+  return quoted ? `${quote}${REDACTED}${quote}` : REDACTED
+}
+
 /** Redact `--flag value` pairs embedded in a command line. */
 function redactCommand(command) {
   if (typeof command !== 'string') return command
   return command
     // --api-key=… / --token … (the original rule)
+    // `(?<!\S)` anchors the flag to a token start: without it the `-SECRET123`
+    // tail of an env value was read as a flag and the NEXT word was redacted
+    // (#389 review).
     .replace(
-      /(--?[A-Za-z0-9-]*(?:key|token|secret|passw|credential)[A-Za-z0-9-]*)(?:=|\s+)(\S+)/gi,
+      /(?<!\S)(--?[A-Za-z0-9-]*(?:key|token|secret|passw|credential)[A-Za-z0-9-]*)(?:=|\s+)(\S+)/gi,
       (_match, flag) => `${flag} ${REDACTED}`,
     )
     // `-H "Authorization: Bearer …"` / `--header X-Api-Key: …` (#389): a header
     // value is a credential even though the flag name says nothing about it.
-    .replace(/\b(authorization\s*:\s*(?:bearer|basic|token)\s+)(\S+)/gi, (_match, prefix) => `${prefix}${REDACTED}`)
-    .replace(/\b(x-api-key|x-auth-token|x-access-token|api-key)\s*:\s*(\S+)/gi, (_match, name) => `${name}: ${REDACTED}`)
+    .replace(/\b(authorization\s*:\s*(?:bearer|basic|token)\s+)("[^"]*"|'[^']*'|[^\s"']+)/gi,
+      (_match, prefix, value) => `${prefix}${redactHeaderValue(value)}`)
+    // Any other credential-named header (`X-Gitlab-Private-Token`, `X-Gitea-Token`,
+    // …). Matching by name semantics instead of a fixed list was the review
+    // finding: the fixed list only knew four spellings (#389 review).
+    .replace(
+      /\b([A-Za-z][A-Za-z0-9-]*(?:api-key|key|token|secret|passw|credential)[A-Za-z0-9-]*)\s*:\s*("[^"]*"|'[^']*'|[^\s"']+)/gi,
+      (_match, name, value) => `${name}: ${redactHeaderValue(value)}`,
+    )
+    // Env-prefixed credential: `API_KEY=… node server.js` is how a stdio MCP
+    // server is usually launched (#389 review).
+    .replace(
+      /\b([A-Za-z_][A-Za-z0-9_]*(?:key|token|secret|passw|credential)[A-Za-z0-9_]*)=("[^"]*"|'[^']*'|\S+)/gi,
+      (_match, name) => `${name}=${REDACTED}`,
+    )
     // `scheme://user:pass@host`: same rule as the URL userinfo redaction (#385);
     // a username-only clone address keeps its user, as it is not a credential.
     .replace(/(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]*:[^\/\s"'`<>@?#]*(?=@)/gi, REDACTED)

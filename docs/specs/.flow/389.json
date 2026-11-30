@@ -1,22 +1,22 @@
 {
   "issue": 389,
   "grade": "standard",
-  "stage": "review",
-  "updatedAt": "2026-12-01T04:40:00+08:00",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T04:55:00+08:00",
   "tickets": [
     {
       "id": 1,
-      "title": "mcp command 与行 config 同口径脱敏",
+      "title": "命令脱敏按名字语义覆盖",
       "state": "done"
     }
   ],
   "ci": {
-    "run": 1,
+    "run": 0,
     "max": 2,
-    "status": "green"
+    "status": "none"
   },
   "review": {
-    "state": "running",
+    "state": "not-started",
     "axes": 2
   },
   "merge": {

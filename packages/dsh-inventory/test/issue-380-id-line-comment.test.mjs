@@ -66,3 +66,8 @@ test('a # inside a quoted id is not treated as a comment', () => {
   const ids = definedIds(text)
   assert.ok(ids.has('a#b'), `quoted id with # lost: ${JSON.stringify([...ids])}`)
 })
+
+test("an apostrophe inside a plain scalar is not an opening quote", () => {
+  const ids = definedIds("- id: it's  # comment\n  name: it's\n")
+  assert.ok(ids.has("it's"), `apostrophe broke comment stripping: ${JSON.stringify([...ids])}`)
+})

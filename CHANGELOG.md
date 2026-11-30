@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 27 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 28 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -311,14 +311,26 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 
 ### dsh-inventory 0.15.14 — `publicState` 导出 `repoUrl`(#372)
 
-**问题**:`publicState()` 逐键列举时漏了 `repoUrl`。面板「插件仓库地址」因此恒为空,而保存又把这个空串
-无条件写回,磁盘上的地址被清成 `''`;此后清单不带地址,新机器无法克隆插件仓库,repo 来源的插件永久装不上。
+**问题**:`publicState()` 逐键列举时漏了 `repoUrl`。面板「插件仓库地址」因此恒为空;面板每次保存都会把
+**它显示的** `repoUrl` 回传,字段缺失时显示为空串,于是空串被写回,磁盘上的地址被清成 `''`。此后清单不带
+地址,新机器无法克隆插件仓库,repo 来源的插件永久装不上。
 
 **修法**:`publicState()` 增加 `repoUrl: state.repoUrl ?? ''`(token 仍不导出)。
 
 **验证**:新增 `test/issue-372-public-repourl.test.mjs` 2 条(先红后绿:地址原样返回、保存 `ref` 不丢地址、
 不含 token);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
 
+### dsh-inventory 0.15.20 — 命令脱敏按名字语义覆盖、env 前缀不再漏(#389 review)
+
+**问题**:#389 的第一版把凭据头写死成四个名字,`X-Gitlab-Private-Token`/`X-Gitea-Token` 等同类头仍漏;
+env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全没覆盖;既有 `--flag value` 规则缺
+左边界,值里 `-SECRET123` 这样的尾巴会被当 flag,把下一个词误替换。
+
+**修法**:头规则改为名字语义匹配(key/token/secret/passw/credential/api-key),新增 env 前缀规则,
+`--flag` 规则加 `(?<!\S)` 锚定。
+
+**验证**:新增 `test/issue-389-redact-followup.test.mjs` 3 条(2 条先红);原 #389 三条仍绿;包内其余测试
+与 main 基线同样 11 条 Windows 既存失败。同批:收紧 #375 断言、删 #374 死条件、补测试文件换行、校正 #372 措辞。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
