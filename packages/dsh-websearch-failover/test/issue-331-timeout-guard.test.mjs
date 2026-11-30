@@ -117,3 +117,18 @@ test('defaults.timeoutMs is the level applied when the row has none', async () =
     400,
   )
 })
+
+test('a positive caller timeout outranks the provider row', async () => {
+  await withConfig(
+    { defaults: { timeoutMs: 5000 }, providers: [provider({ timeoutMs: 5000 })] },
+    async ({ configPath, statePath }) => {
+      const config = loadConfig(configPath)
+      await assert.rejects(
+        () => search({ query: 'x', limit: 2, config, statePath, timeoutMs: 1 }),
+        (error) => error.code === 'ALL_FAILED',
+        'a 1 ms caller timeout must win over the 5000 ms row/default',
+      )
+    },
+    400,
+  )
+})

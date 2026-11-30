@@ -22,8 +22,10 @@ test-only changes are exempt.
 **修法**:新增 `positiveTimeout()` 收口;`search()` 与 `probeAll()` 对「调用方 → 提供方行 →
 defaults → `DEFAULT_TIMEOUT_MS`」逐级取第一个正数有限值。
 
-**验证**:新增 `test/issue-331-timeout-guard.test.mjs` 4 条(先红后绿,stub fetch 遵守 abort 信号);
-包内 41 条全绿。
+**验证**:新增 `test/issue-331-timeout-guard.test.mjs` 6 条(先红后绿,stub fetch 遵守 abort 信号;含
+「行内 300ms / defaults 300ms 对 400ms 响应必失败」两条回退层级验收);包内全绿。
+
+**未覆盖**:余额探测(`probeBalance`)的同型 `0`/负数问题属 #335,未在本条目内修复。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

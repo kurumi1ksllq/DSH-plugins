@@ -24,8 +24,8 @@ export const DEFAULT_LIMIT = 8;
  * positive finite number. Both `0` (commonly written meaning "no limit") and a
  * negative value used to reach `setTimeout` unchanged, which aborted the request
  * before it was sent, blamed the provider and put it on a 60 s error cooldown
- * (#331). Configured timeouts go through this guard too — the caller-side
- * timeout always had one.
+ * (#331). `search()`/`probeAll()` put every configured value through this guard;
+ * the balance probe has its own timeout and is tracked by #335.
  * @param {unknown} value
  * @returns {number | undefined}
  */
