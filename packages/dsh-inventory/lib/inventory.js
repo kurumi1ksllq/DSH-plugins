@@ -34,10 +34,19 @@ function redactValue(value) {
 /** Redact `--flag value` pairs embedded in a command line. */
 function redactCommand(command) {
   if (typeof command !== 'string') return command
-  return command.replace(
-    /(--?[A-Za-z0-9-]*(?:key|token|secret|passw|credential)[A-Za-z0-9-]*)(?:=|\s+)(\S+)/gi,
-    (_match, flag) => `${flag} ${REDACTED}`,
-  )
+  return command
+    // --api-key=… / --token … (the original rule)
+    .replace(
+      /(--?[A-Za-z0-9-]*(?:key|token|secret|passw|credential)[A-Za-z0-9-]*)(?:=|\s+)(\S+)/gi,
+      (_match, flag) => `${flag} ${REDACTED}`,
+    )
+    // `-H "Authorization: Bearer …"` / `--header X-Api-Key: …` (#389): a header
+    // value is a credential even though the flag name says nothing about it.
+    .replace(/\b(authorization\s*:\s*(?:bearer|basic|token)\s+)(\S+)/gi, (_match, prefix) => `${prefix}${REDACTED}`)
+    .replace(/\b(x-api-key|x-auth-token|x-access-token|api-key)\s*:\s*(\S+)/gi, (_match, name) => `${name}: ${REDACTED}`)
+    // `scheme://user:pass@host`: same rule as the URL userinfo redaction (#385);
+    // a username-only clone address keeps its user, as it is not a credential.
+    .replace(/(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]*:[^\/\s"'`<>@?#]*(?=@)/gi, REDACTED)
 }
 
 /** Redact secret-looking argument pairs and long opaque tokens. */
@@ -151,7 +160,9 @@ export function buildSnapshot(input) {
         entryId: row.id,
         server,
         transport: config.transport,
-        command: typeof config.command === 'string' ? config.command : undefined,
+        // #389: the panel renders THIS field (`item.command ?? item.url`); it
+        // used to pass the raw command through while the row config was redacted.
+        command: typeof config.command === 'string' ? redactCommand(config.command) : undefined,
         url: typeof config.url === 'string' ? summarizeConfig({ url: config.url }).url : undefined,
         enabled,
         fiberPhase: row.fiberPhase ?? null,

@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 21 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 22 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -253,6 +253,17 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
 11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
 
+### dsh-inventory 0.15.18 — MCP 卡片的 `command` 走同一套脱敏(#389)
+
+**问题**:`buildSnapshot` 给 `rows[].config.command` 做了 `redactCommand`,却把 `mcp[].command` 原样透传,
+而面板渲染的正是后者:stdio 启动串 `node server.js --api-key=ctx7sk-…` 的密钥明文出现在概览卡与工作区详情。
+`redactCommand` 本身也漏了 Authorization 头与 URL userinfo。
+
+**修法**:mcp 投影改走 `redactCommand`;该函数补 authorization 头、常见 api-key 头与 URL userinfo
+(与 #385 同口径:只替换含 `:` 的 userinfo)。
+
+**验证**:新增 `test/issue-389-mcp-command-redact.test.mjs` 3 条(2 条先红:mcp 卡片与行 config 一致且不含密钥、
+三种凭据形态都被打码、普通命令不改);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
