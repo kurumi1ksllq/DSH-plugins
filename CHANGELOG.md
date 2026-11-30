@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 28 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 29 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -331,6 +331,15 @@ env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全�
 
 **验证**:新增 `test/issue-389-redact-followup.test.mjs` 3 条(2 条先红);原 #389 三条仍绿;包内其余测试
 与 main 基线同样 11 条 Windows 既存失败。同批:收紧 #375 断言、删 #374 死条件、补测试文件换行、校正 #372 措辞。
+### dsh-inventory 0.15.24 — 只勾选技能也会触发插件仓库克隆(#377)
+
+**问题**:`needsClone` 只看 repo 插件,而技能同样从 `<repoRoot>/skills/<name>` 复制。新机器只勾技能时
+不会克隆,每个技能报「仓库里没有 skills/<name>」——把"仓库没克隆"说成"这个技能不存在"。
+
+**修法**:新增 `needsRepoClone()`(repo 插件或 skill),`needsClone` 与克隆失败标记循环共用。
+
+**验证**:新增 `test/issue-377-skill-clone.test.mjs`(先红后绿:只选 skill 时恰好一条结果且错误为
+「克隆插件仓库失败」);包内其余测试与 main 基线一致。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
