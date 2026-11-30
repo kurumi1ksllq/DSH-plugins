@@ -181,7 +181,8 @@ CLI 导入摘要含 `1 corrupt`);包内其余测试与改动前同样的 3 条 W
 **问题**:`SECRET_KEYS` 有 `password`/`passwd`/`passphrase`,却没有 MCP/插件配置里最常见的缩写 `pass`、`pwd`、
 `passcode`;短口令也不是 token 形状,于是 `{pass:'s3cr3t!'}` 原样发布,`scanForSecrets` 同样不报。
 
-**修法**:三个键加入 `SECRET_KEYS`;因 `pass` 兼作状态词(`pass: true`),新增
+**修法**:三个键加入 `SECRET_KEYS`,`keyNameCandidates` 追加末段词候选(`db_pass`/`admin-pwd` 也命中);
+因 `pass` 兼作状态词(`pass: true`),新增
 `STRING_ONLY_SECRET_KEYS`——这三个键只在值为**非空字符串**时整值替换,布尔/数字保持可读。
 `redactValue` 与 `scanForSecrets` 用同一判断,口径一致。
 

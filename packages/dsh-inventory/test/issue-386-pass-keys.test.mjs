@@ -47,3 +47,16 @@ test('the existing password spellings keep working', () => {
   const out = redactValue({ password: 'a', passwd: 'b', passphrase: 'c' })
   assert.deepEqual(out, { password: REDACTED, passwd: REDACTED, passphrase: REDACTED })
 })
+test('compound spellings (db_pass, admin-pwd) are redacted too', () => {
+  // The key table trims one trailing word; that trim is lossy for compounds, so
+  // the trailing segment is also a candidate (#386 review).
+  const out = redactValue({ db_pass: 'hunter2', 'admin-pwd': 's3cr3t!' })
+  assert.deepEqual(out, { db_pass: REDACTED, 'admin-pwd': REDACTED })
+  assert.equal(scanForSecrets({ db_pass: 'hunter2' }).length, 1)
+})
+
+test('a camelCase spelling is still not covered (documented limitation)', () => {
+  // `dbPass` lowercases to `dbpass`, which has no separator to split on. Named
+  // in the spec as a known gap rather than silently assumed working.
+  assert.equal(redactValue({ dbPass: 'hunter2' }).dbPass, 'hunter2')
+})

@@ -272,6 +272,12 @@ function keyNameCandidates(lower) {
   const candidates = [lower]
   const trimmed = lower.replace(/[-_]?[a-z]{2,12}$/, (suffix) => (suffix === lower ? suffix : ''))
   if (trimmed.length > 0 && trimmed !== lower) candidates.push(trimmed.replace(/[-_]$/, ''))
+  // The trailing segment on its own: `db-pass` → `pass`, `admin-pwd` → `pwd`.
+  // The suffix trim above is lossy for compounds (its greedy match starts at
+  // the left), so compound spellings of the shorthand keys were never reached
+  // (#386 review). `bypass` has no separator and is not split.
+  const tail = lower.split('-').pop()
+  if (tail.length > 0 && tail !== lower) candidates.push(tail)
   return candidates
 }
 
