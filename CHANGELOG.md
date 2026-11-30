@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 10 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-credential-vault 0.6.13 — 提示词索引压平全部 Cf 格式字符(#326)
 
@@ -23,6 +23,106 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 
 **验证**:新增 `test/issue-326-flatten-cf.test.mjs` 2 条(先红后绿,7 个 Cf 样本逐个断言不在输出里);
 包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
+
+
+### dsh-credential-vault 0.6.12 — listMeta 缓存键不再被同尺寸改写命中(#321)
+
+**问题**:`listMeta()` 的缓存键是 `(mtimeMs, size)`。同尺寸改写 + 时间戳精度不足(或 `utimes` 回放旧 mtime)
+得到同一个键,提示词索引会长期停在旧元数据上。
+
+**修法**:`vaultStamp` 改用 bigint stat 的 `mtimeNs:ctimeNs:ino:size` —— ctime 用户态不可设置、ino 固定文件身份,
+三者相加才能描述"这份文件没变过"。
+
+**验证**:新增 `test/issue-321-listmeta-cache.test.mjs`(先红后绿:写 `alpha` → 钉住 mtime → 同尺寸改名为
+`alpHa` 并回放 mtime → 缓存必须看见 `alpHa`);包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
+
+
+
+### dsh-websearch-failover 0.7.3 — 非正数 timeoutMs 回退到默认值(#331)
+
+**问题**:提供方行或 `defaults.timeoutMs` 写 `0`(通常表示"不限时")或负数时,值原样传给
+`setTimeout`:请求发出前就被中止,提供方被判 TRANSPORT 错误并冷却 60s,配置本身看不出问题。
+调用方 `--timeout` 有 `> 0` 守卫,配置来源没有。
+
+**修法**:新增 `positiveTimeout()` 收口;`search()` 与 `probeAll()` 对「调用方 → 提供方行 →
+defaults → `DEFAULT_TIMEOUT_MS`」逐级取第一个正数有限值。
+
+**验证**:新增 `test/issue-331-timeout-guard.test.mjs` 6 条(先红后绿,stub fetch 遵守 abort 信号;含
+「行内 300ms / defaults 300ms 对 400ms 响应必失败」两条回退层级验收);包内全绿。
+
+**未覆盖**:余额探测(`probeBalance`)的同型 `0`/负数问题属 #335,未在本条目内修复。
+
+
+
+### dsh-websearch-failover 0.7.2 — 快照补上 aborts 计数(#340)
+
+**问题**:`recordResult` 把中止的尝试记进 `aborts`(不计入 `failures`),但快照用的 `statsOf` 重建 stats 时
+整个字段丢掉:面板显示「调用次数 1 / 成功 0 / 失败 0」,三个数加起来对不上,`aborts` 只写不读。
+
+**修法**:`index.js` 的 `statsOf` 补 `aborts`;`HANDOVER.md` 的快照字段清单同步补上。
+inventory 工具面板的本地统计格子里加「中止」一格。
+
+**验证**:新增 `test/issue-340-stats-aborts.test.mjs`(真实 boot + GET /state,断言 `aborts === 1` 且
+`calls === successes + failures + aborts`,先红后绿);websearch 包内 38 条全绿。
+
+### dsh-inventory 0.15.7 — 提供方统计显示「中止」次数(#340)
+
+配合 `dsh-websearch-failover@0.7.2`:快照 `stats` 新增 `aborts`,工具页的本地统计由 4 格变 5 格
+(调用次数 / 成功 / 失败 / 中止 / 最近调用),中英词条同步。`client/` 源与构建产物 `client.js` 一致。
+
+
+### dsh-websearch-failover 0.7.1 — 模板占位符只认自有键(#339)
+
+**问题**:`fillTemplateVars` 用 `vars[name]` 取值,`${constructor}` / `${toString}` / `${__proto__}` 等
+从 `Object.prototype` 取到函数/对象并被 `String()` 拼进 URL、请求头或 body;注释承诺的
+「unknown placeholders are removed」只对不在原型链上的名字成立。
+
+**修法**:改成 `Object.hasOwn(vars, name)` 判定,非自有键一律按未知占位符替换成空串。
+`${nope}` 与原值含 `$&` 的行为不变(#271 F2)。
+
+**验证**:新增 `test/issue-339-template-vars.test.mjs` 3 条(先红后绿);包内 `node --test` 40 条全绿。
+
+### dsh-credential-vault 0.6.11 — 审计裁剪 budget=0 时不再把普通行全放回来(#323)
+
+**问题**:`trimAudit` 用 `ordinary.slice(-budget)` 取"最近 `budget` 条",但 `slice(-0)` 就是 `slice(0)`
+(整个数组)。reveal 记录累积到 `AUDIT_MAX_LINES`(2000)后 budget 恒为 0,于是每次自剪都把全部普通行
+原样写回:文件不缩、`> 上限` 永远成立,此后每 25 次追加都全量读+排序+重写一份持续变大的日志。
+
+**修法**:budget 为 0 时只保留受保护(reveal)行;budget > 0 时仍取最近 `budget` 条普通行。
+**残留**(既定取舍,issue 验收口径如此):reveal 行自身超过上限时文件仍会超限(「reveal 永不裁剪」),
+每次自剪仍会全量重写该文件;且一旦 reveal 占满 2000 行,`use`/`get` 等普通读取记录不再保留——
+需要完整普通记录时须手工轮转 `audit.log`。
+
+**验证**:新增 `test/issue-323-audit-trim-budget.test.mjs` 2 条(先红后绿:2000 reveal + 10 普通行
+裁剪回 2000 行且无普通行;1999 reveal + 100 普通行保留最新 1 条普通行)。
+
+
+### dsh-credential-vault 0.6.10 — 非对象 entry 不再拖垮 list()/listMeta()(#322)
+
+**问题**:`vault.json` 的 `entries` 里出现 `null`(手改或外部合并写坏)时,`list()` 取 `value.secret`、
+`listMeta()` 取 `value.id` 直接抛 TypeError,被 API 的 catch-all 变成 500,整个凭据面板打不开;
+`readVault` 还放行了数组形式的 `entries`(`typeof [] === 'object'`),读成「没有条目」。
+
+**修法**:`readVault` 拒绝数组 `entries`;`list()`/`listMeta()` 把非对象值读成空记录,
+`list()` 对该条目置 `corrupt: true`(预览 null),`listMeta()` 的 `id` 为 null、`hasSecret` 为 false。
+磁盘上的原始值原样保留(沿用 #52 口径),不改写用户数据。
+
+**验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
+3 条 Windows 既存失败(#327)。
+
+### dsh-credential-vault 0.6.9 — keep-secret 更新省略 kind 时保留已存 kind(#329)
+
+**问题**:`POST /set` 把「请求体没提 `kind`」和「非法值」一起归一成 `'other'`,随后无条件传给
+`store.update`/`store.set`;而 store 侧「`kind === undefined` 即保留原值」的分支永远收不到
+`undefined`。脚本或第三方集成用 `{name, secret:''}` 做 keep-secret 编辑后,`api-key` 条目被静默改成 `other`,
+响应仍 200。
+
+**修法**:把 `has()` 提到 kind 归一之前;`kind` 只在请求体出现该键时才归一,未出现时转发
+`undefined`,让 `store.update` 的保留分支生效(`store.set` 新建条目仍取 `'other'`)。
+显式非法枚举值仍 400 `invalid-kind`。
+
+**验证**:新增 `test/issue-329-kind-preserve.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
+3 条 Windows 既存失败(#327 记录在案,与本改动无关)。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
@@ -162,6 +262,7 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 **改法**:字节计数改 running total(每 chunk 加 `chunk.length`);target/remote/ref 拒绝前导 `-`;`readSessionEvents` 加 `MAX_SESSION_BYTES`(512MB,可注入小上限)拒绝路径,错误带 `SESSION_TOO_LARGE`,绝不静默截断。
 
 **验证**:`test/issue-277-leftovers.test.mjs` 3 条反向验证(旧实现红);decode-session 既有 5 条回归绿。
+
 ### dsh-inventory 0.14.9 — 关键配置原子写,cordis.patch.yml 与 plugin-sync.json 不再被截断(#290)
 
 **问题**(原始 #270):两处关键配置直接覆盖写。`cordis.patch.yml` 决定宿主能不能起来,中断时被截断就是「宿主起不来」;`plugin-sync.json` 存仓库地址与 token,非原子写本身制造损坏,而且 `{ mode: 0o600 }` 只在创建时生效,已存在文件的权限不会被收紧。
@@ -219,6 +320,7 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 
 **问题**:`run_code` 单次程序的硬时限来自 `ptc-runtime` 这一行的配置,而 `@deepseek-ai/dsh-base` 声明该行时**不带任何 config**,于是 `dsh-ptc-runtime-node` 的 loader 默认值(默认 120s / 上限 600s)生效。前台阻塞的工具(如 `ralph`)整个循环跑在一次程序里,长目标在 600s 被截断,重新调用又从第 1 轮开始——实测 20 轮审查里最慢一轮 577s,9 个子会话都停在「round 1 of 20」。`foregroundSeconds`(5–600)与它无关:那只设 shell executor 行,改它不会放宽 `run_code`。
 **修复**:本包 `cordis.patch.yml` 按行 id 覆盖 `ptc-runtime`,**只抬上限**(`maxTimeoutMs`),默认值保持宿主原值——程序的时限同时也是它不可插话的窗口,抬默认会把每段普通程序的静默期一起拉长。要长预算就显式传 `timeoutMs`(工具描述会印出默认值与上限)。同时把「一次程序有硬时限且不可插话、需要时显式传 `timeoutMs`、跨程序要分批并用编号交接文件续跑」写进注入规则(`lib/rules.mjs`)与中英 README,文档里**不写具体毫秒**(只留在 patch 里)。契约测试用宿主自己的 patch 层组合一遍真实 base 声明,行被改名时会红而不是静默失效。不修改也不包装官方 `dsh-tool-ralph`。
+
 ### dsh-deep-ptc-mode 1.17.3 — 第 13 个工具不再静默顶掉第 1 个(#249)
 
 **问题**:`lib/tool-policy.mjs` 的 `load` 里写着 `if (row.selected.size > 12) row.selected.delete(...)`,`12` 没有名字、没有注释、没有配置、也不回传给调用方。第 13 次 load 把第 1 个挤出 `selected`,`load` 的返回值却仍把它算进 `loaded`、note 仍承诺「Deferred names … will appear in full in the next host SDK」;下一次 `sdkDefinitions` 按 `selected` 过滤,被挤出的工具就此消失,而模型以为自己加载过它,于是去调用一个宿主侧不存在的工具。deferred 分支同样会挤人,同一句承诺对它也不成立。
@@ -226,6 +328,7 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 **修复**:上限提成具名常量 `SELECTED_TOOL_LIMIT = 12`(注释写明来源:上游 1.7.3 导入时带过来的数,约束生成的 SDK 段落),所有入选用同一个 `select()` 收口,挤出的名字逐条记进新字段 `evicted`;返回值新增 `evicted` 数组,note 在真挤出时改口成「这些名字已从本次 SDK 移除,需要时请重新 load」并列出名字,deferred 的承诺只在确有 deferred 名字仍被选中时才说。同时保证返回值与 `selected` 一致:`loaded` 只保留仍被选中的 schema,同一批里被后续名字挤掉的也进 `evicted`。既有字段(loaded/unavailable/deferred/nextStep/note)名字与形状不变,只新增 `evicted`。
 
 回归测试(`test/tool-compatibility.test.mjs`):连续 load 到第 13 个 → `evicted` 为 `['external_0']` 且 note 带名字与「重新 load」;被挤出的名字不在下一次 `sdkDefinitions` 里、重新 load 能拿回(并把再次被挤的那个也报出来);未超限时 `evicted` 为空(不误报)。
+
 ### dsh-skill-surface 0.4.6 — 技能提醒先筛目录再切上限(#248)
 
 **问题**:`shortlist()` 先按 curated 顺序切到 `MAX_NAMES`(3) 个,`index.js` 才用目录里真实存在的名字过滤。ui 域的 curated 第 4 个 `accessibility` 因此永远进不了候选——若这台机器只装了它,过滤后为空,这一轮连提醒都不出现,无日志也无降级(#218 建立的宿主提醒在最该提醒的 UI 轮次静默失效)。
@@ -238,6 +341,7 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 **问题 B**:`hasPseudoToolCall` 对未闭合围栏内的内容要求「名字 + 参数 + 闭合」三件套,比围栏外更严——正文里出现一个孤立 ```` ``` ```` 之后,只带 `<function name=` 的真调用不再命中。**修复**:未闭合围栏内复用同一套判定;闭合围栏的内容仍不参与(文档示例)。
 
 **问题 C**:数字失控的尾向判据用 `[A-Za-z\u4e00-\u9fff]`,假名/谚文/西里尔等语言的说明文字不算「正文」,合法列表后接一句日文仍被当失控截断。**修复**:改用 `\p{L}`。
+
 ### dsh-inventory 0.14.4 — 远端「没发布」按每个传输各判 + 挂载超时只记 timeout(#238 #251 #252)
 
 **问题 A(#238)**:`lib/sync-remote.js` 只有一个共享的 `missingFile`,每个传输都给它赋值:raw 报 500 之后,紧接着 contents API 的 404 又把它翻成 true。注释写着「每个传输都 404 才算没发布」,实现是「最后一个说话的赢」。**修复**:raw / contents API 各记各的 `notFoundRaw` / `notFoundApi`,两者都是 404 才判没发布(默认分支重试也按各自传输记);5xx、403、传输崩溃都只是「没读到」。
@@ -265,10 +369,12 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 **问题 C**:板子从同一批有上限的列表画出,却只有 PR / issue 卡带截断提示,列头只显示 `cards.length`。**修复**:`buildTaskBoard` 透传 `truncated.{prs,issues}`,板面显示同一句说明。
 
 **问题 D(注释)**:`runCommand` 在致命模式下的 spawn error 由 `null` 变成 `undefined`(现仓无致命调用者),已在该函数注释里写明。
+
 ### dsh-websearch-failover 0.6.2 — truncated 透传真值 + 余额探测超时同源 + 4xx 不再误判冷却(#245 #246 #247)
 
 **问题**:①`core.search` 算出了 `truncated`,宿主层却写死 `truncated: false`,模型永远看不到「结果被提供方截断」(#245);②余额探测内部写死 8s 上限,`doRefresh` 根本没把 `defaults.timeoutMs` 传下去,超时又被塞进 `status: 'error'`,面板只剩下一个「未知」(#246);③失败分类先看正文关键词再看状态码,400/422 正文里出现 `exceeded` / `api key` 就被判成 quota(1800s)或 auth(86400s),而重试同样的请求永远好不了(#247)。
 **修复**:①`truncated: result.truncated === true`,而 core 的口径改成宿主契约那句「seam 真丢了结果」——**请求被夹到 50 条、且提供方填满了这个更窄的窗口**才算真;只是「填满请求」不再置真(否则默认 `limit=4` 的每次搜索都会让模型去细化一个背后没东西的查询)。夹紧仍写进 `plugin.log`(`limit clamped 100 -> 50`),宿主 `WebSearchResult` 只有 `sources` / `truncated`,没有 notes 字段。②余额探测的上限顺序与搜索一致(行内 `timeoutMs` → `defaults.timeoutMs`),超时单独给 `status: 'timeout'` 并保留 `detail`;dsh-inventory 面板把 error/timeout 的原因显示出来,并且不再把余额探测失败画成「冷却」。③429/402/401/403 之外的 4xx 一律 `bad_request`、不写冷却(408/425 属可重试,仍按 `error` 进冷却)。回归测试:requested 100 / 62 行 → `sources=50` 且 `truncated=true`;requested 4 / 1 行 → `false`;上限 60ms 且端点不响应 → `status=timeout`、`detail` 带原因;行内 400ms 覆盖默认 60ms;400「size exceeded」/ 400「api key」/ 422「exceeded」均无冷却,408 仍冷却,429/401 冷却不变。
+
 ### dsh-inventory 0.14.3 — 余额探测失败原因上屏(#246)
 
 **问题**:工具管理页的余额列只读 `remaining` / `total` / `unit`,宿主探到的失败原因 `balance.detail` 从不显示,探测超时看起来和「没有余额接口」一模一样。
@@ -321,6 +427,7 @@ Cf(零宽空格、BOM、bidi 覆盖/隔离)能通过遗留或导入条目进入�
 **问题**:主 profile 此前挂 5 个白名单委派 preset(architect/planner/code-reviewer/security-reviewer/build-error-resolver)+ 133 个 ECC preset,组合树 preset patch 行共 142(另含 dsh-deep-ptc-mode 运行时注册的深度PTC,不在 patch 行内);用户要求只留四个内置(standard/ptc/minimal/cordis)与 dsh-deep-ptc-mode 运行时注册的深度PTC模式。
 
 **改法**:①部署哨兵反转——主 profile 不得再挂白名单 5 行;②README 白名单段落改退役说明;③部署侧删 profile 补丁白名单块(-1049 行)并从 bundles 移除 ecc-agent-presets(依赖保留,可随时重启用);复验组合树 preset 行 = 4。
+
 ### dsh-credential-vault 0.6.4 — 审计日志自截断 + 导入备份有界(issue-232)
 
 **问题**:`trimAudit` 只在 HTTP API 请求后调用,纯 `credential` 工具路径(模型高频 use/reveal)下 `audit.log` 无限增长;`applyImport` 每次导入留一份全量 `vault.json.bak-*`,无上限累积。
@@ -491,6 +598,7 @@ lead 把 nudge 一行裸文本标注为 "leaked instruction / stray instruction"
 
 **改法**:两条搬进注入段(zh/en 同构),并加进 `test/owned-clauses.test.mjs` 契约(删即红)。
 全局文件保持精简,只留本机路径/约定/宿主运维。
+
 ### dsh-task-dispatcher 0.6.0 — role_search 的两个中文同义词是死的,示例角色清一色 reviewer(#210)
 
 **问题(实测)**:#207 把 `role_search` + `delegate_role` 提为**唯一**换角色通路,于是它点名的每个概念都必须真能命中。
@@ -531,6 +639,7 @@ en 渲染同样齐全、注入文本**不得引用** `AGENTS.md` 或 `~/.dsh` �
 
 新增 `docs/prompt-injection-inventory.md`:新设备安装后应得到的注入清单,含可复制的自检命令;
 并列出全局文件里哪些段现在可以删(需用户确认,不在本 PR 自动做)。
+
 ### dsh-task-dispatcher 0.5.0 — 删掉 agent_preset 这条空壳通路,注入文本只教 delegate_role(#207)
 
 **问题(两条路实测对比)**:注入文本里的 ROUTING 表教模型「按子任务内容选择 `agent_preset`」,
@@ -903,6 +1012,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - `test/test-t4ptc.mjs` 有 10 条 `node:test` 用例，但从未出现在本包的 `scripts.test` 里——任何一次改动都能在它不跑的情况下全绿。
 - 由 #182 新增的覆盖率守卫抓出（它断言每个 `test/` 下的 `.mjs` 都被本包某条 glob 命中）。现已接进脚本，测试数 177 → 187。
 - 无实现代码变更。
+
 ### dsh-websearch-failover 0.5.2 — scripts.test 真正覆盖全部离线套件(#182)
 
 - **门禁不再空转**：旧脚本只跑 host / 集成 / 互斥三个套件，末尾那句 `node --test test/*.test.mjs` 匹配 0 个文件却 exit 0。现改为 `node --test test/mock-failover.mjs test/test-*.mjs`，真正覆盖 10 个文件 29 个测试。
@@ -952,6 +1062,7 @@ none of the git remotes configured for this repository point to a known GitHub h
 - **控件质感**:骨架屏改 shimmer(reduced-motion 下静态);开关轨道内描边、滑块阴影收敛;开关与图标按钮用伪元素扩命中区;搜索框聚焦抬升 + caret/placeholder 着色;滚动条细化与 `::selection`;卡片改分层 label 色阴影;警示条同色系描边与着色图标;圆角收敛为 10/8/999 三级;「已隐藏技能」只弱化文字不弱化开关。
 - **测试**:新增 `test/ui-detail.test.mjs`(6 条公开行为契约:焦点覆盖、焦点环形状、状态属性归 CSS、reduced-motion 覆盖、禁 `transition: all`、排版契约),删规则即红;渲染桩抽到 `test/support/react-runtime.mjs` 共用。
 - **边界**:布局、栏目、文案、宿主 API 均未改;MCP 行徽标溢出裁掉行尾开关属断行问题,留后续 issue。
+
 ### dsh-skill-surface 0.2.1 — 领域触发两处缺陷(#175)
 
 - **认出 PTC 加载**：deep-ptc 里模型调 `skill` 走 `tool/ptc-dispatch`（`arguments` 已是对象），而「已加载」判定只认 `tool/call` —— 导致该 preset 下加载过的技能下一轮仍被点名。现在两类事件都认。
