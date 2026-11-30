@@ -1,25 +1,25 @@
 {
   "issue": 370,
   "grade": "standard",
-  "stage": "done",
-  "updatedAt": "2026-12-01T08:05:00+08:00",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T08:35:00+08:00",
   "tickets": [
     {
       "id": 1,
-      "title": "预览复用 transport 解析",
+      "title": "前端渲染 previewError",
       "state": "done"
     }
   ],
   "ci": {
-    "run": 1,
+    "run": 0,
     "max": 2,
-    "status": "green"
+    "status": "none"
   },
   "review": {
-    "state": "done",
+    "state": "not-started",
     "axes": 2
   },
   "merge": {
-    "authorized": true
+    "authorized": false
   }
 }

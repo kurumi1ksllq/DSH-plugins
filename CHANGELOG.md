@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 40 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 41 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -462,6 +462,16 @@ diff 不再重复且无 missing);包内其余测试与 main 基线一致。
 **验证**:新增 `test/issue-338-asar-align.test.mjs`:构造 header 长度非 4 倍数的单文件 asar,读出内容与
 写入完全一致(红:错位);websearch 包内 57 条全绿。
 
+### dsh-inventory 0.15.29 — 预览卡片显示仓库解析错误(#370 review)
+
+**问题**:#370 让服务端返回了 `previewError`,但面板从不读它:仓库地址不可解析时仍只展示一份空仓库清单,
+没有解释——正是该 issue 要消除的情形。
+
+**修法**:预览卡片在标题下渲染 `previewError`(zh/en 各一条标签),重跑 client 构建。同批把 #367 的测试
+断言收紧到清单体 `ref === 'dev'`,并补普通仓库仍写 `main` 的回归用例。
+
+**验证**:新增 `test/issue-370-preview-error-ui.test.mjs`(字典键 + 渲染引用);`test/issue-367-ref-single-source.test.mjs`
+增至 2 条;包内其余测试与 main 基线一致。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。

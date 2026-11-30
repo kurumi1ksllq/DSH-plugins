@@ -372,6 +372,13 @@
         preview !== null
           ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
               h('span', { style: S.rowTitle }, t('syncPreviewTitle')),
+              // #370 review: the server can explain why the repository could not
+              // be resolved; without this line the panel showed an empty-repo
+              // manifest with no explanation.
+              typeof preview.previewError === 'string' && preview.previewError.length > 0
+                ? h('span', { style: { ...S.rowSub, color: 'var(--dsw-alias-label-error, #b3261e)' } },
+                  `${t('syncPreviewError')}: ${preview.previewError}`)
+                : null,
               h('span', { style: S.rowSub },
                 `${t('syncPreviewRedacted')}: ${t('syncPreviewSecrets').replace('{count}', String(preview.report?.secretCount ?? 0))} · ${t('syncPreviewPaths').replace('{count}', String(preview.report?.pathCount ?? 0))}`),
               h('pre', { style: { ...S.rowMono, maxHeight: '220px', overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' } }, preview.text ?? ''),
