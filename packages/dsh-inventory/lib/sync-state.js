@@ -209,6 +209,10 @@ export function writeState(patch, env = process.env) {
 export function publicState(state) {
   return {
     repo: state.repo,
+    // #372: the panel edits this field and sends it back on every save; omitting
+    // it made the input empty and the save WROTE THAT EMPTY VALUE BACK, wiping
+    // the address a fresh machine needs to bootstrap the plugin repository.
+    repoUrl: state.repoUrl ?? '',
     ref: state.ref,
     path: state.path,
     mode: state.mode,
