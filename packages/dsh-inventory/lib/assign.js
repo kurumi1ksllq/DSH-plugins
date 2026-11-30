@@ -107,7 +107,13 @@ export function assignMcp({ workspaceDir, name, server }) {
   if (Object.hasOwn(doc.servers, name)) {
     return { ok: false, error: `MCP ${name} 已经声明在该工作区` }
   }
-  doc.servers[name] = server
+  // `doc.servers[name] = server` runs the Object.prototype `__proto__` setter for
+  // that one name: the entry vanished from the file and the caller's object
+  // became the map's prototype (#390 review). defineProperty writes an OWN key
+  // for every name, `__proto__` included.
+  Object.defineProperty(doc.servers, name, {
+    value: server, enumerable: true, writable: true, configurable: true,
+  })
   writeDeclaration(file, doc)
   return { ok: true, path: file }
 }
