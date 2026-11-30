@@ -1,0 +1,12 @@
+{
+  "issue": 323,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-11-30T15:58:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "budget=0 时只保留受保护行", "state": "done" }
+  ],
+  "ci": { "run": 1, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
+  "merge": { "authorized": false }
+}
