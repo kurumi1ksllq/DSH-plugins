@@ -205,7 +205,8 @@ scan 与 redact 共用同一张表,口径一致。
 **问题**:`SECRET_KEYS` 有 `password`/`passwd`/`passphrase`,却没有 MCP/插件配置里最常见的缩写 `pass`、`pwd`、
 `passcode`;短口令也不是 token 形状,于是 `{pass:'s3cr3t!'}` 原样发布,`scanForSecrets` 同样不报。
 
-**修法**:三个键加入 `SECRET_KEYS`;因 `pass` 兼作状态词(`pass: true`),新增
+**修法**:三个键加入 `SECRET_KEYS`,`keyNameCandidates` 追加末段词候选(`db_pass`/`admin-pwd` 也命中);
+因 `pass` 兼作状态词(`pass: true`),新增
 `STRING_ONLY_SECRET_KEYS`——这三个键只在值为**非空字符串**时整值替换,布尔/数字保持可读。
 `redactValue` 与 `scanForSecrets` 用同一判断,口径一致。
 
@@ -219,9 +220,11 @@ Windows 既存失败。
 或 MCP 的 `http://user:pass@proxy:8080` 原样进入发布清单,而 `scanForSecrets` 返回 `[]`——面板告诉用户
 「没有需要脱敏的内容」,清单(公开仓库文件)却带着明文口令。
 
-**修法**:`SECRET_PATTERNS` 增加一条 URL userinfo 规则 `(?<=scheme://)[^/\s"'`<>@?#]+(?=@)`,
-只替换 `user:pass`、保留 scheme/host/path;`?`/`#` 排除在外,查询串里的 `@` 不算 userinfo。
-redact 与 scan 共用同一张 pattern 表,口径天然一致。
+**修法**:`SECRET_PATTERNS` 增加一条 URL userinfo 规则 `(?<=scheme://)[^/\s"'`<>@?#]*:[^/\s"'`<>@?#]*(?=@)`,
+只替换含 `:` 的 userinfo、保留 scheme/host/path;`?`/`#` 排除在外,查询串里的 `@` 不算 userinfo;
+只有用户名的克隆地址(`ssh://git@host/…`)不算凭据、保持原样。
+redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `summarizeConfig` 原有的 `config.url`
+规则保持不变(它只覆盖 url 字段,本次补的是其余字段与扫描侧)。
 
 **验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样

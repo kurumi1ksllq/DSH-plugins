@@ -57,8 +57,11 @@ const SECRET_PATTERNS = [
   // is what a URL's userinfo is for. `?`/`#` are excluded from the userinfo
   // itself so a `@` inside a QUERY STRING (`https://host?x=a@b`) is not read
   // as a credential — a false redaction would corrupt a URL that carries none.
+  // A userinfo must contain a colon (`user:pass`, or `:pass` alone): a bare
+  // `ssh://git@github.com/…` is an ordinary clone URL whose user is not a
+  // credential, and redacting it would break the published clone target.
   // Shared by redaction and scanning, so they can never disagree.
-  /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]+(?=@)/gi,
+  /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]*:[^\/\s"'`<>@?#]*(?=@)/gi,
   // context7 service keys
   /ctx7sk-[A-Za-z0-9-]{10,}/g,
   // GitHub tokens
@@ -103,7 +106,7 @@ const SECRET_KEYS = new Set([
   'password',
   'passwd',
   // #386: the shorthand spellings real configs use. `pass` also doubles as a
-  // status word, so these three only redact a non-empty STRING (see
+  // status word, so only it restricts itself to string values (see
   // STRING_ONLY_SECRET_KEYS).
   'pass',
   'pwd',
@@ -191,12 +194,12 @@ const INDIRECTION_SUFFIX = /(?:env|environ|environment)$|(?:env|envvar|envname|e
 /**
  * Secret keys that only hold a credential when the value is a non-empty string.
  *
- * `pass` is also an ordinary status word (`{ pass: true }` in test-result JSON),
- * and a numeric `pass` is a count, not a password. Replacing booleans/numbers
- * wholesale would corrupt a document that carries no secret, so these three
- * names keep their non-string values readable (#386).
+ * Only `pass`: it doubles as a status word (`{ pass: true }` in test-result
+ * JSON) and as a count (`{ pass: 12 }`), so its non-string values must stay
+ * readable. `pwd` and `passcode` are never status words — a numeric `passcode:
+ * 4821` is exactly the credential this rule exists to catch (#386 review).
  */
-const STRING_ONLY_SECRET_KEYS = new Set(['pass', 'pwd', 'passcode'])
+const STRING_ONLY_SECRET_KEYS = new Set(['pass'])
 
 /** Normalised key forms, the same shapes `isSecretKey` compares. */
 function stringOnlySecretKey(key) {
@@ -274,6 +277,12 @@ function keyNameCandidates(lower) {
   const candidates = [lower]
   const trimmed = lower.replace(/[-_]?[a-z]{2,12}$/, (suffix) => (suffix === lower ? suffix : ''))
   if (trimmed.length > 0 && trimmed !== lower) candidates.push(trimmed.replace(/[-_]$/, ''))
+  // The trailing segment on its own: `db-pass` → `pass`, `admin-pwd` → `pwd`.
+  // The suffix trim above is lossy for compounds (its greedy match starts at
+  // the left), so compound spellings of the shorthand keys were never reached
+  // (#386 review). `bypass` has no separator and is not split.
+  const tail = lower.split('-').pop()
+  if (tail.length > 0 && tail !== lower) candidates.push(tail)
   return candidates
 }
 
