@@ -75,8 +75,13 @@ function writePrivateFileSync(path, data) {
 /** `stat` key for the vault file, or null when it does not exist. */
 function vaultStamp(dir) {
   try {
-    const stat = statSync(vaultFilePath(dir))
-    return { key: `${stat.mtimeMs}:${stat.size}` }
+    // (mtimeMs, size) alone is not an identity: a same-size rewrite on a
+    // filesystem with coarse timestamps — or an explicit utimes() replay — keeps
+    // both values equal, and the prompt index then served stale metadata (#321).
+    // Nanosecond mtime plus ctime (which user space cannot set) and the inode
+    // pin the exact file version.
+    const stat = statSync(vaultFilePath(dir), { bigint: true })
+    return { key: `${stat.mtimeNs}:${stat.ctimeNs}:${stat.ino}:${stat.size}` }
   } catch {
     return null
   }

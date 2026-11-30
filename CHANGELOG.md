@@ -11,7 +11,18 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-credential-vault 0.6.12 — listMeta 缓存键不再被同尺寸改写命中(#321)
+
+**问题**:`listMeta()` 的缓存键是 `(mtimeMs, size)`。同尺寸改写 + 时间戳精度不足(或 `utimes` 回放旧 mtime)
+得到同一个键,提示词索引会长期停在旧元数据上。
+
+**修法**:`vaultStamp` 改用 bigint stat 的 `mtimeNs:ctimeNs:ino:size` —— ctime 用户态不可设置、ino 固定文件身份,
+三者相加才能描述"这份文件没变过"。
+
+**验证**:新增 `test/issue-321-listmeta-cache.test.mjs`(先红后绿:写 `alpha` → 钉住 mtime → 同尺寸改名为
+`alpHa` 并回放 mtime → 缓存必须看见 `alpHa`);包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
