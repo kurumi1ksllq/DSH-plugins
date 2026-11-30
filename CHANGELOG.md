@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 23 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 24 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -252,6 +252,16 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 **验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
 11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
+
+### dsh-inventory 0.15.16 — 克隆失败时每个条目只产出一条结果(#375)
+
+**问题**:`bootstrapRepoClone` 失败时先为每个 repo 来源条目推一条失败,主循环随后因 `resolveSpec` 也失败
+再推一条同 key 的记录。面板出现两行红字,`failed` 计数与「N 项失败」都翻倍。
+
+**修法**:bootstrap 失败时记录 `cloneFailed` 集合,主循环跳过这些条目,保证「一个条目一条结果」。
+
+**验证**:新增 `test/issue-375-single-result.test.mjs`(先红后绿:git 不存在时 `results.length === 1`、
+`failed === 1`;旧实现两行);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
 
 ### dsh-inventory 0.15.15 — 已安装的 `self` 条目同样 `skip`(#374)
 
