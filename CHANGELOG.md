@@ -11,7 +11,18 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-credential-vault 0.6.11 — 审计裁剪 budget=0 时不再把普通行全放回来(#323)
+
+**问题**:`trimAudit` 用 `ordinary.slice(-budget)` 取"最近 `budget` 条",但 `slice(-0)` 就是 `slice(0)`
+(整个数组)。reveal 记录累积到 `AUDIT_MAX_LINES`(2000)后 budget 恒为 0,于是每次自剪都把全部普通行
+原样写回:文件不缩、`> 上限` 永远成立,此后每 25 次追加都全量读+排序+重写一份持续变大的日志。
+
+**修法**:budget 为 0 时只保留受保护(reveal)行;budget > 0 时仍取最近 `budget` 条普通行。
+
+**验证**:新增 `test/issue-323-audit-trim-budget.test.mjs` 2 条(先红后绿:2000 reveal + 10 普通行
+裁剪回 2000 行且无普通行;1999 reveal + 100 普通行保留最新 1 条普通行)。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
