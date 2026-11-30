@@ -26,4 +26,7 @@
 1. `DSH_HOME` 指向可用目录时,`await syncConfigure({repo:'owner/repo', token:'tkn-…'})` 的
    `hasToken === true`、`repo` 原样返回(红:旧实现 `hasToken:false`、字段全丢)。
 2. `DSH_HOME` 指向普通文件时 `syncConfigure` reject(红:旧实现静默 resolve)。
+3. 路由层 `handleSyncConfig` 把该异常映射为 500 `{ok:false}`——该函数是 `index.js` 内部函数、未导出,
+   直接测它需要改动导出面,故本分支只由代码与注释保证(记为未覆盖),`syncConfigure` 的 reject 是
+   路由 catch 的唯一触发源。
 3. 既有路由/同步测试全绿(除 main 基线 11 条 Windows 既存失败)。
