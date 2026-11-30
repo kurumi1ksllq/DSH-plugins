@@ -198,10 +198,19 @@ export async function fetchManifestText(parsed, options = {}) {
     defaultBranch = null
     if (typeof fetchImpl !== 'function') return defaultBranch
     try {
-      const headers = hostProfile(parsed?.host).apiHeaders(token)
+      const profile = hostProfile(parsed?.host)
+      // #369: the probe must use the SAME token as the rest of the read. Gitee
+      // takes `?access_token=` and its `apiHeaders` carries no Authorization, so
+      // probing without it read the private repo as 404 → "denied" → the panel
+      // called a valid token expired and a first publish was refused.
+      const headers = profile.apiHeaders(token)
+      const repoProbeUrl = profile.repoApiUrl(parsed.owner, parsed.repo)
+        + (profile.tokenInQuery === true && typeof token === 'string' && token.length > 0
+          ? `?access_token=${encodeURIComponent(token)}`
+          : '')
       const { promise, signal } = withTimeoutAbort(timeoutMs)
       const response = await Promise.race([
-        fetchImpl(hostProfile(parsed?.host).repoApiUrl(parsed.owner, parsed.repo), { headers, signal }),
+        fetchImpl(repoProbeUrl, { headers, signal }),
         promise,
       ])
       repoAccess = response.ok ? 'ok' : (response.status === 401 || response.status === 403 || response.status === 404 ? 'denied' : 'unknown')
