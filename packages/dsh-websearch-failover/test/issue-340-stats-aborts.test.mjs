@@ -112,3 +112,34 @@ test('the state snapshot carries the aborted-attempt counter', async () => {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a runtime record without aborts reports zero, not undefined', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsf-340b-'))
+  try {
+    const configPath = path.join(dir, 'providers.json')
+    const runtimePath = path.join(dir, 'runtime.json')
+    fs.writeFileSync(configPath, JSON.stringify({
+      defaults: { limit: 4, timeoutMs: 5000 },
+      providers: [{ id: 'tavily', kind: 'tavily', apiKey: 'k-tavily' }],
+    }), 'utf8')
+    // An older runtime.json predates the aborts counter.
+    fs.writeFileSync(runtimePath, JSON.stringify({
+      stats: { tavily: { calls: 2, successes: 2, failures: 0, lastUsedAt: '2026-11-01T00:00:00.000Z', lastOutcome: 'ok' } },
+    }), 'utf8')
+
+    const routes = []
+    await plugin.apply(makeCtx(routes), {
+      configPath,
+      runtimePath,
+      statePath: path.join(dir, 'state.json'),
+      logPath: path.join(dir, 'plugin.log'),
+    })
+    const res = makeRes()
+    await routes.find((entry) => entry.path === plugin.API_BASE)
+      .handler(makeReq('GET', `${plugin.API_BASE}/state`), res)
+    const stats = JSON.parse(res.body).providers.find((provider) => provider.id === 'tavily').stats
+    assert.equal(stats.aborts, 0, 'a missing counter defaults to 0')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
