@@ -22,6 +22,7 @@ import {
   loadConfig,
   readState,
   resolveKey,
+  providerNeedsKey,
   search as coreSearch,
 } from './lib/core.mjs'
 import {applyRuntime,
@@ -32,6 +33,7 @@ import {applyRuntime,
   setBalance,
   setEnabled as setEnabledRuntime,
   writeRuntime,
+  writeRuntimeOrThrow,
   createMutex, resetStats } from './lib/runtime.mjs'
 import { probeBalance } from './lib/balance.mjs'
 import { API_BASE, createApiHandler } from './lib/api.mjs'
@@ -171,6 +173,15 @@ export function apply(ctx, config = {}) {
   }
 
   function keyPresent(provider) {
+    // A basic-auth provider has no key to configure, but it is only USABLE when
+    // its username/password envs resolve — reporting "configured" for an empty
+    // pair would hide a broken config behind a green badge (#330 review).
+    if (!providerNeedsKey(provider)) {
+      const auth = provider.auth ?? {}
+      const user = typeof auth.usernameEnv === 'string' ? (process.env[auth.usernameEnv] ?? '') : ''
+      const pass = typeof auth.passwordEnv === 'string' ? (process.env[auth.passwordEnv] ?? '') : ''
+      return user !== '' || pass !== ''
+    }
     try {
       resolveKey(provider)
       return true
@@ -219,14 +230,14 @@ export function apply(ctx, config = {}) {
 
   /** Persist a new priority order and return the fresh snapshot. */
   function reorder(ids) {
-    writeRuntime(reorderRuntime(readRuntime(runtimePath), ids), runtimePath)
+    writeRuntimeOrThrow(reorderRuntime(readRuntime(runtimePath), ids), runtimePath)
     appendLog(logPath, `order -> ${Array.isArray(ids) ? ids.join(' > ') : '(invalid payload ignored)'}`)
     return snapshot()
   }
 
   /** Enable or disable one provider (persisted as a runtime override). */
   function setEnabled(id, enabled) {
-    writeRuntime(setEnabledRuntime(readRuntime(runtimePath), id, enabled), runtimePath)
+    writeRuntimeOrThrow(setEnabledRuntime(readRuntime(runtimePath), id, enabled), runtimePath)
     appendLog(logPath, `provider ${id} -> ${enabled ? 'enabled' : 'disabled'}`)
     return snapshot()
   }
@@ -276,7 +287,9 @@ export function apply(ctx, config = {}) {
         if (incomingAt < currentAt) continue
         runtime = setBalance(runtime, reading.id, reading.balance)
       }
-      writeRuntime(runtime, runtimePath)
+      if (!writeRuntime(runtime, runtimePath)) {
+        appendLog(logPath, 'WARN runtime.json write failed: balance readings were not persisted')
+      }
       if (readings.length > 0) {
         appendLog(logPath, `balances: ${readings.map((reading) => `${reading.id}=${reading.balance.status}`).join(', ')}`)
       }
@@ -340,7 +353,12 @@ export function apply(ctx, config = {}) {
               current = recordResult(current, attempt.provider, 'empty', { at: Date.now(), message: 'empty result' })
             }
           }
-          writeRuntime(current, runtimePath)
+          // Advisory write: a search that just ran must not fail because its
+          // statistics could not be persisted — but silence is not acceptable
+          // either (#334 review), the panel would show stats that reset themselves.
+          if (!writeRuntime(current, runtimePath)) {
+            appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
+          }
         })
         // #245: truncated 只说明「提供方填满了请求上限」;请求被夹紧是另一件事,
         // 面板看不到,只有这里能留痕。
@@ -378,7 +396,12 @@ export function apply(ctx, config = {}) {
               current = recordResult(current, attempt.provider, 'aborted', { at: Date.now(), message: 'aborted' })
             }
           }
-          writeRuntime(current, runtimePath)
+          // Advisory write: a search that just ran must not fail because its
+          // statistics could not be persisted — but silence is not acceptable
+          // either (#334 review), the panel would show stats that reset themselves.
+          if (!writeRuntime(current, runtimePath)) {
+            appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
+          }
         })
         appendLog(
           logPath,
@@ -394,7 +417,7 @@ export function apply(ctx, config = {}) {
   // balance probe (#103 T1.web taught this the hard way).
   const resetStatsFn = (id) => refreshMutex.run(() => {
     const next = resetStats(readRuntime(runtimePath), id)
-    writeRuntime(next, runtimePath)
+    writeRuntimeOrThrow(next, runtimePath)
     return next
   })
   // issue-232: clearing a cooldown is a state-file write like resetStats, so it

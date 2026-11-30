@@ -97,7 +97,13 @@ export function readRuntime(runtimePath = defaultRuntimePath()) {
   }
 }
 
-/** Persist the runtime file atomically (temp file + rename). */
+/**
+ * Persist the runtime file atomically (temp file + rename).
+ *
+ * Returns false on failure: advisory writers (search statistics, balance
+ * readings) must not fail the operation that produced the data. Panel
+ * mutations use `writeRuntimeOrThrow` instead (#334).
+ */
 export function writeRuntime(state, runtimePath = defaultRuntimePath()) {
   const record = { ...normalizeRuntime(state), updatedAt: Date.now() }
   try {
@@ -187,6 +193,24 @@ export function recordResult(runtime, id, outcome, { at = Date.now(), message } 
     },
     updatedAt: Date.now(),
   }
+}
+
+/**
+ * Persist the runtime state, or throw when it cannot be written.
+ *
+ * The panel's mutations (reorder / enable / stats reset) answer with the new
+ * state, so a swallowed failure made them report success while the change lived
+ * only in memory — and vanished on the next restart (#334).
+ * @param {object} state
+ * @param {string} [runtimePath]
+ * @returns {void}
+ */
+export function writeRuntimeOrThrow(state, runtimePath = defaultRuntimePath()) {
+  if (writeRuntime(state, runtimePath)) return
+  throw Object.assign(
+    new Error(`runtime state could not be written to ${runtimePath} (disk full, permissions, or a blocked path)`),
+    { code: 'state-write-failed' },
+  )
 }
 
 /**

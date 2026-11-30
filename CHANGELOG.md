@@ -11,7 +11,17 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 14 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 15 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-websearch-failover 0.7.8 — basic-auth 提供方不再被索要 API key(#330)
+
+**问题**:`search`/`probeAll` 在进适配器前无条件 `resolveKey`。配了 `auth:{type:'basic',usernameEnv,passwordEnv}`
+且没有任何 key 字段的 SearXNG 实例因此抛 `KEY_MISSING`,被归类成 auth 失败并冷却 86400s;面板也报"未配置密钥"。
+
+**修法**:新增导出 `providerNeedsKey()`(`auth.type === 'basic'` 即不需要 key);search/probeAll 只在需要时
+才解析 key;面板 `keyPresent` 按 `usernameEnv`/`passwordEnv` 是否解析得到值判定。
+
+**验证**:新增 `test/issue-330-basic-auth-key.test.mjs` 3 条(先红后绿);包内 40 条全绿。
 
 ### dsh-websearch-failover 0.7.5 — 状态写入的临时文件按次唯一(#332)
 

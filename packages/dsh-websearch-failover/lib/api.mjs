@@ -136,6 +136,12 @@ export function createApiHandler(service) {
         sendJson(res, error.status, { ok: false, error: error.code, message: error.message })
         return
       }
+      // #334: a panel mutation whose state could not be persisted must not be
+      // reported as done — the panel would render a change a restart loses.
+      if (error?.code === 'state-write-failed') {
+        sendJson(res, 500, { ok: false, error: 'state-write-failed', message: truncate(error.message, 300) })
+        return
+      }
       sendJson(res, 500, {
         ok: false,
         error: 'internal-error',
