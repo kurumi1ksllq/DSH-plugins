@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 45 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 48 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -514,6 +514,41 @@ websearch 包内 70 条全绿。
 
 **验证**:新增 \`test/issue-388-builtin-tools.test.mjs\` 2 条（先红后绿：夹具名单全部在清单里；
 仅在文档提到这些名字的第三方包不认领）；包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.33 — 原生会话里加载失败的技能不开窗(#383)
+
+**问题**:原生会话的 \`tool/call\` 不携带 isError,失败信息在配对的 \`tool/result\`
+（\`message.isError\`）上,而采集器只判 call 事件,于是猜错技能名的加载照样开窗并记录后续 8 次工具调用,
+面板把一个从未进入上下文的技能显示成「会话实证」。
+
+**修法**:加载行先入暂存,收到失败结果就丢弃,收到下一个加载/首个工具调用时再提交。
+
+**验证**:新增 \`test/issue-383-skill-gate.test.mjs\` 3 条（先红后绿:失败不开窗、成功照常统计、失败不吞下一次成功）;
+包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.32 — gitee 仓库探测带上 token(#369)
+
+**问题**:仓库探测用不带鉴权的 repo API：gitee 的 \`apiHeaders\` 不返回 Authorization，私有库因此回 404
+→ \`repoAccess: 'denied'\` → 有效 token 被报成「凭据为空或已过期」，首次发布被拒（即便 clone 本有凭据，
+也卡在「空底座确认」）。
+
+**修法**:探测 URL 在 \`tokenInQuery\` 时拼 \`?access_token=\`（与 contents 调用同口径）。
+
+**验证**:新增 \`test/issue-369-gitee-token.test.mjs\` 2 条（先红后绿:gitee 探测带 token、github 不带）；
+包内其余测试与 main 基线一致。
+
+### dsh-inventory 0.15.31 — git 兜底读取用地址里的 ref 与 path(#368)
+
+**问题**:raw 与 contents API 用地址里的 `/tree/<ref>/<path>`,而 git clone 兜底用入参的
+`state.ref`/`state.path`(默认 main + 根目录清单):克隆错分支、读错文件,若根目录恰好有旧清单还会
+"成功"返回,无任何提示。
+
+**修法**:`fetchManifestText` 统一取 `parsed.ref ?? options.ref ?? 'main'`、
+`parsed.path ?? options.path ?? 默认路径`,clone 沿用。
+
+**验证**:新增 `test/issue-368-clone-ref-path.test.mjs` 2 条(先红后绿:clone 用 dev 与子路径文件、
+无后缀时仍用 main);包内其余测试与 main 基线一致。
+
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。

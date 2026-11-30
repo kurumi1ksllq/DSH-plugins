@@ -44,8 +44,26 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
   const rows = []
   let current = null
   let remaining = 0
+  // #383: a native `tool/call` does not carry isError; the failure arrives on
+  // the matching `tool/result` (message.isError). Hold the loader's row until
+  // that result is known, so a failed load does not open a window.
+  let pending = null
+
+  const commitPending = () => {
+    if (pending === null) return
+    current = pending
+    rows.push(current)
+    remaining = window
+    pending = null
+  }
 
   for (const event of events) {
+    // A failed result cancels the load that is still awaiting its verdict.
+    if (event?.type === 'tool/result') {
+      const data = event.data
+      if (data && data.message?.isError === true) pending = null
+      continue
+    }
     if (!event || !TOOL_EVENTS.has(event.type)) continue
     const data = event.data
     if (!data || typeof data !== 'object') continue
@@ -56,17 +74,20 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
       // A failed load did not put anything in context, so it must not open a
       // window of witnessed use (same rule as handoff.mjs). Only dispatch
       // events carry isError; tool/call reports failure on tool/result.
-      if (data.isError === true) continue
+      if (data.isError === true) {
+        pending = null
+        continue
+      }
       const args = parseArguments(data.arguments)
       const skill = args && typeof args.name === 'string' ? args.name : null
       if (skill !== null) {
-        current = { skill, tools: new Map() }
-        rows.push(current)
-        remaining = window
+        commitPending()
+        pending = { skill, tools: new Map() }
       }
       continue
     }
 
+    commitPending()
     if (current === null) continue
     if (remaining <= 0) {
       current = null
@@ -76,5 +97,6 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
     remaining -= 1
   }
 
+  commitPending()
   return rows
 }
