@@ -269,6 +269,9 @@ function row(entry, key) {
     key,
     version: entry.version,
     source: entry.source,
+    // #373: `resolveSpec`'s git branch needs this; without it a git-source row
+    // failed with `来源无法解析：git` and the git support was dead code.
+    spec: entry.spec,
     platform: entry.platform,
     requires: entry.requires ?? [],
     self: entry.self === true,
