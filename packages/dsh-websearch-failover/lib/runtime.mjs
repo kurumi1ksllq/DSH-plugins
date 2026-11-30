@@ -27,7 +27,7 @@ export function defaultRuntimePath() {
 }
 
 export function emptyRuntime() {
-  return { version: RUNTIME_VERSION, order: [], disabled: {}, balances: {}, stats: {}, updatedAt: 0 }
+  return { version: RUNTIME_VERSION, order: [], disabled: {}, enabled: {}, balances: {}, stats: {}, updatedAt: 0 }
 }
 
 function isPlainObject(value) {
@@ -82,6 +82,9 @@ export function normalizeRuntime(value) {
     version: RUNTIME_VERSION,
     order: normalizeIdList(value.order),
     disabled: normalizeDisabled(value.disabled),
+    // #333: a config row may say `enabled: false`; the panel's "enable" switch
+    // needs somewhere to record "forced on" that outranks the row.
+    enabled: normalizeDisabled(value.enabled),
     balances: normalizeBalances(value.balances),
     stats: normalizeStats(value.stats),
     updatedAt: Number.isFinite(value.updatedAt) ? Number(value.updatedAt) : 0,
@@ -127,7 +130,8 @@ export function writeRuntime(state, runtimePath = defaultRuntimePath()) {
 export function applyRuntime(providers, runtime) {
   const list = Array.isArray(providers) ? providers.filter((p) => p && typeof p.id === 'string') : []
   const state = normalizeRuntime(runtime)
-  const kept = list.filter((p) => state.disabled[p.id] !== true)
+  const kept = list.filter((p) => state.disabled[p.id] !== true
+    && (p.enabled !== false || state.enabled[p.id] === true))
 
   const rank = new Map()
   state.order.forEach((id, index) => rank.set(id, index))
@@ -156,9 +160,16 @@ export function setEnabled(runtime, id, enabled) {
   if (typeof id !== 'string' || id.trim().length === 0) return state
   const target = id.trim()
   const disabled = { ...state.disabled }
-  if (enabled === false) disabled[target] = true
-  else delete disabled[target]
-  return { ...state, disabled, updatedAt: Date.now() }
+  const forcedOn = { ...state.enabled }
+  if (enabled === false) {
+    disabled[target] = true
+    delete forcedOn[target]
+  } else {
+    delete disabled[target]
+    // #333: a row with `enabled:false` stays off unless the panel forces it on.
+    forcedOn[target] = true
+  }
+  return { ...state, disabled, enabled: forcedOn, updatedAt: Date.now() }
 }
 
 /** Record one attempt against a provider's local statistics. */
