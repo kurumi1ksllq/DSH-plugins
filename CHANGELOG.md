@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 36 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 37 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -396,6 +396,17 @@ Windows 专属);包内其余测试与 main 基线一致。
 
 **验证**:新增 `test/issue-382-manifest-kind.test.mjs` 3 条(先红后绿:key 取数组语义、矛盾 kind 不改变归属、
 diff 不再重复且无 missing);包内其余测试与 main 基线一致。
+
+### dsh-websearch-failover 0.7.13 — 非正数/溢出的探测超时回退到默认值(#335)
+
+**问题**:`probeBalance` 只用 `Number.isFinite` 校验 `timeoutMs`:`0`(常表示不限时)、负数与超过
+`2^31-1` 的值都被 Node 夹成 0–1ms,请求还没发出就中止,面板对健康提供方恒显示
+「读取失败 · balance probe timeout after 0ms」。
+
+**修法**:判定加 `> 0` 与上界 `2^31-1`,否则回退内置 8000ms(与搜索路径 #331 同口径)。
+
+**验证**:新增 `test/issue-335-balance-timeout.test.mjs` 4 条(先红后绿:三种非法值不再 timeout、
+显式 5ms 仍按时超时);websearch 包内 60 条全绿。
 
 ### dsh-websearch-failover 0.7.12 — 面板「启用」能打开配置里 `enabled:false` 的提供方(#333)
 
