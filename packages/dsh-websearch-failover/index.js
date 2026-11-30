@@ -339,7 +339,12 @@ export function apply(ctx, config = {}) {
               current = recordResult(current, attempt.provider, 'empty', { at: Date.now(), message: 'empty result' })
             }
           }
-          writeRuntime(current, runtimePath)
+          // Advisory write: a search that just ran must not fail because its
+          // statistics could not be persisted — but silence is not acceptable
+          // either (#334 review), the panel would show stats that reset themselves.
+          if (!writeRuntime(current, runtimePath)) {
+            appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
+          }
         })
         // #245: truncated 只说明「提供方填满了请求上限」;请求被夹紧是另一件事,
         // 面板看不到,只有这里能留痕。
@@ -377,7 +382,12 @@ export function apply(ctx, config = {}) {
               current = recordResult(current, attempt.provider, 'aborted', { at: Date.now(), message: 'aborted' })
             }
           }
-          writeRuntime(current, runtimePath)
+          // Advisory write: a search that just ran must not fail because its
+          // statistics could not be persisted — but silence is not acceptable
+          // either (#334 review), the panel would show stats that reset themselves.
+          if (!writeRuntime(current, runtimePath)) {
+            appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
+          }
         })
         appendLog(
           logPath,

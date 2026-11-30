@@ -26,4 +26,6 @@
 1. runtimePath 指向不可创建路径(`blocked/runtime.json`,`blocked` 是普通文件)时:
    `/order`、`/enable`、`/stats/reset` 均返回 500 且 `error === 'state-write-failed'`。
 2. 正常路径下三个接口行为不变(既有 `test-api.mjs`/`test-t4web.mjs` 全绿)。
-3. 包内 `node --test test/mock-failover.mjs test/*.test.mjs test/test-*.mjs` 全绿。
+3. 搜索统计/余额刷新写失败时 plugin.log 出现 `WARN runtime.json write failed`（review 补充;该路径是
+   附带写，无法在不 mock 磁盘的公开接口下构造失败，故只由代码与注释保证，不新增用例）。
+4. 包内 `node --test test/mock-failover.mjs test/*.test.mjs test/test-*.mjs` 全绿。
