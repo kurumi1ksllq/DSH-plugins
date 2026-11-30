@@ -139,6 +139,14 @@ export function validateIncomingEntries(entries) {
     if (typeof entry.kind !== 'string' || !KINDS.includes(entry.kind)) {
       throw new Error(`merge: entry "${entry.name}" has an unknown kind`)
     }
+    // Same rule the API applies on import: an omitted or null TTL means "no
+    // credential TTL", anything else must be a positive integer of seconds.
+    // Without this, `use` treated 0/negative as "no TTL" and silently widened the
+    // grant to the default window (#324).
+    if (entry.ttlSeconds !== undefined && entry.ttlSeconds !== null
+      && (!Number.isInteger(entry.ttlSeconds) || entry.ttlSeconds <= 0)) {
+      throw new Error(`merge: entry "${entry.name}" has an invalid ttlSeconds`)
+    }
     validateMeta({
       service: entry.service ?? null,
       aliases: entry.aliases ?? [],
