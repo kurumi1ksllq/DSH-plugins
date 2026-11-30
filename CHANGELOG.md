@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 31 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 32 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -331,6 +331,16 @@ env 前缀形态 `API_KEY=… node server.js`(MCP stdio 最常见写法)完全�
 
 **验证**:新增 `test/issue-389-redact-followup.test.mjs` 3 条(2 条先红);原 #389 三条仍绿;包内其余测试
 与 main 基线同样 11 条 Windows 既存失败。同批:收紧 #375 断言、删 #374 死条件、补测试文件换行、校正 #372 措辞。
+
+### dsh-inventory 0.15.24 — 只勾选技能也会触发插件仓库克隆(#377)
+
+**问题**:`needsClone` 只看 repo 插件,而技能同样从 `<repoRoot>/skills/<name>` 复制。新机器只勾技能时
+不会克隆,每个技能报「仓库里没有 skills/<name>」——把"仓库没克隆"说成"这个技能不存在"。
+
+**修法**:新增 `needsRepoClone()`(repo 插件或 skill),`needsClone` 与克隆失败标记循环共用。
+
+**验证**:新增 `test/issue-377-skill-clone.test.mjs`(先红后绿:只选 skill 时恰好一条结果且错误为
+「克隆插件仓库失败」);包内其余测试与 main 基线一致。
 
 ### dsh-inventory 0.15.23 — 读取舰队清单时拒绝 `__proto__` 分节(#379)
 

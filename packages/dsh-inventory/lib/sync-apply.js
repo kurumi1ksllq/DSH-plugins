@@ -137,9 +137,9 @@ export async function applyItems(entries, options = {}) {
   // where the repository lives, one shallow clone turns every repo-source entry
   // from a dead end into an installable row. Attempted at most once, and only
   // when at least one entry actually needs it.
-  const needsClone = entries.some(
-    (entry) => entry.kind === 'plugin' && entry.source === 'repo' && resolveNeedsClone(entry, options),
-  )
+  // Skills are copied from the same clone (`<repoRoot>/skills/<name>`), so a
+  // skill-only selection needs it just as much as a repo plugin does (#377).
+  const needsClone = entries.some((entry) => needsRepoClone(entry, options))
   // Keys already reported as failed by the clone attempt: the loop below must
   // not report them a second time (one result per entry, #375).
   const cloneFailed = new Set()
@@ -147,7 +147,7 @@ export async function applyItems(entries, options = {}) {
     const bootstrapped = await bootstrapRepoClone(options)
     if (bootstrapped.ok !== true) {
       for (const entry of entries) {
-        if (entry.kind !== 'plugin' || entry.source !== 'repo') continue
+        if (!needsRepoClone(entry, options)) continue
         const key = entryKeyOf(entry)
         results.push({ key, ok: false, error: bootstrapped.error })
         cloneFailed.add(key)
@@ -331,6 +331,21 @@ function describeCloneFailure(error) {
   return typeof code === 'number' ? `退出码 ${code}：${message}` : message
 }
 
+
+/**
+ * Does this entry need the plugin-repository clone that is not there yet?
+ *
+ * Repo-source plugins and every skill read from the same clone; testing only
+ * `kind === 'plugin'` made a skill-only install fail with "仓库里没有 skills/x"
+ * on a machine that would have cloned the repo for any plugin (#377).
+ * @param {object} entry
+ * @param {object} options
+ * @returns {boolean}
+ */
+function needsRepoClone(entry, options) {
+  const fromRepo = (entry.kind === 'plugin' && entry.source === 'repo') || entry.kind === 'skill'
+  return fromRepo && resolveNeedsClone(entry, options)
+}
 
 /**
  * Does this entry need a plugin repository clone that is not there yet?
