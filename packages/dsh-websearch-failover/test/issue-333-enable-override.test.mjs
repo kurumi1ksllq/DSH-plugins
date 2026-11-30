@@ -28,7 +28,7 @@ const PROVIDERS = [
 
 test('a forced-on provider is scheduled despite enabled:false in the config', () => {
   assert.deepEqual(applyRuntime(PROVIDERS, {}).map((p) => p.id), ['on-by-default'], 'baseline: the row is off')
-  const forced = setEnabled({}, 'off-in-config', true)
+  const forced = setEnabled({}, 'off-in-config', true, { configEnabled: false })
   assert.deepEqual(
     applyRuntime(PROVIDERS, forced).map((p) => p.id),
     ['on-by-default', 'off-in-config'],
@@ -37,7 +37,7 @@ test('a forced-on provider is scheduled despite enabled:false in the config', ()
 })
 
 test('turning it off again removes it', () => {
-  const forced = setEnabled({}, 'off-in-config', true)
+  const forced = setEnabled({}, 'off-in-config', true, { configEnabled: false })
   const off = setEnabled(forced, 'off-in-config', false)
   assert.deepEqual(applyRuntime(PROVIDERS, off).map((p) => p.id), ['on-by-default'])
 })
@@ -49,4 +49,9 @@ test('loadConfig keeps a disabled row so the panel/runtime can act on it', () =>
   writeFileSync(configPath, JSON.stringify({ defaults: { limit: 2 }, providers: PROVIDERS }), 'utf8')
   const config = loadConfig(configPath)
   assert.deepEqual(config.providers.map((p) => p.id), ['on-by-default', 'off-in-config'])
+})
+test('enabling an already-enabled row leaves no persistent override', () => {
+  const state = setEnabled({}, 'on-by-default', true, { configEnabled: true })
+  assert.deepEqual(state.enabled, {}, 'nothing to force on')
+  assert.deepEqual(state.disabled, {})
 })

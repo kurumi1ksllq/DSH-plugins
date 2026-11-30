@@ -75,7 +75,8 @@ export function loadConfig(configPath = defaultConfigPath()) {
 
     .map((p, index) => ({ priority: index, ...p }))
     .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
-  if (providers.length === 0) throw new SearchError('no enabled providers in config', 'CONFIG_EMPTY', { configPath });
+  if (providers.length === 0) // #333 review: `enabled:false` rows are kept now, so this means "no rows".
+    throw new SearchError('no providers in config', 'CONFIG_EMPTY', { configPath });
   return { configPath, defaults, providers };
 }
 
