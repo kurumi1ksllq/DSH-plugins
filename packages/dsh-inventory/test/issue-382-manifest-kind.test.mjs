@@ -10,6 +10,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { diffManifest } from '../lib/sync-diff.js'
+import { flattenFleet, parseFleetDocument } from '../lib/fleet.js'
 import { entriesOf, entryKey, parseManifest } from '../lib/manifest.js'
 
 const RAW = {
@@ -58,3 +59,28 @@ test('the diff no longer reports the same entry twice', () => {
   // Everything is installed here, so nothing is actionable/missing.
   assert.equal(rows.filter((row) => row.status === 'missing').length, 0)
 })
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+=======
+test('the production fleet path stamps the array kind too', () => {
+  // `parseManifest` is only used for a manifest FILE; the panel/apply path reads
+  // a fleet document through parseFleetDocument → flattenFleet. The earlier fix
+  // alone left `unknown:` entries on that path (review finding).
+  const wire = JSON.stringify({
+    fleetVersion: 2,
+    machines: { m1: { generatedAt: 1, plugins: [{ name: 'p1' }], mcp: [{ name: 'm1' }], skills: [{ name: 's1' }] } },
+  })
+  const parsed = parseFleetDocument(wire)
+  assert.equal(parsed.ok, true, parsed.error)
+  const fleet = flattenFleet(parsed.fleet)
+  assert.deepEqual(fleet.plugins.map((e) => e.kind), ['plugin'])
+  assert.deepEqual(fleet.mcp.map((e) => e.kind), ['mcp'])
+  assert.deepEqual(fleet.skills.map((e) => e.kind), ['skill'])
+
+  const rows = diffManifest(fleet, { packages: [], mcp: [], skills: [] }, { capabilities: { platform: 'linux', hasCommand: () => false, gpu: false } })
+  assert.deepEqual([...rows.map((r) => r.key)].sort(), ['mcp:m1', 'plugin:p1', 'skill:s1'])
+  assert.ok(!rows.some((r) => r.key.startsWith('unknown:')), `unknown row: ${JSON.stringify(rows.map((r) => r.key))}`)
+})
+>>>>>>> issue-373-row-spec
+>>>>>>> issue-379-fleet-proto
