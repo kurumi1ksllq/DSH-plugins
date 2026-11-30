@@ -51,6 +51,14 @@ const SECRET_PATTERNS = [
   // body or a bearer line would leave the rest half-intact.
   PEM_PRIVATE_KEY,
   AUTH_SCHEME_LINE,
+  // #385: URL userinfo (`scheme://user:pass@host`). The scheme is kept by the
+  // lookbehind and the `@` by the lookahead, so the replacement is
+  // `scheme://<REDACTED>@host/…`: only the user and password are dropped, which
+  // is what a URL's userinfo is for. `?`/`#` are excluded from the userinfo
+  // itself so a `@` inside a QUERY STRING (`https://host?x=a@b`) is not read
+  // as a credential — a false redaction would corrupt a URL that carries none.
+  // Shared by redaction and scanning, so they can never disagree.
+  /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]+(?=@)/gi,
   // context7 service keys
   /ctx7sk-[A-Za-z0-9-]{10,}/g,
   // GitHub tokens
