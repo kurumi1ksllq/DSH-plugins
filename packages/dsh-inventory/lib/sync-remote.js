@@ -171,8 +171,12 @@ function decodeContents(payload) {
  * probe is best-effort: when it fails the fetch behaves exactly as before.
  */
 export async function fetchManifestText(parsed, options = {}) {
-  const ref = options.ref ?? 'main'
-  const path = options.path ?? DEFAULT_MANIFEST_PATH
+  // #368: the URL's `/tree/<ref>/<path>` is the transport's own reading spec,
+  // and raw/contents-API both use it. The git fallback must use the SAME pair
+  // (the config's `state.ref`/`state.path` default to main/root and would read
+  // an unrelated file — silently, since a stale root manifest "succeeds").
+  const ref = parsed?.ref ?? options.ref ?? 'main'
+  const path = parsed?.path ?? options.path ?? DEFAULT_MANIFEST_PATH
   const token = options.token ?? null
   // clone 不带 token,所以它说「没凭据」时,只有本次读取也没带凭据才构成证据。
   const authenticated = typeof token === 'string' && token.length > 0
