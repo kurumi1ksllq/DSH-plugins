@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 26 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 27 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -252,6 +252,18 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 **验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
 11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
+
+### dsh-inventory 0.15.19 — 会话日志先判大小再读(#381)
+
+**问题**:`readSessionEvents` 先把整个文件 `readFileSync` 再比较长度:`maxBytes` 没能省下内存与阻塞读
+(128 MB 实测 RSS +128 MB、48 ms),512 MB 的日志先占满堆外内存再被拒;错误消息还写死常量,
+调用方传 `maxBytes: 1024` 仍报「exceeds 536870912 bytes」。
+
+**修法**:先 `statSync` 判大小、超限立即抛 `SESSION_TOO_LARGE`,消息使用生效的 `maxBytes`;
+读后保留同一校验防 TOCTOU。
+
+**验证**:新增 `test/issue-381-session-log-cap.test.mjs` 2 条(先红后绿:2 MB + `maxBytes: 1024` 报
+`exceeds 1024 bytes`;空文件正常);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
 
 ### dsh-inventory 0.15.18 — MCP 卡片的 `command` 走同一套脱敏(#389)
 

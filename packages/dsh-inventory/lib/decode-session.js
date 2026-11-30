@@ -9,7 +9,7 @@
  * magic, decompress frame by frame, and stitch the text back together.
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { zstdDecompressSync } from 'node:zlib'
 
 /** Zstandard frame magic (RFC 8878 §3.1.1). */
@@ -106,9 +106,19 @@ export function parseSessionEvents(text) {
 export const MAX_SESSION_BYTES = 512 * 1024 * 1024
 
 export function readSessionEvents(file, { maxBytes = MAX_SESSION_BYTES } = {}) {
+  // #381: stat BEFORE reading. Comparing after the read meant the cap never saved
+  // the memory or the blocking read it exists to prevent.
+  const { size } = statSync(file)
+  if (size > maxBytes) {
+    const error = new Error(`session log exceeds ${maxBytes} bytes: ${file}`)
+    error.code = 'SESSION_TOO_LARGE'
+    throw error
+  }
   const buf = readFileSync(file)
+  // The file can grow between stat and read (a live append): keep the check so
+  // the decoded buffer still obeys the limit.
   if (buf.length > maxBytes) {
-    const error = new Error(`session log exceeds ${MAX_SESSION_BYTES} bytes: ${file}`)
+    const error = new Error(`session log exceeds ${maxBytes} bytes: ${file}`)
     error.code = 'SESSION_TOO_LARGE'
     throw error
   }
