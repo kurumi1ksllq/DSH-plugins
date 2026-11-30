@@ -57,8 +57,11 @@ const SECRET_PATTERNS = [
   // is what a URL's userinfo is for. `?`/`#` are excluded from the userinfo
   // itself so a `@` inside a QUERY STRING (`https://host?x=a@b`) is not read
   // as a credential — a false redaction would corrupt a URL that carries none.
+  // A userinfo must contain a colon (`user:pass`, or `:pass` alone): a bare
+  // `ssh://git@github.com/…` is an ordinary clone URL whose user is not a
+  // credential, and redacting it would break the published clone target.
   // Shared by redaction and scanning, so they can never disagree.
-  /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]+(?=@)/gi,
+  /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]*:[^\/\s"'`<>@?#]*(?=@)/gi,
   // context7 service keys
   /ctx7sk-[A-Za-z0-9-]{10,}/g,
   // GitHub tokens
