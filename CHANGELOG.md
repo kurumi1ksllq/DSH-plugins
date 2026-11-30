@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 24 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 25 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -252,6 +252,17 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 **验证**:新增 `test/issue-385-url-userinfo.test.mjs` 4 条(先红后绿:三个值脱敏为 `scheme://<REDACTED>@host/…`、
 无 userinfo 的 URL 不改、查询串 `@` 不误伤、扫描报 3 个命中);inventory 包内其余测试与 main 基线同样
 11 条 Windows 既存失败(0600 权限、CLI 技能、clone 用例)。
+
+### dsh-inventory 0.15.17 — `- id:` 行内注释不再污染 id(#380)
+
+**问题**:`ID_LINE` 把 `#` 及之后全部吃进 id,`- id: gateway   # gate row` 因此不被识别:定义块被当
+"不存在"→ 层判定错→ 开关写进错误层(死写入却报 200);带注释的 override 块也找不到 → 追加第二条。
+
+**修法**:新增 `stripInlineComment()`(按引号状态只截引号外的 ` #…`),id 与 `disabled` 值、`definedIds`
+两处解析共用。带 `name` 的定义块仍按原策略追加 override,不重写。
+
+**验证**:新增 `test/issue-380-id-line-comment.test.mjs` 5 条(4 条先红;第 5 条守护"定义块不被重写"
+不被过度修复);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
 
 ### dsh-inventory 0.15.16 — 克隆失败时每个条目只产出一条结果(#375)
 
