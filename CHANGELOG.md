@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 46 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 47 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -504,6 +504,17 @@ diff 不再重复且无 missing);包内其余测试与 main 基线一致。
 
 **验证**:新增恶意 header 用例(2 GiB 声明 → 退出码 1,不分配);`#333` 用例改传 `configEnabled`;
 websearch 包内 70 条全绿。
+
+### dsh-inventory 0.15.33 — 原生会话里加载失败的技能不开窗(#383)
+
+**问题**:原生会话的 \`tool/call\` 不携带 isError,失败信息在配对的 \`tool/result\`
+（\`message.isError\`）上,而采集器只判 call 事件,于是猜错技能名的加载照样开窗并记录后续 8 次工具调用,
+面板把一个从未进入上下文的技能显示成「会话实证」。
+
+**修法**:加载行先入暂存,收到失败结果就丢弃,收到下一个加载/首个工具调用时再提交。
+
+**验证**:新增 \`test/issue-383-skill-gate.test.mjs\` 3 条（先红后绿:失败不开窗、成功照常统计、失败不吞下一次成功）;
+包内其余测试与 main 基线一致。
 
 ### dsh-inventory 0.15.32 — gitee 仓库探测带上 token(#369)
 
