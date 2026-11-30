@@ -16,7 +16,7 @@ import { loadConfig, probeAll, search } from '../lib/core.mjs'
 
 const realFetch = globalThis.fetch
 
-function stubFetch() {
+function stubFetch(delayMs = 5) {
   globalThis.fetch = async (url, init = {}) => {
     const signal = init.signal
     // Behave like real fetch: an aborted request rejects instead of resolving.
@@ -24,7 +24,7 @@ function stubFetch() {
     if (signal?.aborted === true) throw aborted()
     // Answer after 5 ms: an instant abort (timeout 0) still loses the race.
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, 5)
+      const timer = setTimeout(resolve, delayMs)
       signal?.addEventListener?.('abort', () => {
         clearTimeout(timer)
         reject(aborted())
@@ -36,11 +36,11 @@ function stubFetch() {
   }
 }
 
-function withConfig(doc, fn) {
+function withConfig(doc, fn, delayMs = 5) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsf-331-'))
   const configPath = path.join(dir, 'providers.json')
   fs.writeFileSync(configPath, JSON.stringify(doc), 'utf8')
-  stubFetch()
+  stubFetch(delayMs)
   return Promise.resolve(fn({ dir, configPath, statePath: path.join(dir, 'state.json') }))
     .finally(() => {
       globalThis.fetch = realFetch
@@ -82,4 +82,38 @@ test('probeAll applies the same fallback', async () => {
     assert.equal(results.length, 1)
     assert.equal(results[0].ok, true, 'the probe must reach the provider')
   })
+})
+
+// The two tests below prove WHICH level the timeout came from: a fallback that
+// skipped a level (or fell straight through to the built-in 15000) would answer
+// in time and these rejections would not happen.
+
+test('the provider row timeout is the level actually applied', async () => {
+  await withConfig(
+    { defaults: { timeoutMs: 5000 }, providers: [provider({ timeoutMs: 300 })] },
+    async ({ configPath, statePath }) => {
+      const config = loadConfig(configPath)
+      await assert.rejects(
+        () => search({ query: 'x', limit: 2, config, statePath }),
+        (error) => error.code === 'ALL_FAILED',
+        'a 300 ms row timeout must abort a 400 ms response (not the 5000 ms default)',
+      )
+    },
+    400,
+  )
+})
+
+test('defaults.timeoutMs is the level applied when the row has none', async () => {
+  await withConfig(
+    { defaults: { timeoutMs: 300 }, providers: [provider()] },
+    async ({ configPath, statePath }) => {
+      const config = loadConfig(configPath)
+      await assert.rejects(
+        () => search({ query: 'x', limit: 2, config, statePath }),
+        (error) => error.code === 'ALL_FAILED',
+        'a 300 ms default must abort a 400 ms response (not the built-in 15000)',
+      )
+    },
+    400,
+  )
 })
