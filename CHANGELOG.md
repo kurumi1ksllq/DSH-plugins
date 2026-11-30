@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 22 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 26 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -264,6 +264,49 @@ redact 与 scan 共用同一张 pattern 表,口径天然一致。面板摘要 `s
 
 **验证**:新增 `test/issue-389-mcp-command-redact.test.mjs` 3 条(2 条先红:mcp 卡片与行 config 一致且不含密钥、
 三种凭据形态都被打码、普通命令不改);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.17 — `- id:` 行内注释不再污染 id(#380)
+
+**问题**:`ID_LINE` 把 `#` 及之后全部吃进 id,`- id: gateway   # gate row` 因此不被识别:定义块被当
+"不存在"→ 层判定错→ 开关写进错误层(死写入却报 200);带注释的 override 块也找不到 → 追加第二条。
+
+**修法**:新增 `stripInlineComment()`(按引号状态只截引号外的 ` #…`),id 与 `disabled` 值、`definedIds`
+两处解析共用。带 `name` 的定义块仍按原策略追加 override,不重写。
+
+**验证**:新增 `test/issue-380-id-line-comment.test.mjs` 5 条(4 条先红;第 5 条守护"定义块不被重写"
+不被过度修复);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.16 — 克隆失败时每个条目只产出一条结果(#375)
+
+**问题**:`bootstrapRepoClone` 失败时先为每个 repo 来源条目推一条失败,主循环随后因 `resolveSpec` 也失败
+再推一条同 key 的记录。面板出现两行红字,`failed` 计数与「N 项失败」都翻倍。
+
+**修法**:bootstrap 失败时记录 `cloneFailed` 集合,主循环跳过这些条目,保证「一个条目一条结果」。
+
+**验证**:新增 `test/issue-375-single-result.test.mjs`(先红后绿:git 不存在时 `results.length === 1`、
+`failed === 1`;旧实现两行);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.15 — 已安装的 `self` 条目同样 `skip`(#374)
+
+**问题**:`self` 只在未安装分支被跳过;已安装分支落到版本比较,于是同步插件自身在跨机版本不同时变成
+`outdated`(可勾选、计入 actionable),勾选后会把插件写进 profile 自己的依赖。同版本是 `current`、禁用是
+`disabled`,都与模块注释「self entries are always skip」相反。
+
+**修法**:`diffManifest` 在 eligibility/disabled/版本比较之前对 `self` 直接短路为 `skip`。
+
+**验证**:新增 `test/issue-374-self-skip.test.mjs` 3 条(先红后绿:版本更高→skip 且 actionable 0、同版本→skip、
+禁用→skip);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
+### dsh-inventory 0.15.14 — `publicState` 导出 `repoUrl`(#372)
+
+**问题**:`publicState()` 逐键列举时漏了 `repoUrl`。面板「插件仓库地址」因此恒为空,而保存又把这个空串
+无条件写回,磁盘上的地址被清成 `''`;此后清单不带地址,新机器无法克隆插件仓库,repo 来源的插件永久装不上。
+
+**修法**:`publicState()` 增加 `repoUrl: state.repoUrl ?? ''`(token 仍不导出)。
+
+**验证**:新增 `test/issue-372-public-repourl.test.mjs` 2 条(先红后绿:地址原样返回、保存 `ref` 不丢地址、
+不含 token);包内其余测试与 main 基线同样 11 条 Windows 既存失败。
+
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。

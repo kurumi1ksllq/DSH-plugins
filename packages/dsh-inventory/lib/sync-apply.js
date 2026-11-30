@@ -140,17 +140,23 @@ export async function applyItems(entries, options = {}) {
   const needsClone = entries.some(
     (entry) => entry.kind === 'plugin' && entry.source === 'repo' && resolveNeedsClone(entry, options),
   )
+  // Keys already reported as failed by the clone attempt: the loop below must
+  // not report them a second time (one result per entry, #375).
+  const cloneFailed = new Set()
   if (needsClone === true) {
     const bootstrapped = await bootstrapRepoClone(options)
     if (bootstrapped.ok !== true) {
       for (const entry of entries) {
         if (entry.kind !== 'plugin' || entry.source !== 'repo') continue
-        results.push({ key: entryKeyOf(entry), ok: false, error: bootstrapped.error })
+        const key = entryKeyOf(entry)
+        results.push({ key, ok: false, error: bootstrapped.error })
+        cloneFailed.add(key)
       }
     }
   }
 
   for (const entry of entries) {
+    if (cloneFailed.has(entryKeyOf(entry))) continue
     if (entry.kind === 'plugin') {
       const resolved = resolveSpec(entry, options)
       if (resolved.error !== undefined) {
