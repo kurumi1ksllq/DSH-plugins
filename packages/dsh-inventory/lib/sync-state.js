@@ -177,7 +177,7 @@ function generateMachineId(env = process.env) {
 let writeQueue = Promise.resolve()
 
 /**
- * Write a partial update. Returns the merged state.
+ * Write a partial update. Returns a Promise of the merged state.
  *
  * Only the keys present in `patch` change; a caller saving `repo` cannot
  * accidentally erase the token. Concurrent calls are serialized, so a burst of

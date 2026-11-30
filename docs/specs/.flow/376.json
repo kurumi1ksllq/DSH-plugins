@@ -1,0 +1,12 @@
+{
+  "issue": 376,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T03:28:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "syncConfigure 等待写盘并映射失败", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}
