@@ -1,12 +1,25 @@
 {
   "issue": 385,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-01T02:45:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-12-01T03:40:00+08:00",
   "tickets": [
-    { "id": 1, "title": "URL userinfo 纳入脱敏与扫描", "state": "done" }
+    {
+      "id": 1,
+      "title": "URL userinfo 纳入脱敏与扫描",
+      "state": "done"
+    }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
 }
