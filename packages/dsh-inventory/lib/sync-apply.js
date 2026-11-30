@@ -26,6 +26,7 @@ import { basename, delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { dshHome } from './dsh-home.js'
+import { resolveSpawn } from './spawn.mjs'
 import { SKILL_NAME } from './scan-skills.js'
 
 const run = promisify(execFile)
@@ -300,8 +301,11 @@ export function writePluginDependencies(profileDir, items) {
 export async function runPnpmInstall(profileDir, options = {}) {
   const pnpm = typeof options.pnpmBin === 'string' && options.pnpmBin.length > 0 ? options.pnpmBin : 'pnpm'
   const timeout = typeof options.installTimeoutMs === 'number' ? options.installTimeoutMs : 300000
+  // #378 review: the same Windows shim problem applies to the INSTALL path;
+  // execFile('pnpm') is ENOENT there just like the update path was.
+  const plan = resolveSpawn(pnpm, ['install', '--prefer-offline'])
   try {
-    await run(pnpm, ['install', '--prefer-offline'], {
+    await run(plan.file, plan.args, {
       cwd: profileDir,
       timeout,
       windowsHide: true,
@@ -333,10 +337,6 @@ function describeCloneFailure(error) {
 
 
 /**
- * Does this entry need a plugin repository clone that is not there yet?
- * Cheap, side-effect free: reuses resolveSpec's repo branch without doing work.
- */
-/**
  * Does this entry need the plugin-repository clone that is not there yet?
  *
  * Repo-source plugins and every skill read from the same clone; testing only
@@ -351,6 +351,10 @@ function needsRepoClone(entry, options) {
   return fromRepo && resolveNeedsClone(entry, options)
 }
 
+/**
+ * Does this entry need a plugin repository clone that is not there yet?
+ * Cheap, side-effect free: reuses resolveSpec's repo branch without doing work.
+ */
 function resolveNeedsClone(entry, options) {
   const repoRoot = options.repoRoot ?? defaultRepoRoot()
   if (repoRoot === null || !existsSync(repoRoot)) {

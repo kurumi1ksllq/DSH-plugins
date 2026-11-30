@@ -11,10 +11,18 @@ import { spawn } from 'node:child_process'
 
 import { resolveSpawn } from '../lib/plugin-update.js'
 
-test('a bare package manager goes through the shell on Windows', () => {
+test('a bare package manager runs through cmd.exe on Windows, arguments intact', () => {
   const plan = resolveSpawn('pnpm', ['install', '--prefer-offline'], 'win32')
-  assert.equal(plan.shell, true)
-  assert.equal(plan.command, 'pnpm install --prefer-offline')
+  assert.match(plan.file, /cmd\.exe$/i)
+  assert.deepEqual(plan.args, ['/d', '/s', '/c', 'pnpm', 'install', '--prefer-offline'])
+  assert.equal(plan.shell, false, 'the argument array stays intact (no string concatenation)')
+  assert.equal(plan.treeKill, true, 'a timeout must be able to kill the installer, not just cmd.exe')
+})
+
+test('an argument with cmd metacharacters is passed as a value, not re-parsed', () => {
+  const plan = resolveSpawn('pnpm', ['add', 'a&b|c'], 'win32')
+  // The dangerous word stays ONE argv element; nothing is joined into a shell line.
+  assert.equal(plan.args.at(-1), 'a&b|c')
 })
 
 test('a real executable keeps its direct spawn on Windows', () => {
@@ -32,7 +40,7 @@ test('other platforms are untouched', () => {
 test('pnpm actually starts on this Windows host', { skip: process.platform !== 'win32' ? 'Windows only' : false }, async () => {
   const plan = resolveSpawn('pnpm', ['--version'], 'win32')
   const output = await new Promise((resolve, reject) => {
-    const child = spawn(plan.command, { shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    const child = spawn(plan.file, plan.args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     let text = ''
     child.stdout.on('data', (chunk) => { text += String(chunk) })
     child.on('error', (error) => reject(error))
