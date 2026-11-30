@@ -103,6 +103,12 @@ const SECRET_KEYS = new Set([
   'private_key',
   'password',
   'passwd',
+  // #386: the shorthand spellings real configs use. `pass` also doubles as a
+  // status word, so only it restricts itself to string values (see
+  // STRING_ONLY_SECRET_KEYS).
+  'pass',
+  'pwd',
+  'passcode',
   'authorization',
   'auth',
   'credential',
@@ -184,6 +190,23 @@ const ENV_KEY_HINTS = /(?:apikeyenv|api_key_env|tokenenv|envkey)$/i
 const INDIRECTION_SUFFIX = /(?:env|environ|environment)$|(?:env|envvar|envname|envkey|path|file|filename|filepath|name)$/i
 
 /**
+ * Secret keys that only hold a credential when the value is a non-empty string.
+ *
+ * Only `pass`: it doubles as a status word (`{ pass: true }` in test-result
+ * JSON) and as a count (`{ pass: 12 }`), so its non-string values must stay
+ * readable. `pwd` and `passcode` are never status words — a numeric `passcode:
+ * 4821` is exactly the credential this rule exists to catch (#386 review).
+ */
+const STRING_ONLY_SECRET_KEYS = new Set(['pass'])
+
+/** Normalised key forms, the same shapes `isSecretKey` compares. */
+function stringOnlySecretKey(key) {
+  if (typeof key !== 'string') return false
+  const lower = key.toLowerCase().replace(/[^a-z0-9_-]/g, '').replace(/_/g, '-')
+  return STRING_ONLY_SECRET_KEYS.has(lower) || STRING_ONLY_SECRET_KEYS.has(lower.replace(/-/g, ''))
+}
+
+/**
  * Key names that are never compared with SECRET_KEYS.
  *
  * The `auth` family is why this list exists: `baseURL` → `baseurl` and
@@ -252,6 +275,12 @@ function keyNameCandidates(lower) {
   const candidates = [lower]
   const trimmed = lower.replace(/[-_]?[a-z]{2,12}$/, (suffix) => (suffix === lower ? suffix : ''))
   if (trimmed.length > 0 && trimmed !== lower) candidates.push(trimmed.replace(/[-_]$/, ''))
+  // The trailing segment on its own: `db-pass` → `pass`, `admin-pwd` → `pwd`.
+  // The suffix trim above is lossy for compounds (its greedy match starts at
+  // the left), so compound spellings of the shorthand keys were never reached
+  // (#386 review). `bypass` has no separator and is not split.
+  const tail = lower.split('-').pop()
+  if (tail.length > 0 && tail !== lower) candidates.push(tail)
   return candidates
 }
 
@@ -305,7 +334,8 @@ export function redactValue(value, depth = 0, key, inEnvBlock) {
     const envBlock = inEnvBlock === true || ENV_BLOCK_KEY.test(key ?? '')
     const out = {}
     for (const [entryKey, item] of Object.entries(value)) {
-      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== '') {
+      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== ''
+        && !(stringOnlySecretKey(entryKey) && typeof item !== 'string')) {
         out[entryKey] = REDACTED
         continue
       }
@@ -463,7 +493,8 @@ export function scanForSecrets(value, path = '', found = [], inEnvBlock, depth =
   if (value !== null && typeof value === 'object') {
     for (const [entryKey, item] of Object.entries(value)) {
       const next = path.length === 0 ? entryKey : `${path}.${entryKey}`
-      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== '') {
+      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== ''
+        && !(stringOnlySecretKey(entryKey) && typeof item !== 'string')) {
         found.push({ path: next, kind: 'keyed', preview: maskPreview(String(item)) })
         continue
       }

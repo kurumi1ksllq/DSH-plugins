@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 16 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 17 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -175,6 +175,19 @@ CLI 导入摘要含 `1 corrupt`);包内其余测试与改动前同样的 3 条 W
 
 **验证**:新增 `test/issue-329-kind-preserve.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327 记录在案,与本改动无关)。
+
+### dsh-inventory 0.15.9 — 常见简写口令键 pass/pwd/passcode 纳入脱敏(#386)
+
+**问题**:`SECRET_KEYS` 有 `password`/`passwd`/`passphrase`,却没有 MCP/插件配置里最常见的缩写 `pass`、`pwd`、
+`passcode`;短口令也不是 token 形状,于是 `{pass:'s3cr3t!'}` 原样发布,`scanForSecrets` 同样不报。
+
+**修法**:三个键加入 `SECRET_KEYS`,`keyNameCandidates` 追加末段词候选(`db_pass`/`admin-pwd` 也命中);
+因 `pass` 兼作状态词(`pass: true`),新增
+`STRING_ONLY_SECRET_KEYS`——这三个键只在值为**非空字符串**时整值替换,布尔/数字保持可读。
+`redactValue` 与 `scanForSecrets` 用同一判断,口径一致。
+
+**验证**:新增 `test/issue-386-pass-keys.test.mjs` 4 条(先红后绿);包内其余测试与 main 基线同样 11 条
+Windows 既存失败。
 
 ### dsh-inventory 0.15.8 — URL 里的用户名/口令纳入脱敏与扫描(#385)
 
