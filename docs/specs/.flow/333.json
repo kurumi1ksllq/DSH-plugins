@@ -1,12 +1,25 @@
 {
   "issue": 333,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-01T07:00:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-12-01T07:48:00+08:00",
   "tickets": [
-    { "id": 1, "title": "runtime 强制开覆盖 + 加载不过滤", "state": "done" }
+    {
+      "id": 1,
+      "title": "runtime 强制开覆盖 + 加载不过滤",
+      "state": "done"
+    }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
 }
