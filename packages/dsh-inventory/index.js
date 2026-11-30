@@ -64,7 +64,7 @@ import {
   relationTo,
   remoteVersionsAt,
 } from './lib/plugin-update.js'
-import { syncApply, syncConfigure, syncPreview, syncPublish, syncStatus } from './lib/sync-service.js'
+import { invalidateRemoteCache, syncApply, syncConfigure, syncPreview, syncPublish, syncStatus } from './lib/sync-service.js'
 
 export const name = 'dsh-inventory'
 
@@ -1316,7 +1316,9 @@ async function handleSync(ctx, req) {
   const snapshot = await getSnapshot(ctx, { refresh: query.get('refresh') === '1' })
   // #371: the remote TTL only ever applied when a caller passed `ttlMs`, and no
   // production caller did — the panel re-fetched the whole remote on every poll.
-  const status = await syncStatus({ snapshot, options: { ttlMs: SYNC_STATUS_TTL_MS } })
+  // `?refresh=1` asks for a fresh read: bypass the remote TTL as well.
+  const ttlMs = query.get('refresh') === '1' ? 0 : SYNC_STATUS_TTL_MS
+  const status = await syncStatus({ snapshot, options: { ttlMs } })
   return { status: 200, payload: status }
 }
 
@@ -1508,7 +1510,11 @@ async function handleSyncApply(ctx, req) {
     selection: parsed?.selection,
     options: installContext(ctx),
   })
-  if (result.applied > 0) invalidateSnapshot()
+  if (result.applied > 0) {
+    invalidateSnapshot()
+    // #371 review: the next status read must not serve the pre-install rows.
+    invalidateRemoteCache()
+  }
   return { status: result.ok === true ? 200 : 400, payload: result }
 }
 

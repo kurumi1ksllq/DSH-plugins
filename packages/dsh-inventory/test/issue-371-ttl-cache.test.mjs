@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { syncStatus } from '../lib/sync-service.js'
+import { invalidateRemoteCache, syncStatus } from '../lib/sync-service.js'
 import { STATE_DEFAULTS } from '../lib/sync-state.js'
 import { randomUUID } from 'node:crypto'
 
@@ -33,12 +33,22 @@ function env() {
   return { DSH_HOME: dir }
 }
 
-function countingFetch(counter) {
+function countingFetch(counter, manifest = MANIFEST) {
   return async () => {
     counter.calls += 1
-    return { ok: true, status: 200, headers: { get: () => null }, text: async () => MANIFEST }
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => manifest }
   }
 }
+
+const ONE_PLUGIN = JSON.stringify({
+  manifestVersion: 1,
+  generatedAt: 5,
+  repo: '',
+  ref: 'main',
+  plugins: [{ kind: 'plugin', name: 'ghost-plugin', version: '1.0.0', source: 'npm' }],
+  mcp: [],
+  skills: [],
+})
 
 test('the same repository within the TTL reuses the cache', async () => {
   const counter = { calls: 0 }
@@ -62,4 +72,41 @@ test('switching the repository invalidates the cache even within the TTL', async
   const switched = await syncStatus({ snapshot: {}, state: b, options: { ...options, now: () => 2_000 } })
   assert.equal(counter.calls, 2, 'a different repository must not be served from the cache')
   assert.equal(switched.fromCache, undefined)
+})
+
+test('a cached manifest is re-diffed against the CURRENT snapshot', async () => {
+  // #371 review: `rows` describe THIS machine, not the remote. Serving the ones
+  // computed at fetch time made a just-installed entry stay `missing` for the
+  // whole TTL.
+  const counter = { calls: 0 }
+  const state = { ...STATE_DEFAULTS, mode: 'http', repo: repoUrl('rows') }
+  const options = { fetchImpl: countingFetch(counter, ONE_PLUGIN), ttlMs: 60_000, env: env() }
+  const caps = { platform: 'linux', hasCommand: () => false, gpu: false }
+
+  const before = await syncStatus({
+    snapshot: { packages: [], mcp: [], skills: [] },
+    state,
+    options: { ...options, capabilities: caps, now: () => 1_000 },
+  })
+  assert.equal(before.rows[0].status, 'missing')
+
+  const after = await syncStatus({
+    snapshot: { packages: [{ name: 'ghost-plugin', version: '1.0.0', enabled: true }], mcp: [], skills: [] },
+    state,
+    options: { ...options, capabilities: caps, now: () => 2_000 },
+  })
+  assert.equal(counter.calls, 1, 'the manifest itself is still cached')
+  assert.equal(after.fromCache, true)
+  assert.equal(after.rows[0].status, 'current', 'the cached rows were served instead of re-diffing')
+})
+
+test('invalidating the remote cache forces the next read to refetch', async () => {
+  const counter = { calls: 0 }
+  const state = { ...STATE_DEFAULTS, mode: 'http', repo: repoUrl('invalidate') }
+  const options = { fetchImpl: countingFetch(counter), ttlMs: 60_000, env: env() }
+  await syncStatus({ snapshot: {}, state, options: { ...options, now: () => 1_000 } })
+  assert.equal(counter.calls, 1)
+  invalidateRemoteCache()
+  await syncStatus({ snapshot: {}, state, options: { ...options, now: () => 1_100 } })
+  assert.equal(counter.calls, 2, 'the install path must be able to drop the cache')
 })
