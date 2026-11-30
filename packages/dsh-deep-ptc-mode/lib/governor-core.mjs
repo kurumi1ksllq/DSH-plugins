@@ -219,6 +219,8 @@ const envOwnedKeys = new Set();
 const ENV_BY_KEY = {
 	mode: "DSH_STALL_GOVERNOR_MODE",
 	g1aZeroSteps: "DSH_STALL_GOVERNOR_G1A_N",
+	g1aWindowSize: "DSH_STALL_GOVERNOR_G1A_WINDOW",
+	g1aReasoningMin: "DSH_STALL_GOVERNOR_G1A_REASONING",
 	g1aUnproductiveSteps: "DSH_STALL_GOVERNOR_G1A_UNPROD_N",
 	g1bFingerprintSteps: "DSH_STALL_GOVERNOR_G1B_K",
 	g1cMaxStepsPerTurn: "DSH_STALL_GOVERNOR_G1C_MAX",
