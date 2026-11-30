@@ -335,12 +335,16 @@ export async function syncPublish({ snapshot, state = readState(), options = {},
     return { ok: false, error: '还没有配置写入用的 token' }
   }
   const machineId = state.machineId
+  // #367: reads honour a `/tree/<branch>/` suffix via `parsed.ref`; the write
+  // must use the same branch, or it lands on `main` while every status read
+  // looks at `dev` — "published", yet the panel never changes.
+  const effectiveRef = transport.kind === 'http' ? state.ref : (transport.parsed.ref ?? state.ref)
   const manifest = buildManifest(snapshot, {
     annotations: state.annotations,
     now,
     repoUrl: state.repoUrl,
     repo: transport.kind === 'http' ? transport.url : repoSlug(transport.parsed),
-    ref: state.ref,
+    ref: effectiveRef,
     repoUrl: state.repoUrl,
   })
 
@@ -392,7 +396,7 @@ export async function syncPublish({ snapshot, state = readState(), options = {},
           owner: transport.parsed.owner,
           repo: transport.parsed.repo,
           path: transport.parsed.path ?? state.path,
-          ref: state.ref,
+          ref: effectiveRef,
           token: state.token,
           manifest: merged,
           force: options.force === true,
