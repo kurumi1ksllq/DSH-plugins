@@ -1,0 +1,12 @@
+{
+  "issue": 331,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-11-30T16:05:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "positiveTimeout 收口 + 两处回退", "state": "done" }
+  ],
+  "ci": { "run": 1, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
+  "merge": { "authorized": false }
+}
