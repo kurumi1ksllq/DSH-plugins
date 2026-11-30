@@ -210,7 +210,9 @@ export function apply(ctx, config = {}) {
           kind: provider.kind,
           label:
             typeof provider.label === 'string' && provider.label.length > 0 ? provider.label : prettyLabel(provider.id),
-          enabled: runtime.disabled[provider.id] !== true && provider.enabled !== false,
+          // #333: forced-on outranks the config row's `enabled:false`.
+          enabled: runtime.enabled?.[provider.id] === true
+            || (runtime.disabled[provider.id] !== true && provider.enabled !== false),
           rank: index + 1,
           keyPresent: keyPresent(provider),
           balance: isPlainObject(runtime.balances[provider.id]) ? runtime.balances[provider.id] : null,

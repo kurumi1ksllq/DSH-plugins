@@ -228,7 +228,11 @@ export async function probeBalance(provider, options = {}) {
   if (!spec) return unknownBalance('no-balance-api', now, resetOf(provider, null, undefined, now))
 
   const key = typeof options.key === 'string' ? options.key : ''
-  if (key.length === 0) return unknownBalance('key-missing', now, resetOf(provider, spec, undefined, now))
+  // #336: a keyOptional provider (a keyless local instance) still has a balance
+  // endpoint; returning key-missing meant it was never probed at all.
+  if (key.length === 0 && provider?.keyOptional !== true) {
+    return unknownBalance('key-missing', now, resetOf(provider, spec, undefined, now))
+  }
 
   const request = spec.request
   const url = fillTemplate(String(request.url ?? ''), key)
@@ -243,7 +247,15 @@ export async function probeBalance(provider, options = {}) {
     if (headers['content-type'] === undefined) headers['content-type'] = 'application/json'
   }
 
-  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 8000
+  // #335: `0` (users write it for "no limit"), negatives and values above the
+  // 32-bit timer ceiling all became a 0–1 ms timer — the probe aborted before the
+  // request left and every refresh showed "timeout" for a healthy provider.
+  const MAX_PROBE_TIMEOUT_MS = 2 ** 31 - 1
+  const timeoutMs = Number.isFinite(options.timeoutMs)
+    && options.timeoutMs > 0
+    && options.timeoutMs <= MAX_PROBE_TIMEOUT_MS
+    ? options.timeoutMs
+    : 8000
   const controller = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
