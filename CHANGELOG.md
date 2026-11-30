@@ -27,9 +27,7 @@ defaults → `DEFAULT_TIMEOUT_MS`」逐级取第一个正数有限值。
 
 **未覆盖**:余额探测(`probeBalance`)的同型 `0`/负数问题属 #335,未在本条目内修复。
 
-> 本段现有 6 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
-> 本段现有 7 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.2 — 快照补上 aborts 计数(#340)
 
