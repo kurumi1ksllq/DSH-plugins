@@ -157,8 +157,8 @@ export function diffManifest(manifest, snapshot, options = {}) {
     // dependency. This outranks version comparison — a Windows-only plugin
     // carried along by the profile on a Linux host is `blocked`, never
     // `current`, or the panel would hide a problem the user cannot fix by
-    // "updating". `self` stays `skip`: the sync plugin itself is out of scope.
-    if (entry.self !== true && eligibility.ok !== true) {
+    // "updating". (`self` was handled above, so it never reaches this check.)
+    if (eligibility.ok !== true) {
       rows.push({ ...row(entry, key), status: 'blocked', reason: eligibility.reason })
       continue
     }

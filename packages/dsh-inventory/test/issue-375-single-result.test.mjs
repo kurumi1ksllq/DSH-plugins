@@ -41,7 +41,7 @@ test('a failed clone produces exactly one result per repo entry', async () => {
     const keys = result.results.map((row) => row.key)
     assert.deepEqual(keys, ['plugin:dsh-ctx-guard'], `expected one row, got ${JSON.stringify(keys)}`)
     assert.equal(result.failed, 1, 'the failure must be counted once')
-    assert.match(result.results[0].error, /克隆插件仓库失败|插件仓库/)
+    assert.match(result.results[0].error, /克隆插件仓库失败/)
   } finally {
     rmSync(parent, { recursive: true, force: true })
     rmSync(profileDir, { recursive: true, force: true })
