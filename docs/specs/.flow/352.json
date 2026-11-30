@@ -1,0 +1,12 @@
+{
+  "issue": 352,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T11:15:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "turn 清零步成功台账", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}

@@ -702,6 +702,9 @@ function noteEvent(state, event) {
 			state.turnTargets.clear();
 			state.stepTargetKeys.clear();
 			state.softStopTurn = null;
+			// #352：stepHadSuccess 以 turn 内步号为键，跨 turn 会复用步号——
+			// 上一步的旧结果被当成新步的成功证据，零产出步被漏记。
+			state.stepHadSuccess.clear();
 			// P1-22：G2 账目整体按 turn 清零——recentCalls 记录 globalStepSeq，
 			// 跨 turn 保留会让新 turn 的第一个正常调用被上一 turn 的同键历史判满
 			// （「G2 跨 turn 生效」误杀根因）；consecutiveFail 同理，自动续跑的
