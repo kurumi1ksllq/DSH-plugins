@@ -11,7 +11,8 @@
 
 - `lib/core.mjs`:新增导出 `providerNeedsKey(provider)`(`auth.type === 'basic'` 时为 false);
   search/probeAll 改为 `const key = providerNeedsKey(provider) ? resolveKey(provider) : ''`。
-- `index.js`:`keyPresent()` 对不需要 key 的提供方直接返回 true。
+- `index.js`:`keyPresent()` 对 basic-auth 提供方按 `auth.usernameEnv`/`passwordEnv` 是否解析得到值判定
+  (review 裁决:无条件 true 会把「basic 凭据没配」也报成健康;与适配器「两者都为空才抛错」保持一致)。
 - basic-auth 分支自身对「usernameEnv/passwordEnv 缺失」的严格报错保持不变。
 
 ## 3. 边界
@@ -25,4 +26,5 @@
 1. 只有 `auth:{basic,...}`、无任何 key 字段 + env 就位 → `search()` 命中该提供方,请求带 `Basic` 头,
    state 文件不产生冷却记录。
 2. `probeAll()` 同型配置 `ok: true`。
-3. 包内 `node --test test/mock-failover.mjs test/*.test.mjs test/test-*.mjs` 全绿。
+3. 面板 `GET /state`:`keyPresent` 在 env 就位时为 true、两者都缺时为 false。
+4. 包内 `node --test test/mock-failover.mjs test/*.test.mjs test/test-*.mjs` 全绿。

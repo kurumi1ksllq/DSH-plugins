@@ -50,7 +50,8 @@ test-only changes are exempt.
 本地实例被静默停用一天;面板的 `keyPresent` 也报"未配置密钥"。
 
 **修法**:新增导出 `providerNeedsKey()`(`auth.type === 'basic'` 即不需要 key);search/probeAll 只在需要时
-才解析 key,面板 `keyPresent` 对 basic-auth 提供方直接报已配置。
+才解析 key;面板 `keyPresent` 对 basic-auth 按 `usernameEnv`/`passwordEnv` 是否解析得到值判定(两者都空时
+仍报未配置,与适配器的报错口径一致)。
 
 **验证**:新增 `test/issue-330-basic-auth-key.test.mjs` 2 条(先红后绿:`Basic` 头按 env 发出、不写冷却;
 `probeAll` 同型 `ok:true`);包内 39 条全绿。

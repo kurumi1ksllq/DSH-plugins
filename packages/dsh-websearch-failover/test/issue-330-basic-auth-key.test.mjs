@@ -64,3 +64,57 @@ test('probeAll also runs a basic-auth provider without a key', async () => {
     assert.equal(results[0].ok, true)
   })
 })
+
+test('the panel reports a basic-auth provider as configured only when its envs resolve', async () => {
+  const { makeProbeBundle } = await import('./probe-bundle.mjs')
+  const path = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const plugin = await import(`${makeProbeBundle(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')).url}?v=330b`)
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsf-330b-'))
+  try {
+    const configPath = path.join(dir, 'providers.json')
+    fs.writeFileSync(configPath, JSON.stringify({
+      defaults: { limit: 2, timeoutMs: 1000 },
+      providers: [basicProvider],
+    }), 'utf8')
+    const routes = []
+    await plugin.apply({
+      web: { registerSearchProvider: () => () => {} },
+      webServer: { register(route) { routes.push(route); return () => {} } },
+      effect(fn) { return fn() },
+      on() {},
+      emit() {},
+      logger: { info() {}, warn() {}, error() {} },
+    }, {
+      configPath,
+      runtimePath: path.join(dir, 'runtime.json'),
+      statePath: path.join(dir, 'state.json'),
+      logPath: path.join(dir, 'plugin.log'),
+    })
+    const route = routes.find((entry) => entry.path === plugin.API_BASE)
+    const state = async () => {
+      const res = {
+        statusCode: 0,
+        chunks: [],
+        writeHead() {},
+        end(chunk) { if (chunk !== undefined) res.chunks.push(Buffer.from(String(chunk))) },
+        get body() { return Buffer.concat(res.chunks).toString('utf8') },
+      }
+      await route.handler({ method: 'GET', url: `${plugin.API_BASE}/state`, headers: {}, async *[Symbol.asyncIterator]() {} }, res)
+      return JSON.parse(res.body)
+    }
+
+    process.env.SX_USER = 'alice'
+    process.env.SX_PASS = 'hunter2'
+    assert.equal((await state()).providers[0].keyPresent, true)
+
+    delete process.env.SX_USER
+    delete process.env.SX_PASS
+    assert.equal((await state()).providers[0].keyPresent, false, 'a missing basic credential must not look configured')
+  } finally {
+    delete process.env.SX_USER
+    delete process.env.SX_PASS
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

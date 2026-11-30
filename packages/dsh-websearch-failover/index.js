@@ -168,9 +168,15 @@ export function apply(ctx, config = {}) {
   }
 
   function keyPresent(provider) {
-    // A basic-auth provider has no key to configure (#330); reporting "key
-    // missing" for it made a working instance look broken in the panel.
-    if (!providerNeedsKey(provider)) return true
+    // A basic-auth provider has no key to configure, but it is only USABLE when
+    // its username/password envs resolve — reporting "configured" for an empty
+    // pair would hide a broken config behind a green badge (#330 review).
+    if (!providerNeedsKey(provider)) {
+      const auth = provider.auth ?? {}
+      const user = typeof auth.usernameEnv === 'string' ? (process.env[auth.usernameEnv] ?? '') : ''
+      const pass = typeof auth.passwordEnv === 'string' ? (process.env[auth.passwordEnv] ?? '') : ''
+      return user !== '' || pass !== ''
+    }
     try {
       resolveKey(provider)
       return true
