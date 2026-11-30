@@ -11,7 +11,21 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 13 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 14 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-websearch-failover 0.7.5 — 状态写入的临时文件按次唯一(#332)
+
+**问题**:`writeState` 固定用 `${statePath}.tmp` 落盘再 rename。两个进程写同一份 state 时互相踩踏对方
+的暂存文件;该路径上只要残留任何对象(崩溃的复制、目录),此后每次写入都静默失败——冷却记录与
+启用/停用覆盖都走这条路。
+
+**修法**:新增 `stateTempName()`(`${statePath}.${pid}.${uuid}.tmp`;同目录才能保证 rename 的原子性),
+`writeState` 改用它。
+
+**验证**:新增 `test/issue-332-atomic-temp.test.mjs` 3 条(先红后绿:固定临时路径上放一个目录时旧实现
+写不进去;每次写入名字不同;正常写完无残留);包内 40 条全绿。
+
+
 
 ### dsh-websearch-failover 0.7.4 — `POST /stats/reset` 返回面板快照(#337)
 
