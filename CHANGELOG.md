@@ -11,7 +11,19 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 12 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 13 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-websearch-failover 0.7.4 — `POST /stats/reset` 返回面板快照(#337)
+
+**问题**:该路由返回裸 runtime 记录(`{version, order, disabled, balances, stats, updatedAt}`),而其余四个
+路由返回 `{ok, generatedAt, providers[]}`;面板的 `normalizeProviders` 对前者必抛 `bad-payload`,
+「重置」按钮实际不可用。
+
+**修法**:路由改 async,先 `await resetStatsFn(id)`(走状态互斥),再 `return snapshot()`;响应与兄弟路由同构。
+`test/test-t4web.mjs` 的旧断言编码了缺陷本身,改成断言快照形状与重置效果。
+
+**验证**:`test/test-t4web.mjs` 9 条全绿(先红后绿:旧实现下 `the response carries the snapshot envelope` 失败);
+包内 37 条全绿。
 
 
 
