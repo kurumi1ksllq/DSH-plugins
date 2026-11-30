@@ -2255,3 +2255,43 @@ test('every overview switch sits in a row that can wrap instead of clipping', as
   })
   assert.deepEqual(offenders, [], 'a switch in a non-wrapping row can be clipped by the card')
 })
+
+test('provider detail shows the aborted-attempt counter (#340)', async () => {
+  const state = {
+    ok: true,
+    generatedAt: 1,
+    providers: [
+      {
+        id: 'tavily', kind: 'tavily', label: 'Tavily', enabled: true, rank: 1, keyPresent: true,
+        balance: null,
+        cooldown: { active: false, until: 0, reason: '', message: '' },
+        stats: { calls: 5, successes: 3, failures: 1, aborts: 4, lastUsedAt: '2026-11-30T05:00:00.000Z' },
+      },
+      {
+        id: 'exa', kind: 'exa', label: 'Exa', enabled: true, rank: 2, keyPresent: true,
+        balance: null,
+        cooldown: { active: false, until: 0, reason: '', message: '' },
+        // An older runtime.json has no aborts field: it must render 0, not blank.
+        stats: { calls: 1, successes: 0, failures: 1, lastUsedAt: null },
+      },
+    ],
+  }
+  const { tree } = await bootProviders(state)
+  const pick = (label) => {
+    const row = findNode(tree(), (node) => node.props?.['aria-label'] === label)
+    assert.ok(row, `provider row ${label} missing`)
+    findNode(row, (node) => typeof node.props?.onClick === 'function').props.onClick()
+  }
+
+  pick('Tavily · 优先级 1')
+  assert.ok(
+    findNode(tree(), (node) => textOf(node) === '中止 4'),
+    'the detail pane must show the aborts label and its count',
+  )
+
+  pick('Exa · 优先级 2')
+  assert.ok(
+    findNode(tree(), (node) => textOf(node) === '中止 0'),
+    'a missing aborts field renders as 0',
+  )
+})
