@@ -505,7 +505,7 @@ diff 不再重复且无 missing);包内其余测试与 main 基线一致。
 **验证**:新增恶意 header 用例(2 GiB 声明 → 退出码 1,不分配);`#333` 用例改传 `configEnabled`;
 websearch 包内 70 条全绿。
 
-### dsh-deep-ptc-mode 0.9.6 — 两个 env 键登记为 env 固定(#349)
+### dsh-deep-ptc-mode 1.19.2 — 两个 env 键登记为 env 固定(#349)
 
 **问题**:`resetConfigFromEnv()\` 读取 \`DSH_STALL_GOVERNOR_G1A_WINDOW\` 与 \`DSH_STALL_GOVERNOR_G1A_REASONING\`，
 但两者不在 \`ENV_BY_KEY\` 表内，\`envOwnedKeys\` 不登记，持久化设置可以覆盖：运维用 env 收紧的窗口/思考阈值
