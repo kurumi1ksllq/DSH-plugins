@@ -1,12 +1,12 @@
 {
   "issue": 329,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-11-30T13:30:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-11-30T15:45:00+08:00",
   "tickets": [
-    { "id": 1, "title": "省略 kind 时保留已存 kind", "state": "todo" }
+    { "id": 1, "title": "省略 kind 时保留已存 kind", "state": "done" }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
+  "ci": { "run": 1, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
   "merge": { "authorized": false }
 }
