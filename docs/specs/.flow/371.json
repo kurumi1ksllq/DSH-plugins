@@ -1,0 +1,12 @@
+{
+  "issue": 371,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-01T06:05:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "路由传 TTL + 缓存按仓库建键", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}

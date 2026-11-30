@@ -76,6 +76,9 @@ export const ASSIGN_ROUTE = '/inventory/workspace'
 export const GLOBAL_ROUTE = '/inventory/global'
 export const VAULT_ROUTE = '/inventory/vault'
 export const SYNC_ROUTE = '/inventory/sync'
+// #371: how long a status read may reuse the remote manifest before re-fetching.
+export const SYNC_STATUS_TTL_MS = 30_000
+
 export const SYNC_CONFIG_ROUTE = '/inventory/sync/config'
 export const SYNC_PREVIEW_ROUTE = '/inventory/sync/preview'
 export const SYNC_APPLY_ROUTE = '/inventory/sync/apply'
@@ -1311,7 +1314,9 @@ async function handleSync(ctx, req) {
   // changed behind this plugin's back.
   const query = new URL(req.url ?? '/', 'http://localhost').searchParams
   const snapshot = await getSnapshot(ctx, { refresh: query.get('refresh') === '1' })
-  const status = await syncStatus({ snapshot })
+  // #371: the remote TTL only ever applied when a caller passed `ttlMs`, and no
+  // production caller did — the panel re-fetched the whole remote on every poll.
+  const status = await syncStatus({ snapshot, options: { ttlMs: SYNC_STATUS_TTL_MS } })
   return { status: 200, payload: status }
 }
 
