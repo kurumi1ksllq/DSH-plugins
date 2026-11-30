@@ -281,6 +281,7 @@ window.__ModuleLoader__.load({
       providerCalls: '调用次数',
       providerSuccesses: '成功',
       providerFailures: '失败',
+      providerAborts: '中止',
       providerLastUsed: '最近调用',
       providerNeverUsed: '从未调用',
       providerCooldown: '冷却中',
@@ -614,6 +615,7 @@ window.__ModuleLoader__.load({
       providerCalls: 'Calls',
       providerSuccesses: 'Successes',
       providerFailures: 'Failures',
+      providerAborts: 'Aborts',
       providerLastUsed: 'Last used',
       providerNeverUsed: 'Never called',
       providerCooldown: 'Cooling down',
@@ -3779,6 +3781,7 @@ window.__ModuleLoader__.load({
             statCell('calls', t('providerCalls'), String(providerNum(stats.calls) ?? 0)),
             statCell('successes', t('providerSuccesses'), String(providerNum(stats.successes) ?? 0)),
             statCell('failures', t('providerFailures'), String(providerNum(stats.failures) ?? 0)),
+            statCell('aborts', t('providerAborts'), String(providerNum(stats.aborts) ?? 0)),
             statCell('lastUsed', t('providerLastUsed'), lastUsed),
           ),
           h(
