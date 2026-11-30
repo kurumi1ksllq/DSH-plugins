@@ -19,7 +19,10 @@ const headerSize = head.readUInt32LE(12);
 const headerBuf = Buffer.alloc(headerSize);
 fs.readSync(fd, headerBuf, 0, headerSize, 16);
 const tree = JSON.parse(headerBuf.toString('utf8'));
-const base = 16 + headerSize;
+// #338: the header is a pickle — uint32 sizes + JSON + zero padding to a
+// 4-byte boundary. `16 + headerSize` ignored the padding, so every read started
+// 1-3 bytes early and the tool still exited 0.
+const base = 16 + Math.ceil(headerSize / 4) * 4;
 
 function walk(node, prefix, out) {
   for (const key of Object.keys(node.files || {})) {

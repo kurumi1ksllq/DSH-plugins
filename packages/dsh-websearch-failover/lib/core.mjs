@@ -70,7 +70,9 @@ export function loadConfig(configPath = defaultConfigPath()) {
   };
   const providers = (raw.providers ?? [])
     .filter((p) => p && p.id && p.kind)
-    .filter((p) => p.enabled !== false)
+    // #333: keep `enabled:false` rows here — the runtime's forced-on override
+    // (and the panel) must be able to turn them back on. `applyRuntime` filters.
+
     .map((p, index) => ({ priority: index, ...p }))
     .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
   if (providers.length === 0) throw new SearchError('no enabled providers in config', 'CONFIG_EMPTY', { configPath });
