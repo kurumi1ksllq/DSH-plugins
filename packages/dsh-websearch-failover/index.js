@@ -241,7 +241,11 @@ export function apply(ctx, config = {}) {
 
   /** Enable or disable one provider (persisted as a runtime override). */
   function setEnabled(id, enabled) {
-    writeRuntimeOrThrow(setEnabledRuntime(readRuntime(runtimePath), id, enabled), runtimePath)
+    const configRow = readRawProviders().find((provider) => provider.id === id)
+    writeRuntimeOrThrow(
+      setEnabledRuntime(readRuntime(runtimePath), id, enabled, { configEnabled: configRow?.enabled !== false }),
+      runtimePath,
+    )
     appendLog(logPath, `provider ${id} -> ${enabled ? 'enabled' : 'disabled'}`)
     return snapshot()
   }
