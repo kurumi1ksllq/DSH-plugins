@@ -1,7 +1,7 @@
 # Deep PTC mode
 
 <<<<<<< HEAD
-[中文](README.zh.md) · MIT · **1.19.3**
+[中文](README.zh.md) · MIT · **1.19.4**
 =======
 [中文](README.zh.md) · MIT · **1.19.2**
 >>>>>>> issue-349-env-keys
@@ -158,7 +158,7 @@ Requires Node `>=24` and DSH `>=0.2.2-rc.1 <0.3.0-0`. Windows desktop rc.5 was u
 
 ```js
 <<<<<<< HEAD
-plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.3" })
+plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.4" })
 =======
 plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.2" })
 >>>>>>> issue-349-env-keys
