@@ -1512,9 +1512,13 @@ function recordOverLongCut(sessionId, turn) {
 	let state = overLongCountBySession.get(sessionId);
 	if (!state) {
 		state = { lastTurn: 0, count: 0 };
-		overLongCountBySession.set(sessionId, state);
-		evictOverLongCountOldest();
 	}
+	// #346: the map is an LRU. Re-inserting on every access moves a session that
+	// is still being cut to the most-recently-used end, so eviction drops the
+	// session that was least recently cut instead of the oldest inserted one.
+	overLongCountBySession.delete(sessionId);
+	overLongCountBySession.set(sessionId, state);
+	evictOverLongCountOldest();
 	if (Number.isFinite(turn) && turn > state.lastTurn) {
 		state.lastTurn = turn;
 		state.count = 0;
@@ -1571,9 +1575,12 @@ function recordChurnCut(sessionId, turn) {
 	let state = churnCountBySession.get(sessionId);
 	if (!state) {
 		state = { lastTurn: 0, count: 0 };
-		churnCountBySession.set(sessionId, state);
-		evictChurnCountOldest();
 	}
+	// #346: LRU — re-insert on access so a session that is still being cut is not
+	// evicted in favour of one that was inserted long ago and never touched.
+	churnCountBySession.delete(sessionId);
+	churnCountBySession.set(sessionId, state);
+	evictChurnCountOldest();
 	if (Number.isFinite(turn) && turn > state.lastTurn) {
 		state.lastTurn = turn;
 		state.count = 0;
