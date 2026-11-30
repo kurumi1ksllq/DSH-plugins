@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 3 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 4 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-credential-vault 0.6.10 — 非对象 entry 不再拖垮 list()/listMeta()(#322)
 
@@ -25,6 +25,19 @@ test-only changes are exempt.
 
 **验证**:新增 `test/issue-322-corrupt-entry.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
 3 条 Windows 既存失败(#327)。
+
+### dsh-credential-vault 0.6.14 — CLI 导入补齐 ttlSeconds 校验(#324)
+
+**问题**:`validateIncomingEntries` 自称与 HTTP API 同一套规则,却从不看 `ttlSeconds`。导入文件里写
+`0`/负数/小数时,CLI 会把它原样写进 vault;之后 `use` 的 `Number.isFinite(v) && v > 0` 判假,
+直接退回默认授权窗口——要求极短 TTL 的凭据反而拿到完整默认窗口,且全程无报错。
+同一文件走面板/HTTP 导入会被 400 拒绝。
+
+**修法**:`validateIncomingEntries` 增加与 `api.mjs` 同一条正整数校验(缺省/null 仍合法)。
+
+**验证**:新增 `test/issue-324-cli-ttl.test.mjs` 2 条(先红后绿:`0/-5/1.5/'60'` 全部拒绝,
+`600/null/缺省` 通过);包内其余测试与改动前同样的 3 条 Windows 既存失败(#327)。
+
 ### dsh-credential-vault 0.6.9 — keep-secret 更新省略 kind 时保留已存 kind(#329)
 
 **问题**:`POST /set` 把「请求体没提 `kind`」和「非法值」一起归一成 `'other'`,随后无条件传给
