@@ -75,3 +75,25 @@ test('an already-aligned header reads correctly too', () => {
   })
   assert.equal(out, contents)
 })
+
+test('a hostile header size is refused instead of allocating it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'asar-338-bad-'))
+  scratch.push(dir)
+  const path = join(dir, 'bad.asar')
+  const head = Buffer.alloc(16)
+  head.writeUInt32LE(4, 0)
+  head.writeUInt32LE(0, 4)
+  head.writeUInt32LE(0, 8)
+  head.writeUInt32LE(0x7fffffff, 12) // ~2 GiB, far beyond the file
+  writeFileSync(path, head)
+  let status = 0
+  let stderr = ''
+  try {
+    execFileSync(process.execPath, [tool, '/x'], { env: { ...process.env, ASAR: path }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (error) {
+    status = error.status ?? 1
+    stderr = String(error.stderr ?? '')
+  }
+  assert.equal(status, 1)
+  assert.match(stderr, /invalid asar header size/)
+})

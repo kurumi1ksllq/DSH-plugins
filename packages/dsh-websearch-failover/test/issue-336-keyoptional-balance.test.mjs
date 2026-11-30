@@ -10,20 +10,15 @@ import assert from 'node:assert/strict'
 
 import { probeBalance } from '../lib/balance.mjs'
 
-const provider = {
-  id: 'local-search',
-  kind: 'custom',
-  keyOptional: true,
-  balance: {
-    request: { url: 'http://127.0.0.1:9/balance?k=${key}' },
-    response: { remaining: 'remaining', total: 'total', unit: 'requests' },
-  },
-}
+// The tavily built-in spec maps `usedPath`/`totalPath`, so a plain JSON body is
+// enough to reach `status: 'ok'`: what matters here is that the empty key does
+// not stop the probe.
+const provider = { id: 'local-search', kind: 'tavily', keyOptional: true }
 
 function countingFetch(counter) {
   return async (url) => {
     counter.urls.push(String(url))
-    return new Response(JSON.stringify({ remaining: 7, total: 10 }), {
+    return new Response(JSON.stringify({ account: { plan_usage: 3, plan_limit: 10 } }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     })
@@ -34,9 +29,8 @@ test('an empty key with keyOptional still probes', async () => {
   const counter = { urls: [] }
   const balance = await probeBalance(provider, { key: '', fetchImpl: countingFetch(counter), now: 1_000 })
   assert.equal(counter.urls.length, 1, 'the balance endpoint must be called')
-  assert.notEqual(balance.status, 'key-missing', `keyOptional provider was skipped: ${balance.detail}`)
-  assert.notEqual(balance.detail, 'key-missing')
-  assert.notEqual(balance.status, 'error', `the probe must reach the endpoint: ${balance.detail}`)
+  assert.equal(balance.status, 'ok', `the probe must succeed with an empty key: ${balance.detail}`)
+  assert.equal(balance.remaining, 7, 'total 10 - used 3')
 })
 
 test('a provider without keyOptional still reports key-missing', async () => {

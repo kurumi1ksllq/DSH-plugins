@@ -160,7 +160,7 @@ export function reorder(runtime, ids) {
 }
 
 /** Turn one provider on or off. A missing/blank id is ignored. */
-export function setEnabled(runtime, id, enabled) {
+export function setEnabled(runtime, id, enabled, { configEnabled = true } = {}) {
   const state = normalizeRuntime(runtime)
   if (typeof id !== 'string' || id.trim().length === 0) return state
   const target = id.trim()
@@ -171,8 +171,11 @@ export function setEnabled(runtime, id, enabled) {
     delete forcedOn[target]
   } else {
     delete disabled[target]
-    // #333: a row with `enabled:false` stays off unless the panel forces it on.
-    forcedOn[target] = true
+    // #333: only a row whose CONFIG says `enabled:false` needs a forced-on
+    // override; writing one for an already-enabled row would survive a later
+    // hand edit back to `enabled:false` (review finding).
+    if (configEnabled === false) forcedOn[target] = true
+    else delete forcedOn[target]
   }
   return { ...state, disabled, enabled: forcedOn, updatedAt: Date.now() }
 }

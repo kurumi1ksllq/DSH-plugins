@@ -40,7 +40,7 @@ for (const bad of [0, -5, 2 ** 31 + 10]) {
       fetchImpl: slowFetch(20),
       now: 1_000,
     })
-    assert.notEqual(balance.status, 'timeout', `timeoutMs ${bad} must not time out: ${balance.detail}`)
+    assert.equal(balance.status, 'ok', `timeoutMs ${bad} must probe successfully: ${balance.detail}`)
   })
 }
 
