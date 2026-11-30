@@ -51,12 +51,22 @@ const SECRET_PATTERNS = [
   // body or a bearer line would leave the rest half-intact.
   PEM_PRIVATE_KEY,
   AUTH_SCHEME_LINE,
+  // #385: URL userinfo (`scheme://user:pass@host`). The scheme is kept by the
+  // lookbehind and the `@` by the lookahead, so the replacement is
+  // `scheme://<REDACTED>@host/…`: only the user and password are dropped, which
+  // is what a URL's userinfo is for. `?`/`#` are excluded from the userinfo
+  // itself so a `@` inside a QUERY STRING (`https://host?x=a@b`) is not read
+  // as a credential — a false redaction would corrupt a URL that carries none.
+  // Shared by redaction and scanning, so they can never disagree.
+  /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\/\s"'`<>@?#]+(?=@)/gi,
   // context7 service keys
   /ctx7sk-[A-Za-z0-9-]{10,}/g,
   // GitHub tokens
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
-  // OpenAI / DeepSeek style keys
-  /sk-[A-Za-z0-9-]{16,}/g,
+  // OpenAI / DeepSeek style keys. The left boundary is load-bearing (#384):
+  // without it the `sk-` inside `desk-`/`task-`/`risk-` matched, so an ordinary
+  // plugin name was truncated and then published as a corrupted id.
+  /(?<![A-Za-z0-9])sk-[A-Za-z0-9-]{16,}/g,
   // AWS access key ids
   /AKIA[0-9A-Z]{16}/g,
   // Bearer tokens in a literal. Case-insensitive: a hand-written lowercase
@@ -92,6 +102,12 @@ const SECRET_KEYS = new Set([
   'private_key',
   'password',
   'passwd',
+  // #386: the shorthand spellings real configs use. `pass` also doubles as a
+  // status word, so these three only redact a non-empty STRING (see
+  // STRING_ONLY_SECRET_KEYS).
+  'pass',
+  'pwd',
+  'passcode',
   'authorization',
   'auth',
   'credential',
@@ -171,6 +187,23 @@ const ENV_KEY_HINTS = /(?:apikeyenv|api_key_env|tokenenv|envkey)$/i
  * `privateKeyPem` / `privateKeyValue` carry the key itself and stay secrets.
  */
 const INDIRECTION_SUFFIX = /(?:env|environ|environment)$|(?:env|envvar|envname|envkey|path|file|filename|filepath|name)$/i
+
+/**
+ * Secret keys that only hold a credential when the value is a non-empty string.
+ *
+ * `pass` is also an ordinary status word (`{ pass: true }` in test-result JSON),
+ * and a numeric `pass` is a count, not a password. Replacing booleans/numbers
+ * wholesale would corrupt a document that carries no secret, so these three
+ * names keep their non-string values readable (#386).
+ */
+const STRING_ONLY_SECRET_KEYS = new Set(['pass', 'pwd', 'passcode'])
+
+/** Normalised key forms, the same shapes `isSecretKey` compares. */
+function stringOnlySecretKey(key) {
+  if (typeof key !== 'string') return false
+  const lower = key.toLowerCase().replace(/[^a-z0-9_-]/g, '').replace(/_/g, '-')
+  return STRING_ONLY_SECRET_KEYS.has(lower) || STRING_ONLY_SECRET_KEYS.has(lower.replace(/-/g, ''))
+}
 
 /**
  * Key names that are never compared with SECRET_KEYS.
@@ -294,7 +327,8 @@ export function redactValue(value, depth = 0, key, inEnvBlock) {
     const envBlock = inEnvBlock === true || ENV_BLOCK_KEY.test(key ?? '')
     const out = {}
     for (const [entryKey, item] of Object.entries(value)) {
-      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== '') {
+      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== ''
+        && !(stringOnlySecretKey(entryKey) && typeof item !== 'string')) {
         out[entryKey] = REDACTED
         continue
       }
@@ -452,7 +486,8 @@ export function scanForSecrets(value, path = '', found = [], inEnvBlock, depth =
   if (value !== null && typeof value === 'object') {
     for (const [entryKey, item] of Object.entries(value)) {
       const next = path.length === 0 ? entryKey : `${path}.${entryKey}`
-      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== '') {
+      if (isSecretKey(entryKey) && item !== null && item !== undefined && item !== ''
+        && !(stringOnlySecretKey(entryKey) && typeof item !== 'string')) {
         found.push({ path: next, kind: 'keyed', preview: maskPreview(String(item)) })
         continue
       }

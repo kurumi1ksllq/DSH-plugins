@@ -1,0 +1,25 @@
+{
+  "issue": 390,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T03:40:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "MCP 重名/删除判定只看自有键",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

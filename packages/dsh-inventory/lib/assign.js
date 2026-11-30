@@ -102,7 +102,9 @@ export function assignMcp({ workspaceDir, name, server }) {
     // Never overwrite a declaration we cannot read: that is the user's file.
     return { ok: false, error: current.error }
   }
-  if (doc.servers[name] !== undefined) {
+  // OWN entry only (#390): `doc.servers[name] !== undefined` read through
+  // Object.prototype, so `constructor`/`toString` were always "already declared".
+  if (Object.hasOwn(doc.servers, name)) {
     return { ok: false, error: `MCP ${name} 已经声明在该工作区` }
   }
   doc.servers[name] = server
@@ -119,7 +121,8 @@ export function removeMcp({ workspaceDir, name }) {
   const file = mcpFileOf(workspaceDir)
   const current = readDeclaration(file)
   if (!current.ok) return { ok: false, error: current.error }
-  if (current.servers[name] === undefined) {
+  // Same own-entry rule (#390): an inherited name is not a declaration.
+  if (!Object.hasOwn(current.servers, name)) {
     return { ok: false, error: `该工作区没有声明 MCP ${name}` }
   }
   delete current.servers[name]
