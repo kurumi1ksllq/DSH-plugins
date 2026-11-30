@@ -59,10 +59,6 @@ test('the diff no longer reports the same entry twice', () => {
   // Everything is installed here, so nothing is actionable/missing.
   assert.equal(rows.filter((row) => row.status === 'missing').length, 0)
 })
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
-=======
 test('the production fleet path stamps the array kind too', () => {
   // `parseManifest` is only used for a manifest FILE; the panel/apply path reads
   // a fleet document through parseFleetDocument → flattenFleet. The earlier fix
@@ -82,5 +78,3 @@ test('the production fleet path stamps the array kind too', () => {
   assert.deepEqual([...rows.map((r) => r.key)].sort(), ['mcp:m1', 'plugin:p1', 'skill:s1'])
   assert.ok(!rows.some((r) => r.key.startsWith('unknown:')), `unknown row: ${JSON.stringify(rows.map((r) => r.key))}`)
 })
->>>>>>> issue-373-row-spec
->>>>>>> issue-379-fleet-proto
