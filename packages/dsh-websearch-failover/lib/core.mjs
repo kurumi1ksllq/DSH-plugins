@@ -1,6 +1,7 @@
 // Ordered multi-provider web search with quota-aware failover.
 // No dependencies. Node >= 20 (global fetch / AbortSignal.timeout).
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { fillTemplateVars } from './template.mjs'
 import path from 'node:path';
 import os from 'node:os';
@@ -97,10 +98,26 @@ export function readState(statePath = defaultStatePath()) {
   }
 }
 
+/**
+ * Staging path for one atomic state write.
+ *
+ * The name must be unique PER WRITE. A fixed `${statePath}.tmp` made two
+ * processes writing the same state clobber each other's staging file between
+ * write and rename, and any stale object at that exact path (a leftover from a
+ * crashed copy, a directory) made every later write fail silently (#332). It
+ * stays in the same directory on purpose: rename is only atomic within one
+ * filesystem.
+ * @param {string} statePath
+ * @returns {string}
+ */
+export function stateTempName(statePath) {
+  return `${statePath}.${process.pid}.${randomUUID()}.tmp`;
+}
+
 function writeState(state, statePath) {
   try {
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
-    const tmp = `${statePath}.tmp`;
+    const tmp = stateTempName(statePath);
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
     fs.renameSync(tmp, statePath);
   } catch {
