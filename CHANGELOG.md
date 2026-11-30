@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 52 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 53 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -594,6 +594,16 @@ pending 行带工具名、失败结果按名配对；368 夹具写不同内容�
 
 **验证**:`test/issue-383-skill-gate.test.mjs` 增至 6 条（交错成功批次、迟到失败、无 id 配对）；
 deep-ptc 包内 129 条全绿（Windows 本机由 1 条假红转绿）。
+### dsh-credential-vault 0.6.18 — 轮换失败后把主钥回滚(#320)
+
+**问题**:`rotateKey` 在磁盘换完 `master.key` 之后才提交 vault 改名。若后续步骤失败，函数抛错但进程仍持旧钥、
+磁盘已是新钥：本进程继续用旧钥写盘，下次启动的恢复逻辑用暂存快照覆盖，静默丢掉这些写入。
+
+**修法**:`try/catch` 包住换钥后的两步；失败时用 `.bak` 回滚 `master.key`、清掉 `.new`/`.bak`，再抛出原始错误。
+新增文档化测试接缝 `failAfterKeySwap`（仅测试使用）。
+
+**验证**:新增 `test/issue-320-rotate-atomicity.test.mjs`（先红后绿：注入失败后磁盘主钥回到原内容、暂存清空、
+内存与磁盘一致、读写正常、下一次轮换成功）。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。

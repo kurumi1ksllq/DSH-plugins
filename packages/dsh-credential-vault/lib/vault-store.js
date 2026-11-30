@@ -565,8 +565,14 @@ export function createVaultStore(dir) {
       }
     },
 
-    /** Rotate the master key: re-seal every entry, replace master.key. */
-    rotateKey() {
+    /**
+     * Rotate the master key: re-seal every entry, replace master.key.
+     *
+     * `options.failAfterKeySwap` is a documented test seam (#320): it throws at
+     * the point where the key on disk has already changed, so the rollback path
+     * can be exercised. Production callers never pass it.
+     */
+    rotateKey(options = {}) {
       const stamp = vaultFingerprint(dir)
       const vault = readVault(dir)
       const fresh = randomBytes(MASTER_KEY_BYTES)
@@ -590,8 +596,32 @@ export function createVaultStore(dir) {
       copyFileSync(masterKeyPath(dir), `${masterKeyPath(dir)}.bak`)
       writePrivateFileSync(`${masterKeyPath(dir)}.new`, fresh)
       renameSync(`${masterKeyPath(dir)}.new`, masterKeyPath(dir))
-      assertVaultUnchanged(dir, stamp)
-      renameSync(`${vaultFilePath(dir)}.new`, vaultFilePath(dir))
+      // #320: from here the key on disk is the new one. If a later step fails,
+      // the process must not keep the OLD key in memory — it would keep
+      // writing with a key that no longer matches, and the next start's
+      // recovery would then silently overwrite those entries. Roll the key back
+      // and drop the staged files so a later rotation sees one consistent state.
+      const rollback = () => {
+        const backup = `${masterKeyPath(dir)}.bak`
+        try {
+          if (existsSync(backup)) {
+            copyFileSync(backup, masterKeyPath(dir))
+            rmSync(backup, { force: true })
+          }
+        } catch { /* best effort: the clear below still removes the staging */ }
+        rmSync(`${masterKeyPath(dir)}.new`, { force: true })
+        rmSync(`${vaultFilePath(dir)}.new`, { force: true })
+      }
+      try {
+        if (options.failAfterKeySwap === true) {
+          throw new Error('test seam: rotation failed after the key swap')
+        }
+        assertVaultUnchanged(dir, stamp)
+        renameSync(`${vaultFilePath(dir)}.new`, vaultFilePath(dir))
+      } catch (error) {
+        rollback()
+        throw error
+      }
       key = fresh
       return Object.keys(vault.entries).length
     },
