@@ -51,5 +51,34 @@ test('the write goes to the ref named in the repository address', async () => {
   assert.equal(body.branch, 'dev', `the manifest was written to ${body.branch}`)
   assert.match(puts[0].url, /contents\/\.dsh\/manifest\.json$/, 'the write targets the configured path')
   assert.doesNotMatch(puts[0].url, /ref=main/, 'the write URL must not pin the old branch')
-  assert.equal(result.manifest?.ref ?? result.ref, undefined, 'no extra field is invented')
+  // The manifest inside the written document names the same branch (#367 review:
+  // asserting only that a field is absent proved nothing).
+  const document = JSON.parse(Buffer.from(body.content, 'base64').toString('utf8'))
+  assert.equal(document.machines.m1.ref, 'dev', 'the manifest body must carry the resolved ref')
+})
+test('a plain repository still writes main', async () => {
+  const puts = []
+  const state = { ...BASE, repo: 'o/r', path: '.dsh/manifest.json' }
+  const result = await syncPublish({
+    snapshot: SNAPSHOT,
+    state,
+    now: 2,
+    options: {
+      fetchImpl: async (url, init) => {
+        if (init?.method === 'PUT') {
+          puts.push(String(init.body))
+          return { ok: true, status: 201, json: async () => ({ content: { sha: 'x' } }) }
+        }
+        if (/\/repos\/o\/r$/.test(String(url))) {
+          return { ok: true, status: 200, json: async () => ({ default_branch: 'main' }) }
+        }
+        return { ok: false, status: 404, json: async () => ({}) }
+      },
+    },
+  })
+  assert.equal(result.ok, true, result.error)
+  const body = JSON.parse(puts[0])
+  assert.equal(body.branch, 'main')
+  const document = JSON.parse(Buffer.from(body.content, 'base64').toString('utf8'))
+  assert.equal(document.machines.m1.ref, 'main')
 })

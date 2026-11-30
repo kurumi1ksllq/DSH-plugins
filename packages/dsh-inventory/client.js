@@ -253,6 +253,7 @@ window.__ModuleLoader__.load({
       syncPreview: '预览清单',
       syncPreviewTitle: '将发布的内容',
       syncPreviewRedacted: '脱敏报告',
+      syncPreviewError: '仓库地址无法解析',
       syncPreviewSecrets: '密钥 {count} 处',
       syncPreviewPaths: '本机路径 {count} 处',
       syncKindPlugin: '插件',
@@ -587,6 +588,7 @@ window.__ModuleLoader__.load({
       syncPreview: 'Preview manifest',
       syncPreviewTitle: 'What would be published',
       syncPreviewRedacted: 'Redaction report',
+      syncPreviewError: 'Repository could not be resolved',
       syncPreviewSecrets: '{count} secret(s)',
       syncPreviewPaths: '{count} host path(s)',
       syncKindPlugin: 'Plugin',
@@ -2529,6 +2531,13 @@ window.__ModuleLoader__.load({
         preview !== null
           ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
               h('span', { style: S.rowTitle }, t('syncPreviewTitle')),
+              // #370 review: the server can explain why the repository could not
+              // be resolved; without this line the panel showed an empty-repo
+              // manifest with no explanation.
+              typeof preview.previewError === 'string' && preview.previewError.length > 0
+                ? h('span', { style: { ...S.rowSub, color: 'var(--dsw-alias-label-error, #b3261e)' } },
+                  `${t('syncPreviewError')}: ${preview.previewError}`)
+                : null,
               h('span', { style: S.rowSub },
                 `${t('syncPreviewRedacted')}: ${t('syncPreviewSecrets').replace('{count}', String(preview.report?.secretCount ?? 0))} · ${t('syncPreviewPaths').replace('{count}', String(preview.report?.pathCount ?? 0))}`),
               h('pre', { style: { ...S.rowMono, maxHeight: '220px', overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' } }, preview.text ?? ''),
