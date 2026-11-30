@@ -1,0 +1,25 @@
+{
+  "issue": 375,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T04:40:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "克隆失败条目去重",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
