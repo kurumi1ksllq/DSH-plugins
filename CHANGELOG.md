@@ -11,7 +11,21 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 1 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 2 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-credential-vault 0.6.9 — keep-secret 更新省略 kind 时保留已存 kind(#329)
+
+**问题**:`POST /set` 把「请求体没提 `kind`」和「非法值」一起归一成 `'other'`,随后无条件传给
+`store.update`/`store.set`;而 store 侧「`kind === undefined` 即保留原值」的分支永远收不到
+`undefined`。脚本或第三方集成用 `{name, secret:''}` 做 keep-secret 编辑后,`api-key` 条目被静默改成 `other`,
+响应仍 200。
+
+**修法**:把 `has()` 提到 kind 归一之前;`kind` 只在请求体出现该键时才归一,未出现时转发
+`undefined`,让 `store.update` 的保留分支生效(`store.set` 新建条目仍取 `'other'`)。
+显式非法枚举值仍 400 `invalid-kind`。
+
+**验证**:新增 `test/issue-329-kind-preserve.test.mjs` 3 条(先红后绿);包内其余测试与改动前同样的
+3 条 Windows 既存失败(#327 记录在案,与本改动无关)。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
