@@ -855,7 +855,11 @@ zsh 会话里 G2-A/G2-B 的重复目标检测系统性失灵。
 
 **修法**:记住上次成功注册的定义，注册失败即回滚（回滚失败才上报）；`previous` 只在刷新成功后推进。
 
-**验证**:新增 `test/issue-363-preset-rollback.test.mjs` 3 条（旧实现下第 1 条红：调用序列缺回滚的第三次注册）。
+**验证**:`test/issue-363-preset-rollback.test.mjs` 4 条：注册失败后调用序列 `v1, v2, v1`（旧实现红，缺回滚）；
+正常换版 `v1, v2` 且旧定义被 release；首次失败不回滚；dispose 与失败 refresh 交错时不重新注册。
+
+**review 修正**:① `safeMode = false` 保持在 `refreshed()` 之前（挪到成功后会让安全模式的定义一直留在名册）；
+② 同一签名连续失败 3 次后停止重试，直到输入再变——避免永久性冲突变成每 30 秒一轮的 churn 与 error 日志。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

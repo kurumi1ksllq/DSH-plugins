@@ -58,3 +58,27 @@ test('a first-ever register failure has nothing to roll back', async () => {
   await assert.rejects(lifecycle.refresh(), /Duplicate agent preset/)
   assert.equal(h.calls.length, 1, 'no bogus re-register of a definition that never existed')
 })
+
+test('a dispose that lands during the failed refresh does not re-install the preset', async () => {
+  const good = { id: 'deep-ptc-v1' }
+  const refusing = { id: 'deep-ptc-v2', refuse: true }
+  const calls = []
+  let releaseFirst
+  const register = async (definition) => {
+    calls.push(definition.id)
+    if (definition.refuse) throw new Error('Duplicate agent preset: deep-ptc')
+    return async () => {}
+  }
+  let index = 0
+  const getDefinition = async () => [good, refusing][Math.min(index++, 2)]
+  const lifecycle = presetLifecycle(register, getDefinition, () => {})
+
+  await lifecycle.refresh()
+  const failing = lifecycle.refresh()
+  const disposing = lifecycle.dispose() // disposed while the failing refresh is queued
+  await failing.catch(() => {})
+  await disposing
+  // dispose() sets the flag first, so the queued refresh returns without even
+  // asking for a definition: nothing is registered after dispose.
+  assert.deepEqual(calls, ['deep-ptc-v1'], 'nothing is registered after dispose')
+})
