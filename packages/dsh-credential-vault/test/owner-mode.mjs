@@ -7,11 +7,9 @@
 import { statSync } from 'node:fs'
 
 export function assertOwnerOnly(file) {
-  const mode = statSync(file).mode & 0o777
-  if (process.platform === 'win32') {
-    statSync(file)
-    return
-  }
+  const stat = statSync(file)
+  if (process.platform === 'win32') return
+  const mode = stat.mode & 0o777
   if (mode !== 0o600) {
     throw new Error(`expected ${file} to be owner-only (0600), got ${mode.toString(8)}`)
   }

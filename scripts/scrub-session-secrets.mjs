@@ -40,6 +40,7 @@ import { createDecipheriv } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const REDACTION = '***REDACTED***'
 
@@ -352,7 +353,9 @@ export function main(argv = process.argv.slice(2), io = { log: console.log, erro
   return 0
 }
 
-const invokedDirectly = process.argv[1] !== undefined && import.meta.url === `file://${resolve(process.argv[1])}`
+// #318: same guard as bin/vault-sync.mjs — compare native paths on both sides
+// instead of concatenating a `file://` prefix, which never matches on Windows.
+const invokedDirectly = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (invokedDirectly) {
   try {
     process.exitCode = main()
