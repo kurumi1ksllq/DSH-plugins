@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createSessionState, noteEvent } from '../lib/governor-core.mjs'
+import { createSessionState, evaluateG1, noteEvent } from '../lib/governor-core.mjs'
 
 // Failures arrive on the result MESSAGE (`failureSignature(msg)`), not on the
 // event's top-level data.
@@ -35,4 +35,18 @@ test('a failure first, then a success, also counts as a success', () => {
   noteEvent(state, result(1, true))
   noteEvent(state, result(1))
   assert.equal(state.stepHadSuccess.get(1), true)
+})
+
+test('end to end: a mixed step no longer counts as zero output', () => {
+  // The harm chain from the issue: read-ok + read-missing in one step used to be
+  // settled as "no successful tool", and four such steps tripped G1-A.
+  const state = createSessionState()
+  noteEvent(state, { type: 'turn/start', data: { turn: 1 } })
+  for (let step = 1; step <= 4; step += 1) {
+    noteEvent(state, result(step))
+    noteEvent(state, result(step, true))
+      noteEvent(state, { type: 'step/start', data: { turn: 1, step: step + 1 } })
+  }
+  const verdict = evaluateG1(state)
+  assert.equal(verdict.hit, false, `four mixed steps must not read as a stall: ${JSON.stringify(verdict)}`)
 })
