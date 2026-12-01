@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 66 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 67 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -742,6 +742,18 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 与 soft-cut 的能力门同一口径。
 
 **验证**:新增 `test/issue-356-services-gate.test.mjs` 2 条（先红后绿：off 拒绝受理、g1g2 照常受理）。
+
+### dsh-deep-ptc-mode 1.19.15 — off 下已受理的拦截不再执法(#356 review)
+
+**问题**:#356 只挡了**受理**口。g1g2 下受理的类别 deny / pending reject，在用户运行期切到 off 后
+仍会被 always-registered 的钩子消费并执法——「完全关闭（不拦截）」的档位语义在存量请求上不成立。
+
+**修法**:`tools/pre-execute` 的 stall-2 deny 分支与 `agent/pre-step` 的 pendingReject 消费分支补
+`CONFIG.mode === "off"` 闸（与 soft-cut-suppressed 同款）；off 下落 shadow 观测日志。
+accept 门注释限定为跨步引擎自身受理路径。
+
+**验证**:`test/issue-356-services-gate.test.mjs` 增至 3 条（先红后绿：g1g2 受理 → 运行期切 off →
+pre-execute 不再 deny）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
