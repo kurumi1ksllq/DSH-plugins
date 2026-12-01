@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { appendAudit, readAudit, trimAudit, AUDIT_MAX_LINES, TRIM_CHECK_EVERY } from '../lib/audit.js'
+import { assertOwnerOnly } from './owner-mode.mjs'
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), 'vault-audit-test-'))
@@ -106,7 +107,7 @@ test('trimAudit is a no-op on a missing file', () => {
 
 
 // ---- #103 D2/D11:审计文件的原子收缩与权限收紧 ----
-import { chmodSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { AUDIT_FILE } from '../lib/audit.js'
 
 test('trimAudit rewrites the trimmed file atomically with 0600 even if it was 0644', () => {
@@ -119,7 +120,9 @@ test('trimAudit rewrites the trimmed file atomically with 0600 even if it was 06
   trimAudit(dir)
   const after = readFileSync(file, 'utf8').split('\n').filter(Boolean)
   assert.equal(after.length, AUDIT_MAX_LINES)
-  assert.equal(statSync(file).mode & 0o777, 0o600, 'the rewritten file must be 0600 (D2)')
+  // #327: Windows has no POSIX permission bits (mode reports 0o666), so the
+  // 0600 half is untestable there — use the package's shared helper.
+  assertOwnerOnly(file)
   assert.equal(existsSync(file + '.tmp-'), false, 'no temp file may linger')
 })
 
@@ -129,5 +132,5 @@ test('appendAudit tightens a legacy 0644 audit file to 0600', () => {
   writeFileSync(file, '')
   chmodSync(file, 0o644)
   appendAudit(dir, { name: 'x', outcome: 'ok' })
-  assert.equal(statSync(file).mode & 0o777, 0o600, 'append must tighten the mode (D11)')
+  assertOwnerOnly(file)
 })

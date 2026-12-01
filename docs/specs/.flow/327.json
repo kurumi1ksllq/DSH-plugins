@@ -1,0 +1,25 @@
+{
+  "issue": 327,
+  "grade": "trivial",
+  "stage": "review",
+  "updatedAt": "2026-12-01T08:00:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "Windows 测试假红修复",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
