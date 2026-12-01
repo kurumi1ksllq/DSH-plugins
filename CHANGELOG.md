@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 61 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 62 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -692,6 +692,16 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 
 **验证**:新增 `test/issue-351-fetch-query-key.test.mjs` 4 条（先红后绿：四个 page 四个键、
 同 URL 同键、fragment 不参与、read 的 offset 仍分页）。
+
+### dsh-deep-ptc-mode 1.19.9 — 围栏奇偶判定看全文(#343)
+
+**问题**:`insideUnclosedCodeFence` 只看最后 4000 字符的 ``` 奇偶。写一个几百行的文件（很常见）时，
+开围栏早已落在窗口外，判定为「不在围栏内」，启发式于是在块中间截断——正是该函数要避免的后果。
+
+**修法**:对全文计奇偶。
+
+**验证**:新增 `test/issue-343-fence-fulltext.test.mjs` 3 条（先红后绿：9KB 未闭合块识别为 true、
+闭合块 false、边界形态不变）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
