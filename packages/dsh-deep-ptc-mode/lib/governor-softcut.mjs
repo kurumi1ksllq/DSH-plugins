@@ -594,6 +594,8 @@ const NGram_CJK_MIN_CHARS = 2;
 const NGram_CONTEXT_MIN_RATIO = 0.65;
 /** 修复③（第三轮）：词轨逐个候选校验的上限，避免尾窗内几千个 gram 全做上下文扫描。 */
 const NGram_WORD_CANDIDATE_LIMIT = 12;
+// #341: the char track iterates too; substrings of a rejected term eat budget.
+const NGram_CHAR_CANDIDATE_LIMIT = 40;
 /**
  * 修复③（第七轮，长上下文稀释）：覆盖率的分母改用「命中区间」而不是整个尾窗。
  *
@@ -1068,18 +1070,44 @@ function detectNGramLoop(fullVisibleText) {
 	// 轨 B（方案 1 并行）：字符级 n-gram——纯英文 gram 已在 computeNGramFingerprint
 	// 中被隔离（英文词内部子串不再计入），字符轨只承担含 CJK 的文本。
 	if (!fp.charFp) return null;
-	const chosen = pickHighestNonStopwordGram(fp.charFp.gramCount);
-	if (!chosen || chosen.count < NGram_MIN_COUNT) return null;
-	// 修复③（第七轮）：同样两种口径取最大值，密度分母带下限（见上方常量注释）。
-	const spanChars = charGramSpanLength(norm, chosen.gram);
-	const fullCoverage = chosen.count * NGram_PHRASE_MIN / tail.length;
-	const densityCoverage = chosen.count * NGram_PHRASE_MIN / Math.max(spanChars, NGram_DENSITY_MIN_CHARS);
-	const coverage = Math.max(fullCoverage, densityCoverage);
-	if (coverage < NGram_COVERAGE_RATIO) return null;
-	// 修复③（第三轮）：字符轨同样要求上下文稳定——"配置项说明"这类术语在 12 个
-	// 不同句子里复用（每次前后字都不同）不是循环；重复整句的中文真循环前后字一致。
-	if (charGramContextStability(norm, chosen.gram) < NGram_CONTEXT_MIN_RATIO) return null;
-	return { maxGram: chosen.gram, count: chosen.count, coverage };
+	// #341: iterate candidates like the word track does. The highest-frequency
+	// char gram may be a widely-spread term (its span inflates the density
+	// denominator, or its context is unstable) while the real loop phrase sits
+	// further down the frequency order — returning on the first miss blinded the
+	// whole char track. Same guards as the word track: min count, coverage (both
+	// measures), context stability.
+	const seen = new Set();
+	let rank = 0;
+	while (true) {
+		const chosen = pickHighestNonStopwordGramExcept(fp.charFp.gramCount, seen);
+		if (!chosen || chosen.count < NGram_MIN_COUNT) return null;
+		rank += 1;
+		if (rank > NGram_CHAR_CANDIDATE_LIMIT) return null;
+		const spanChars = charGramSpanLength(norm, chosen.gram);
+		const fullCoverage = chosen.count * NGram_PHRASE_MIN / tail.length;
+		const densityCoverage = chosen.count * NGram_PHRASE_MIN / Math.max(spanChars, NGram_DENSITY_MIN_CHARS);
+		const coverage = Math.max(fullCoverage, densityCoverage);
+		if (coverage < NGram_COVERAGE_RATIO) { seen.add(chosen.gram); continue; }
+		if (charGramContextStability(norm, chosen.gram) < NGram_CONTEXT_MIN_RATIO) { seen.add(chosen.gram); continue; }
+		return { maxGram: chosen.gram, count: chosen.count, coverage };
+	}
+}
+
+/**
+ * `pickHighestNonStopwordGram` restricted to grams not yet rejected (#341).
+ * @param {Map<string,number>} gramCount
+ * @param {Set<string>} seen
+ */
+function pickHighestNonStopwordGramExcept(gramCount, seen) {
+	const sorted = [...gramCount.entries()].sort((a, b) => b[1] - a[1]);
+	for (const [gram, count] of sorted) {
+		if (seen.has(gram)) continue;
+		if (NGram_STOPWORDS.has(gram)) continue;
+		const stopCharRatio = [...gram].filter((ch) => NGram_STOPWORDS.has(ch)).length / gram.length;
+		if (stopCharRatio >= 0.6) continue;
+		return { gram, count };
+	}
+	return null;
 }
 
 /** 修复②：n-gram 锚点。 */
