@@ -570,12 +570,19 @@ function maskQuotedSentenceStops(text) {
 			continue;
 		}
 		if (QUOTE_OPEN_TO_CLOSE.has(ch)) {
-			pendingCloseStack.push(QUOTE_OPEN_TO_CLOSE.get(ch));
+			// #357: only push when the matching close actually exists later. A
+			// streaming opener (the close has not been emitted yet) or a typo would
+			// otherwise leave the stack non-empty forever, and every following
+			// sentence stop would be masked — the tail became one "sentence" and the
+			// conclusion anchor silently stopped working.
+			const close = QUOTE_OPEN_TO_CLOSE.get(ch);
+			if (text.indexOf(close, i + 1) !== -1) pendingCloseStack.push(close);
 			masked += ch;
 			continue;
 		}
-		const apostrophe = isWordApostrophe(text, i)
-			|| (pendingCloseStack.length === 0 && isTrailingApostrophe(text, i));
+		// #357: a trailing apostrophe (`files'`) is not an opening quote even when
+		// we are inside another quote — pushing it hid the real closing quote.
+		const apostrophe = isWordApostrophe(text, i) || isTrailingApostrophe(text, i);
 		if (TOGGLE_QUOTES.has(ch) && !apostrophe) {
 			if (pendingCloseStack.length > 0 && pendingCloseStack[pendingCloseStack.length - 1] === ch) {
 				pendingCloseStack.pop();

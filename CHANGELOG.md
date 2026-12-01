@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 67 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 68 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -754,6 +754,17 @@ accept 门注释限定为跨步引擎自身受理路径。
 
 **验证**:`test/issue-356-services-gate.test.mjs` 增至 3 条（先红后绿：g1g2 受理 → 运行期切 off →
 pre-execute 不再 deny）。
+
+### dsh-deep-ptc-mode 1.19.16 — 失衡引号不再无限屏蔽其后句末标点(#357)
+
+**问题**:开引号（`“ ‘ 「 『`）入栈时不检查是否真有配对闭引号，流式未吐或漏写就让栈永不为空，
+其后所有 `。！？` 被屏蔽、整段尾部并成一句——`hasExplicitConclusion` 再也匹配不到结论标记，
+过渡软切的结论锚点静默失效；引号内的 `files'` 还会被当成新开引号，把真正的闭引号挡掉。
+
+**修法**:只在「后续确实存在闭引号」时入栈；尾随撇号不再受「栈空才认」限制。
+
+**验证**:新增 `test/issue-357-quote-balance.test.mjs` 4 条（先红后绿：未闭合引号不屏蔽、成对引号仍屏蔽、
+撇号不影响配对、失衡引号后结论标记仍可识别）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
