@@ -1,0 +1,25 @@
+{
+  "issue": 344,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T17:25:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "按原文长度记账 + 任意位数",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
