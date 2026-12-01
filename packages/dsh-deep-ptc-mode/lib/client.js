@@ -475,6 +475,9 @@ window.__ModuleLoader__.load({
       var saving = savingState[0]
       var setSaving = savingState[1]
       var savingRef = React.useRef(false)
+      var draftRef = React.useRef({})
+      var draftVersion = React.useRef(0)
+      var loadGeneration = React.useRef(0)
 
       var noticeState = React.useState('')
       var notice = noticeState[0]
@@ -486,14 +489,19 @@ window.__ModuleLoader__.load({
 
       function load() {
         if (savingRef.current) return
+        var generation = ++loadGeneration.current
         fetch(SETTINGS_API)
           .then(function (res) { return res.json() })
           .then(function (body) {
+            // #364: a GET that lands after a save must not restore the old values.
+            if (generation !== loadGeneration.current || savingRef.current) return
             if (!body || body.ok !== true) {
               setErrorMessage(shell.loadFailed + ((body && body.error) || shell.unknown))
             } else {
               setPayload(body)
-              setDraft(Object.assign({}, body.settings))
+              var nextDraft = Object.assign({}, body.settings)
+              draftRef.current = nextDraft
+              setDraft(nextDraft)
               setErrorMessage('')
             }
             setLoading(false)
@@ -509,7 +517,9 @@ window.__ModuleLoader__.load({
       function persist() {
         if (savingRef.current) return
         savingRef.current = true
+        loadGeneration.current += 1
         var submittedDraft = draft
+        var submittedVersion = draftVersion.current
         setSaving(true)
         setNotice('')
         fetch(SETTINGS_API, {
@@ -524,8 +534,11 @@ window.__ModuleLoader__.load({
               return
             }
             setErrorMessage('')
-            if (JSON.stringify(draft) === JSON.stringify(submittedDraft)) {
-              setDraft(Object.assign({}, body.settings))
+            // Only write back when nothing changed the draft since submission.
+            if (draftVersion.current === submittedVersion) {
+              var nextDraft = Object.assign({}, body.settings)
+              draftRef.current = nextDraft
+              setDraft(nextDraft)
             }
             setPayload(function (prev) {
               return Object.assign({}, prev, { settings: body.settings })
@@ -603,9 +616,11 @@ window.__ModuleLoader__.load({
                 disabled: saving,
                 onChange: function (v) {
                   if (savingRef.current) return
+                  draftVersion.current += 1
                   setDraft(function (prev) {
                     var next = Object.assign({}, prev)
                     next[spec.key] = v
+                    draftRef.current = next
                     return next
                   })
                   setNotice('')
@@ -796,7 +811,7 @@ t('dualEngine')
     function apply(ctx) {
       var slots = ctx.slots
       var t = ctx.locale.bind('stall-governor')
-      ctx.effect(() => ctx.locale.register('stall-governor', SHELL))
+      ctx.effect?.(() => ctx.locale.register('stall-governor', SHELL))
 
       slots.inject('settings.section', function () {
         slots.register(

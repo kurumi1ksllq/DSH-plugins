@@ -906,7 +906,7 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **修法**:所有控件与重新读取按钮在 saving 时禁用；onChange/load 在途直接忽略；persist 幂等上锁并只在草稿未被改动时写回服务端结果。
 
-**验证**:新增 `test/issue-364-saving-lock.test.mjs` 3 条（保存中全禁用、在途编辑不丢、失败保留草稿），旧实现红。
+**验证**:`test/issue-364-saving-lock.test.mjs` 5 条（保存中全禁用、在途编辑不丢、失败保留草稿、迟到 GET 不覆盖新值、重复保存只发一次），旧实现红。**review 修正**:增加读请求代际与草稿版本，堵住旧 GET 覆盖已完成保存；恢复 #362 的 `ctx.effect?.` 容错，避免本 PR 越界收紧宿主兼容。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

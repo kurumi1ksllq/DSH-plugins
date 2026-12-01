@@ -110,3 +110,27 @@ testOrSkip('#364 failed save preserves the draft and unlocks editing', async () 
   assert.match(fixture.view.root.findAllByType('span').map(span => span.children.join('')).join(' '), /disk full/);
   await act(async () => { fixture.view.unmount(); });
 });
+
+testOrSkip('#364 a stale reload response cannot overwrite a completed save', async () => {
+  const fixture = await mount();
+  const threshold = () => fixture.view.root.findAllByType('input').find(input => input.props.type === 'number');
+  await act(async () => { reloadButton(fixture.view).props.onClick(); });
+  assert.equal(fixture.pending.length, 1, 'reload GET is in flight');
+  await act(async () => { threshold().props.onChange({ target: { value: '12' } }); });
+  await act(async () => { saveButton(fixture.view).props.onClick(); });
+  assert.equal(fixture.pending.length, 2, 'save POST starts while the GET is still pending');
+  const savedSettings = { ...settings, threshold: 12 };
+  await act(async () => { fixture.pending[1].resolve(flush({ ok: true, settings: savedSettings, saved: true })); });
+  await act(async () => { fixture.pending[0].resolve(flush({ ok: true, settings, schema })); });
+  assert.equal(threshold().props.value, '12', 'the stale GET must not restore the old value');
+  await act(async () => { fixture.view.unmount(); });
+});
+
+testOrSkip('#364 a second save click while in flight does not issue another POST', async () => {
+  const fixture = await mount();
+  await act(async () => { saveButton(fixture.view).props.onClick(); });
+  await act(async () => { saveButton(fixture.view).props.onClick(); });
+  assert.equal(fixture.pending.length, 1, 'persist is idempotent while saving');
+  await act(async () => { fixture.pending.shift().resolve(flush({ ok: true, settings, saved: true })); });
+  await act(async () => { fixture.view.unmount(); });
+});
