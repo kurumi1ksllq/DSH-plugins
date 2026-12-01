@@ -16,6 +16,7 @@ const client = readFileSync(clientPath, 'utf8')
 // 第二模块段:从「吸收自」注释行起(它正好在 governor 的 load 壳之前)
 const govMark = client.indexOf('// ---- 吸收自 dsh-stall-governor')
 const gov = govMark === -1 ? client : client.slice(govMark)
+const SHELL_SAMPLE = { zh: { section: '失速治理' }, en: { section: 'Stall governor' } }
 
 test('client 语法可解析(node --check)', () => {
   const res = spawnSync('node', ['--check', clientPath], { encoding: 'utf8' })
@@ -63,7 +64,9 @@ test('client 真挂载冒烟:factory 执行 + slots.register 组件可渲染(引
     assert.ok(loaded && typeof loaded.factory === 'function', 'ModuleLoader 壳捕获 config')
     const registered = []
     const slots = { inject: (name, fn) => fn(), register: (slot, component) => registered.push({ slot, component }) }
-    loaded.factory(requireStub).apply({ slots })
+    let localeKey = 'zh'
+    const locale = { bind: () => (key) => SHELL_SAMPLE[localeKey][key], register: () => () => {} }
+    loaded.factory(requireStub).apply({ slots, locale })
     assert.equal(registered.length, 1, 'settings.section 注册一次')
     assert.equal(registered[0].slot.id, 'stall-governor')
     assert.equal(registered[0].slot.order, 997)
@@ -74,15 +77,8 @@ test('client 真挂载冒烟:factory 执行 + slots.register 组件可渲染(引
   }
 })
 
-test('#132 en 环境:navigator.language 非 zh 时,SHELL.en 生效(en 渲染断言)', () => {
-	// node v24 全局 navigator.language 默认 'en-US' → UI_LOCALE='en';
-	// 断言注册 slot 的 label 取自 SHELL.en.section。若宿主环境是 zh locale,
-	// 此测试临时改 navigator.language 模拟 en(渲染行为一致)。
-	const original = globalThis.navigator?.language
-	const fakeNav = { language: 'en-US' }
-	let restored = false
-	try {
-		Object.defineProperty(globalThis, 'navigator', { value: fakeNav, configurable: true })
+test('#362 面板跟随宿主 locale 服务：en/zh 标题与全部壳文案', () => {
+	function load(localeKey) {
 		const reactStub = {
 			createElement: (type, props, ...children) => ({ type, props, children }),
 			useState: (initial) => [initial, () => {}],
@@ -95,25 +91,44 @@ test('#132 en 环境:navigator.language 非 zh 时,SHELL.en 生效(en 渲染断�
 			new Function('require', gov)(requireStub)
 			const registered = []
 			const slots = { inject: (name, fn) => fn(), register: (slot, component) => registered.push({ slot, component }) }
-			loaded.factory(requireStub).apply({ slots })
-			assert.equal(registered[0].slot.label, 'Stall governor', 'en 环境下 section label 取 SHELL.en.section')
-			const element = registered[0].component()
-			assert.ok(element && typeof element === 'object', 'en 环境组件可渲染')
+			const locale = {
+				bind: () => (key) => SHELL_SAMPLE[localeKey][key],
+				register: (ns, dict) => {
+					assert.equal(ns, 'stall-governor')
+					assert.ok(dict.zh.dualEngine && dict.en.dualEngine, '双引擎说明必须在双字典里')
+					assert.ok(dict.zh.reload && dict.en.reload, '重新读取必须在双字典里')
+					assert.ok(dict.zh.persistedMissing && dict.en.persistedMissing, '配置缺失提示必须在双字典里')
+					return () => {}
+				}
+			}
+			loaded.factory(requireStub).apply({ slots, locale, effect: (fn) => fn() })
+			return registered[0].slot.label()
 		} finally {
 			delete globalThis.window
 		}
-		restored = true
-	} finally {
-		if (!restored && original !== undefined) {
-			Object.defineProperty(globalThis, 'navigator', { value: { language: original }, configurable: true })
-		}
 	}
+	assert.equal(load('en'), 'Stall governor')
+	assert.equal(load('zh'), '失速治理')
 });
 
-test('#132 pick 语义:{zh,en} 对象按 locale 选侧,zh 缺 en 回退 zh(字符串级)', () => {
+test('#362 不再用浏览器语言，壳内硬编码文案改走词典', () => {
+	assert.equal(gov.includes('navigator.language'), false, '不再读浏览器语言')
+	assert.equal(gov.includes('var UI_LOCALE'), false, '不再有一次性语言常量')
+	assert.match(gov, /ctx\.locale\.bind\('stall-governor'\)/, '绑定宿主 locale')
+	assert.match(gov, /ctx\.effect\?\.\(\(\) => ctx\.locale\.register\('stall-governor', SHELL\)\)/, '向宿主注册双词典')
+	for (const key of ['dualEngine', 'reload', 'persistedMissing']) {
+		assert.ok(gov.includes("t('" + key + "')"), key + ' 必须通过 t() 取文案')
+	}
+	const afterDict = gov.slice(gov.indexOf('function numberInputStyle'))
+	assert.equal(afterDict.includes('单包双引擎'), false, '说明文字不得留在渲染层')
+	assert.equal(afterDict.includes("'重新读取'"), false, '按钮文字不得留在渲染层')
+	assert.equal(afterDict.includes('配置文件缺失或损坏'), false, '提示文字不得留在渲染层')
+});
+
+test('#132 pick 语义:{zh,en} 对象按宿主 locale 选侧,zh 缺 en 回退 zh(字符串级)', () => {
 	// pick 是壳内闭包,无法直接 import;以源码形态断言其三分支(选侧/回退/字符串透传)
-	assert.match(gov, /function pick\(value\)/, 'pick 函数存在')
-	assert.match(gov, /UI_LOCALE === 'en' \? value\.en : value\.zh/, 'en 选 en、zh 选 zh')
+	assert.match(gov, /function pick\(value, t\)/, 'pick 函数存在')
+	assert.match(gov, /localeOf\(t\) === 'en' \? value\.en : value\.zh/, 'en 选 en、zh 选 zh')
 	assert.match(gov, /return text \|\| value\.zh \|\| value\.en \|\| ''/, '缺失侧回退另一侧')
 	assert.match(gov, /return value\n/, '字符串透传(向后兼容)')
 });

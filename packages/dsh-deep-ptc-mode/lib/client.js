@@ -184,13 +184,13 @@ window.__ModuleLoader__.load({
       success: 'var(--dsw-alias-state-success-primary, #3f9d5a)'
     }
 
-    // #132:schema 文案字段 {zh,en} 双字典取值。字符串原样返回(向后兼容);
-    // 语言按 navigator.language 前缀 zh 判定(宿主 locale API 无「当前语言」公开查询,
-    // 与 slot spec locale NS 的宿主判定行为对齐的近似)。
-    var UI_LOCALE = (typeof navigator !== 'undefined' && typeof navigator.language === 'string' && navigator.language.toLowerCase().indexOf('zh') !== 0) ? 'en' : 'zh'
-    function pick(value) {
+    // #362: schema and shell copy follow the host locale service, not the browser.
+    function localeOf(t) {
+      return t('section') === SHELL.en.section ? 'en' : 'zh'
+    }
+    function pick(value, t) {
       if (value && typeof value === 'object' && typeof value.zh === 'string') {
-        var text = UI_LOCALE === 'en' ? value.en : value.zh
+        var text = localeOf(t) === 'en' ? value.en : value.zh
         return text || value.zh || value.en || ''
       }
       return value
@@ -217,6 +217,9 @@ window.__ModuleLoader__.load({
               '悄悄不起作用；请以实际表现是否被打断为准。',
         saving: '保存中…', saveApply: '保存并即时生效',
         sourceKey: '源码键：',
+        dualEngine: '单包双引擎：「跨步骤」引擎盯 AI 整回合无产出(连续空转/结论重推)与某次工具调用反复失败;「单流内」引擎盯模型生成中的打转、伪工具调用与数字流退化,并附带命令执行纪律段与工具参数错误恢复指引。默认「仅观测不拦截」，先只记录不打扰，确认不会误伤后再逐步加码。',
+        reload: '重新读取',
+        persistedMissing: '（配置文件缺失或损坏，当前用默认值 + env 启动）',
       },
       en: {
         section: 'Stall governor', otherGroup: 'Other',
@@ -235,10 +238,11 @@ window.__ModuleLoader__.load({
         capUnknownBody: 'Kernel capability could not be read. If cutting is indeed unavailable, the options under \"Interruption detection\" will ',
         saving: 'Saving…', saveApply: 'Save and apply',
         sourceKey: 'Source key: ',
+        dualEngine: 'One package, two engines: the cross-step engine watches whole turns with no delivery (repeated empty steps or recurring conclusions) and repeated failures of one tool; the in-stream engine watches generation-time loops, pseudo tool calls and number degeneration, with command discipline and invalid-argument recovery hints. The default is observation only: log without interrupting, then increase enforcement after confirming there are no false cuts.',
+        reload: 'Reload',
+        persistedMissing: ' (config file missing or corrupt; running with defaults + env)',
       },
     }
-    var shell = SHELL[UI_LOCALE] || SHELL.zh
-
     var SETTINGS_API = '/plugins/stall-governor/settings'
 
     function numberInputStyle() {
@@ -307,6 +311,8 @@ window.__ModuleLoader__.load({
 
     /** 单个 schema 项的控件（boolean/number/text/select/multi-select）。 */
     function Control(props) {
+      var t = props.t
+      var shell = SHELL[localeOf(t)] || SHELL.zh
       var spec = props.spec
       var value = props.value
       var onChange = props.onChange
@@ -366,7 +372,7 @@ window.__ModuleLoader__.load({
               },
               options.map(function (opt) {
                 var val = opt && typeof opt === 'object' ? opt.value : opt
-                var lab = pick(opt && typeof opt === 'object' && opt.label ? opt.label : opt)
+                var lab = pick(opt && typeof opt === 'object' && opt.label ? opt.label : opt, t)
                 return h('option', { key: val, value: val }, lab)
               })
             ),
@@ -383,7 +389,7 @@ window.__ModuleLoader__.load({
           { style: { display: 'flex', flexWrap: 'wrap', gap: 12 } },
           options2.map(function (opt) {
             var val = opt && typeof opt === 'object' ? opt.value : opt
-            var lab = pick(opt && typeof opt === 'object' && opt.label ? opt.label : opt)
+            var lab = pick(opt && typeof opt === 'object' && opt.label ? opt.label : opt, t)
             return h(
               'label',
               {
@@ -429,12 +435,12 @@ window.__ModuleLoader__.load({
     }
 
     /** 按 group 归并 schema（保持首次出现顺序）。 */
-    function collectGroups(schema) {
+    function collectGroups(schema, t) {
       var groups = []
       var index = {}
       for (var i = 0; i < schema.length; i++) {
         var spec = schema[i]
-        var name = pick(spec.group) || shell.otherGroup
+        var name = pick(spec.group, t) || t('otherGroup')
         if (!index[name]) {
           index[name] = { name: name, items: [] }
           groups.push(index[name])
@@ -444,7 +450,9 @@ window.__ModuleLoader__.load({
       return groups
     }
 
-    function StallGovernorPanel() {
+    function StallGovernorPanel(props) {
+      var t = props.t
+      var shell = SHELL[localeOf(t)] || SHELL.zh
       var payloadState = React.useState(null)
       var payload = payloadState[0]
       var setPayload = payloadState[1]
@@ -527,7 +535,7 @@ window.__ModuleLoader__.load({
       }
 
       var schema = payload.schema || []
-      var groups = collectGroups(schema)
+      var groups = collectGroups(schema, t)
       var dirty = JSON.stringify(draft) !== JSON.stringify(payload.settings || {})
 
       function renderRow(spec) {
@@ -539,7 +547,7 @@ window.__ModuleLoader__.load({
           },
           [
             h('div', { key: 'l', style: { width: 220, flexShrink: 0 } }, [
-              h('div', { key: 'n', style: { fontSize: 13, color: THEME.text } }, pick(spec.label) || spec.key),
+              h('div', { key: 'n', style: { fontSize: 13, color: THEME.text } }, pick(spec.label, t) || spec.key),
               h(
                 'div',
                 {
@@ -553,7 +561,7 @@ window.__ModuleLoader__.load({
                 },
                 shell.sourceKey + spec.key
               ),
-              pick(spec.hint)
+              pick(spec.hint, t)
                 ? h(
                     'div',
                     {
@@ -565,7 +573,7 @@ window.__ModuleLoader__.load({
                         lineHeight: 1.6
                       }
                     },
-                    pick(spec.hint)
+                    pick(spec.hint, t)
                   )
                 : null
             ]),
@@ -574,6 +582,7 @@ window.__ModuleLoader__.load({
               { key: 'c', style: { flex: 1, paddingTop: 2 } },
               h(Control, {
                 spec: spec,
+                t: t,
                 value: draft[spec.key],
                 onChange: function (v) {
                   setDraft(function (prev) {
@@ -668,9 +677,7 @@ window.__ModuleLoader__.load({
               key: 'd',
               style: { fontSize: 12, color: THEME.textTertiary, marginTop: 4, lineHeight: 1.7 }
             },
-            '单包双引擎：「跨步骤」引擎盯 AI 整回合无产出(连续空转/结论重推)与某次工具调用反复失败;' +
-              '「单流内」引擎盯模型生成中的打转、伪工具调用与数字流退化,并附带命令执行纪律段与' +
-              '工具参数错误恢复指引。默认「仅观测不拦截」，先只记录不打扰，确认不会误伤后再逐步加码。'
+t('dualEngine')
           )
         ])
       )
@@ -738,7 +745,7 @@ window.__ModuleLoader__.load({
                   setNotice('')
                 }
               },
-              '重新读取'
+              t('reload')
             ),
             dirty
               ? h(
@@ -757,7 +764,7 @@ window.__ModuleLoader__.load({
               ? h(
                   'span',
                   { key: 'p', style: { fontSize: 12, color: THEME.textTertiary } },
-                  '（配置文件缺失或损坏，当前用默认值 + env 启动）'
+                  t('persistedMissing')
                 )
               : null
           ]
@@ -769,16 +776,18 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       var slots = ctx.slots
+      var t = ctx.locale.bind('stall-governor')
+      ctx.effect?.(() => ctx.locale.register('stall-governor', SHELL))
 
       slots.inject('settings.section', function () {
         slots.register(
-          { name: 'settings.section', id: 'stall-governor', label: shell.section, order: 997 },
-          StallGovernorPanel
+          { name: 'settings.section', id: 'stall-governor', locale: 'stall-governor', label: () => t('section'), order: 997 },
+          props => h(StallGovernorPanel, Object.assign({}, props, { t: t }))
         )
       })
     }
 
-    exports.inject = ['slots']
+    exports.inject = ['slots', 'locale']
     exports.apply = apply
     return module.exports
   }
