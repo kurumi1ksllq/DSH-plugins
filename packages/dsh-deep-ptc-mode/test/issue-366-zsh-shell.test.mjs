@@ -21,13 +21,13 @@ test('zsh merges a semicolon suffix like bash does', () => {
   assert.equal(chained, plain, 'a trailing command is the same target')
 })
 
-test('zsh and bash normalize the same way', () => {
-  const piped = targetKey('zsh', { command: 'node t.js | head' })
-  const plain = targetKey('zsh', { command: 'node t.js' })
-  const bashPiped = targetKey('bash', { command: 'node t.js | head' })
-  const bashPlain = targetKey('bash', { command: 'node t.js' })
-  assert.equal(piped, plain)
-  assert.equal(bashPiped, bashPlain)
+test('zsh and bash produce the same normalized digest', () => {
+  // The key carries the tool name (`zsh::node#…`), so compare the DIGEST: that is
+  // the part the shell-name list decides. A half-fix (call site updated, normalize
+  // branch missed) still shows up here.
+  const digestOf = (name, command) => targetKey(name, { command }).split('#').pop()
+  assert.equal(digestOf('zsh', 'node t.js'), digestOf('bash', 'node t.js'))
+  assert.equal(digestOf('zsh', 'cd /tmp && node t.js | head'), digestOf('bash', 'cd /tmp && node t.js | head'))
 })
 
 test('different commands stay different targets in zsh', () => {
