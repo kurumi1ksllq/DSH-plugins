@@ -11,6 +11,12 @@
 import { chmodSync, closeSync, existsSync, fchmodSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+/**
+ * Test-only hooks for `trimAudit` (#325 review). A mutable object rather than a
+ * parameter so the production signature stays `trimAudit(dir)`.
+ */
+export const auditTestHooks = { failRename: false }
+
 export const AUDIT_FILE = 'audit.log'
 export const AUDIT_MAX_LINES = 2000
 
@@ -101,7 +107,7 @@ export function readAudit(dir, limit = 100) {
 
 /**
  * Trim the audit file to the most recent AUDIT_MAX_LINES lines, keeping every
- * reveal record. Called after an append; failure is silent.
+ * reveal record. Called after an append; failure is reported on the console.
  */
 export function trimAudit(dir) {
   // Declared outside the try: the catch must be able to clear it even when the
@@ -149,6 +155,11 @@ export function trimAudit(dir) {
     // to leave a truncated audit log behind on a crash, and silently kept the
     // legacy 0644 mode of an older file (#103 D2/D11).
     tmp = `${file}.tmp-${process.pid}-${Date.now()}`
+    if (auditTestHooks.failRename === true) {
+      // Test-only: fail after the temp file exists, so the cleanup path runs.
+      writeFileSync(tmp, kept.join(String.fromCharCode(10)) + String.fromCharCode(10), 'utf8')
+      throw new Error('audit trim aborted before the rename')
+    }
     const fd = openSync(tmp, 'wx', 0o600)
     try {
       writeFileSync(fd, kept.join('\n') + '\n', 'utf8')
@@ -184,8 +195,30 @@ export function sweepAuditTmp(dir) {
   const prefix = `${AUDIT_FILE}.tmp-`
   for (const name of names) {
     if (!name.startsWith(prefix)) continue
+    // Two DSH processes may share one vault. A temp file whose pid is still
+    // alive and that is recent belongs to another process mid-trim: deleting it
+    // would make that trim fail (#325 review).
+    const [pidText, tsText] = name.slice(prefix.length).split('-')
+    const pid = Number(pidText)
+    const startedAt = Number(tsText)
+    const alive = Number.isInteger(pid) && pid > 0 && isProcessAlive(pid)
+    const age = Date.now() - (Number.isFinite(startedAt) ? startedAt : 0)
+    if (alive && age < STALE_AUDIT_TMP_MS) continue
     try {
       rmSync(join(dir, name), { force: true })
     } catch { /* best effort */ }
+  }
+}
+
+/** How long another process's audit temp file is left alone. */
+const STALE_AUDIT_TMP_MS = 10 * 60 * 1000
+
+/** `kill(pid, 0)` is the portable liveness probe; EPERM means "alive, not ours". */
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error?.code === 'EPERM'
   }
 }

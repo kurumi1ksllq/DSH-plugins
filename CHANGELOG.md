@@ -598,7 +598,7 @@ deep-ptc 包内 129 条全绿（Windows 本机由 1 条假红转绿）。
 
 **问题**:`trimAudit` 通过 `audit.log.tmp-<pid>-<ts>` + 改名重写日志。改名失败（Windows 上文件被占用、
 磁盘满、目录只读）时整个函数落进空 `catch {}`：临时文件永远留在 vault 目录，没有日志、没有抛出，
-后续每次裁剪都同样失败，日志永远长不大。
+后续每次裁剪都同样失败，日志永不收缩（无限增长）。
 
 **修法**:`catch` 删除自己的 tmp 并 `console.warn` 一条诊断；新增 `sweepAuditTmp(dir)`，
 `createVaultStore` 打开目录时按 `audit.log.tmp-` 前缀横扫残留。

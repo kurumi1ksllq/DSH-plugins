@@ -14,8 +14,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createVaultStore } from '../lib/vault-store.js'
-import { appendAudit, trimAudit } from '../lib/audit.js'
+import { AUDIT_MAX_LINES, appendAudit, auditTestHooks, trimAudit } from '../lib/audit.js'
 
+const LF = String.fromCharCode(10)
 const scratch = []
 after(() => {
   for (const dir of scratch) {
@@ -73,4 +74,37 @@ test('a healthy trim keeps the log and leaves no temp', () => {
 
   assert.deepEqual(tmpFiles(dir), [])
   assert.ok(readdirSync(dir).includes('audit.log'), 'the audit log must survive a trim')
+})
+
+test('a rename failure after the temp file exists removes that temp file', () => {
+  const dir = tempDir()
+  const lines = []
+  for (let i = 0; i < AUDIT_MAX_LINES + 5; i += 1) lines.push(JSON.stringify({ at: new Date(i).toISOString(), name: `n${i}` }))
+  writeFileSync(join(dir, 'audit.log'), lines.join(LF) + LF)
+
+  const warnings = []
+  const original = console.warn
+  console.warn = (...args) => { warnings.push(args.join(' ')) }
+  auditTestHooks.failRename = true
+  try {
+    trimAudit(dir)
+  } finally {
+    auditTestHooks.failRename = false
+    console.warn = original
+  }
+
+  assert.deepEqual(tmpFiles(dir), [], `a failed rename left its temp file: ${JSON.stringify(tmpFiles(dir))}`)
+  assert.ok(warnings.some((line) => line.includes('audit trim failed')), 'the failure must be reported')
+})
+
+test("the sweep leaves a live process' recent temp file alone", () => {
+  const dir = tempDir()
+  const live = `audit.log.tmp-${process.pid}-${Date.now()}`
+  const dead = 'audit.log.tmp-999999-' + Date.now()
+  const stale = `audit.log.tmp-${process.pid}-${Date.now() - 60 * 60 * 1000}`
+  for (const name of [live, dead, stale]) writeFileSync(join(dir, name), 'copy')
+
+  createVaultStore(dir)
+
+  assert.deepEqual(tmpFiles(dir), [live], 'only the still-active temp file may survive the sweep')
 })
