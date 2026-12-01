@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 
 import { COPY } from "../lib/governor-copy.mjs";
 import { SETTINGS_SCHEMA, applyRuntimeSettings, settings } from "../lib/governor-settings.mjs";
-import { GOVERNOR_SETTINGS_SCHEMA } from "../lib/governor-core.mjs";
+import { GOVERNOR_SETTINGS_SCHEMA, GOVERNOR_SETTINGS_DEFAULTS } from "../lib/governor-core.mjs";
 import { renderRepeatAnchor, renderChurnEscalation } from "../lib/governor-softcut.mjs";
 import { copy as copyFn } from "../lib/governor-copy.mjs";
 
@@ -185,4 +185,17 @@ test("#132 P1 接线源码护栏:governor-apply 的 render*/外部锚点调用�
 	assert.deepEqual(missing, [], "governor-apply 接线缺失(回归到 zh 硬编码):\n" + missing.join("\n"));
 	// 出现次数口径自证(#358:20 处出现/18 个调用语句):
 	assert.equal((src.match(/settings\.copyLocale/g) || []).length, 20, "settings.copyLocale 出现次数漂移");
+});
+test("#355 无消费方的自动续跑设置必须双语明示不支持", () => {
+	const keys = ["g1MaxAutoResume", "g1AutoResumeSwitchAction"];
+	for (const key of keys) {
+		const spec = GOVERNOR_SETTINGS_SCHEMA.find((entry) => entry.key === key);
+		assert.ok(spec, key + " 必须保留以兼容既有持久化设置");
+		assert.match(spec.label.zh, /当前内核不支持/, key + " zh label 必须明示不支持");
+		assert.match(spec.label.en, /not supported by this kernel/, key + " en label 必须明示不支持");
+		assert.match(spec.hint.zh, /不生效/, key + " zh hint 必须说明不生效");
+		assert.match(spec.hint.en, /no effect/, key + " en hint 必须说明不生效");
+	}
+	assert.equal(GOVERNOR_SETTINGS_DEFAULTS.g1MaxAutoResume, 3);
+	assert.equal(GOVERNOR_SETTINGS_DEFAULTS.g1AutoResumeSwitchAction, true);
 });
