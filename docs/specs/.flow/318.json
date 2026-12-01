@@ -1,0 +1,25 @@
+{
+  "issue": 318,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T08:00:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "直接执行判定按原生路径比较",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
