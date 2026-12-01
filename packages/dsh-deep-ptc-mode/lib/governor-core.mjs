@@ -356,6 +356,15 @@ function enforces(rule) {
  * @param {unknown} args 工具参数（对象或 JSON 字符串）
  * @returns {string}
  */
+/**
+ * Tool names that execute a shell command (#366). The terminal wrapper renames the
+ * official bash tool to `zsh` on macOS, and this list missing `zsh` made the target
+ * key fall through to the generic branch — pipes/semicolons no longer merged, the
+ * `cd <dir> &&` prefix no longer stripped, so G2-A/G2-B repeated-target detection
+ * was systematically blind in zsh sessions while working in bash/pwsh.
+ */
+const SHELL_TOOL_NAMES = new Set(["pwsh", "bash", "sh", "zsh"]);
+
 function targetKey(name, args) {
 	let a = args;
 	if (typeof a === "string") {
@@ -387,7 +396,7 @@ function targetKey(name, args) {
 			? `${typeof a.old_string === "string" ? a.old_string : ""}\u0000${typeof a.new_string === "string" ? a.new_string : ""}`
 			: (typeof a.content === "string" ? a.content : "");
 		raw = `${file}::#${fnv1aHex(corpus)}`;
-	} else if (name === "pwsh" || name === "bash" || name === "sh") {
+	} else if (SHELL_TOOL_NAMES.has(name)) {
 		raw = a.command == null ? "" : String(a.command);
 	} else if (name === "compress") {
 		// 压缩工具：键 = 压缩范围（startId::endId），与摘要文本/标题无关。
@@ -449,7 +458,7 @@ function targetKey(name, args) {
 	}
 
 	let key;
-	if (name === "pwsh" || name === "bash" || name === "sh") {
+	if (SHELL_TOOL_NAMES.has(name)) {
 		key = normalizeCommandKey(raw);
 	} else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
 		// 仅真 URL（scheme://）走 URL 分支；Windows 盘符（C:/…）不满足该形状。

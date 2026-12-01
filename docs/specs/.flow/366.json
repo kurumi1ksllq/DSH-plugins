@@ -1,0 +1,25 @@
+{
+  "issue": 366,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-02T06:30:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "zsh 进命令类名单",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

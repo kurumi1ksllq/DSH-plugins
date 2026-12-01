@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 73 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 74 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -835,6 +835,17 @@ pre-execute 不再 deny）。
 **review 修正**:① 英文侧级联豁免曾整体失效（transition 模式把 `next/let me` 吃进匹配，锚点落在连词之后）——
 锚点改到「跳过前导分隔符」处，四种形态实测恢复不切；② 前导分隔类补 `、；;。`；③ 原
 `CASCADING_PATTERNS` 零调用者，连同导出删除（spec 已同步）。
+
+### dsh-deep-ptc-mode 1.19.22 — 命令类工具名单包含 zsh(#366)
+
+**问题**:macOS 上 terminal 包装把 bash 工具改名为 `zsh`，而 governor 的两处命令类名单仍是
+`pwsh/bash/sh`——`targetKey` 落到通用分支：管道/分号尾段不再并入同一目标、`cd <dir> &&` 前缀不再剥离，
+zsh 会话里 G2-A/G2-B 的重复目标检测系统性失灵。
+
+**修法**:新增 `SHELL_TOOL_NAMES`（含 `zsh`），两处名单改用它。
+
+**验证**:新增 `test/issue-366-zsh-shell.test.mjs` 4 条（旧实现下 3 条红：管道同键、分号同键、与 bash 同口径；
+第 4 条防过修）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
