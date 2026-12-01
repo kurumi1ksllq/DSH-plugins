@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 68 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 69 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -765,6 +765,18 @@ pre-execute 不再 deny）。
 
 **验证**:新增 `test/issue-357-quote-balance.test.mjs` 4 条（先红后绿：未闭合引号不屏蔽、成对引号仍屏蔽、
 撇号不影响配对、失衡引号后结论标记仍可识别）。
+
+### dsh-deep-ptc-mode 1.19.17 — 引号配对先校验，失衡整段不屏蔽(#357 review)
+
+**问题**:1.19.16 只用「后面存在闭引号」判断是否入栈。两个开引号共用一个闭引号（`漏了一个“然后又说“这里。有配对”`）、
+或嵌套顺序错乱（`“外层『内层。结束”之后』`）时，栈仍然无法回到空，其后所有句末标点继续被屏蔽——
+#357 声称修掉的后果在这两种常见形态下仍然存在。
+
+**修法**:`maskQuotedSentenceStops` 先做一次配对校验（按顺序压栈/弹栈；匹配不上的闭引号或栈未清空即失衡），
+失衡则整段原样返回、不屏蔽（安全方向）。顺带修正 `isTrailingApostrophe` 的过期注释。
+
+**验证**:`test/issue-357-quote-balance.test.mjs` 增至 6 条：新增多开共用一闭、嵌套错乱两条（旧实现整段并成一句、
+结论标记识别不到）；撇号用例换成 issue 原文的双撇号形态（旧实现 1 句 → 新 3 句，可反向验证）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

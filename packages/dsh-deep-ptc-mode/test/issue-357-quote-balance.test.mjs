@@ -26,11 +26,27 @@ test('a properly paired quote still masks its internal stop', () => {
   assert.equal(splitSentences(masked).length, 3)
 })
 
-test("an apostrophe inside a quote does not hide the closing quote", () => {
-  // `files'` is a trailing apostrophe, not a new opening quote.
-  const text = '结论是“the files' + "'" + ' names are fine”。因此可以继续。'
+test("apostrophes inside a quote do not hide the closing quote", () => {
+  // Two trailing apostrophes (#357): the OLD code pushed the first as a new
+  // opening quote, so the real close was swallowed and the tail merged into one
+  // sentence. old n=1 → new n=3.
+  const text = '他说“the files' + "'" + ' owner 有问题。”然后我改代码。再跑测试。另见 userIds' + "'" + ' 字段。'
   const split = splitSentences(text)
-  assert.ok(split.length >= 2, `the closing quote must still close: ${JSON.stringify(split)}`)
+  assert.ok(split.length >= 3, `the closing quote must still close: ${JSON.stringify(split)}`)
+})
+
+test('two open quotes sharing one close still split sentences', () => {
+  // #357 review: `indexOf(close)` proved only that a close existed, so this
+  // shape masked the whole tail and the conclusion anchor went silent.
+  const text = '漏了一个“然后他又说“这里。有配对”。之后呢。因此结论成立。'
+  assert.ok(splitSentences(text).length >= 4, `tail was masked: ${JSON.stringify(splitSentences(text))}`)
+  assert.equal(hasExplicitConclusion(text, 0), true)
+})
+
+test('mis-nested quotes keep their sentence stops', () => {
+  const text = '他说“外层『内层。结束”之后』。因此结论成立。'
+  assert.ok(splitSentences(text).length >= 3)
+  assert.equal(hasExplicitConclusion(text, 0), true)
 })
 
 test('a conclusion marker after an unbalanced quote is still recognised', () => {

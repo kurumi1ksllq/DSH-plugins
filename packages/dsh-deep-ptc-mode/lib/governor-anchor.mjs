@@ -558,7 +558,37 @@ function hasLaterPartner(text, index, ch) {
 	return false;
 }
 
+const QUOTE_CLOSERS = new Set(QUOTE_OPEN_TO_CLOSE.values());
+
+/**
+ * Do the paired (CJK) quotes in `text` nest properly?
+ *
+ * #357 review: `indexOf(close)` only proves a close exists SOMEWHERE, so two open
+ * quotes could share one close — the stack then never emptied and the tail was
+ * masked anyway. A single validation pass is cheap and lets the caller fall back
+ * to "do not mask" (the safe direction) when the text is not balanced.
+ */
+function pairedQuotesBalanced(text) {
+	const stack = [];
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i];
+		if (QUOTE_OPEN_TO_CLOSE.has(ch)) {
+			stack.push(QUOTE_OPEN_TO_CLOSE.get(ch));
+			continue;
+		}
+		if (stack.length > 0 && ch === stack[stack.length - 1]) {
+			stack.pop();
+			continue;
+		}
+		if (QUOTE_CLOSERS.has(ch)) return false; // a close that matches nothing open
+	}
+	return stack.length === 0;
+}
+
 function maskQuotedSentenceStops(text) {
+	// Unbalanced nesting means "cannot trust any pairing": leave the text alone so
+	// sentence splitting (and the conclusion anchor) keeps working.
+	if (!pairedQuotesBalanced(text)) return text;
 	let masked = "";
 	const pendingCloseStack = [];
 
