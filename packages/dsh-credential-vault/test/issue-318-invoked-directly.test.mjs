@@ -6,6 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 
@@ -33,18 +34,20 @@ test('no arguments is not a direct invocation', () => {
   assert.equal(isInvokedDirectly({ argv1: argvFor, moduleUrl: undefined }), false)
 })
 
-test('the Windows-style pair (native path vs file URL) matches', { skip: process.platform !== 'win32' ? 'Windows only' : false }, () => {
-  const winPath = ['E:', 'Project-hub', 'DSH-plugins', 'packages', 'dsh-credential-vault', 'bin', 'vault-sync.mjs'].join('\\')
-  const winUrl = 'file:///E:/Project-hub/DSH-plugins/packages/dsh-credential-vault/bin/vault-sync.mjs'
-  assert.equal(isInvokedDirectly({ argv1: winPath, moduleUrl: winUrl }), true)
+test('a native path and its file URL name the same file on every platform', () => {
+  // Derived from the checkout rather than hard-coded: on Windows this yields a
+  // backslash native path against a `file:///` URL; on POSIX, the same pair.
+  const native = resolve(here, '..', 'bin', 'vault-sync.mjs')
+  const fileUrl = pathToFileURL(native).href
+  assert.equal(isInvokedDirectly({ argv1: native, moduleUrl: fileUrl }), true)
 })
 
-test('the POSIX-style pair matches', { skip: process.platform === 'win32' ? 'POSIX only' : false }, () => {
-  assert.equal(
-    isInvokedDirectly({
-      argv1: '/home/u/proj/bin/vault-sync.mjs',
-      moduleUrl: 'file:///home/u/proj/bin/vault-sync.mjs',
-    }),
-    true,
-  )
+test('running the script directly prints usage and exits non-zero', () => {
+  // The guard is what makes the entry point run at all: with the old
+  // `file://${resolve(argv[1])}` expression a Windows run exited 0 silently.
+  const result = spawnSync(process.execPath, [resolve(here, '..', 'bin', 'vault-sync.mjs')], {
+    encoding: 'utf8',
+  })
+  assert.notEqual(result.status, 0, 'a direct run must report the missing command')
+  assert.match(result.stderr, /usage/, 'the entry point must print its usage line')
 })
