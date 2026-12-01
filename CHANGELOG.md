@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 76 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 77 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -875,6 +875,14 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 **review 修正**:`memoizeNext` 增加 `forwarded()`，catch 区分「已转发→吞掉」与「未转发→照常转发」
 （原实现无条件吞掉会把下游真实失败也算作放行）；pre-step 兜底返回 `{kind:"enter",messages:[]}`
 而非 `undefined`；断言收紧为 `next.calls() === 1`。
+
+### dsh-deep-ptc-mode 1.19.25 — 注入模型的通知文案跟随 copyLocale(#358)
+
+**问题**:默认 zh 下唯一结论锚点写死英文；切 en 后 G1 软停/硬拦的规则说明与前缀仍是中文，英文收尾指令还反向要求“用中文总结”。
+
+**修法**:新增双语锚点标题字典，`renderAnchor` 接收 locale；G1 软停 notice 与硬拦 reason 按 locale 生成；英文收尾改为“用本次对话的语言”。
+
+**验证**:新增 `test/issue-358-copy-locale.test.mjs` 3 条（锚点语言、英文软停+硬拦、中文默认），旧实现 2 条红；既有 locale 契约同步更新。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

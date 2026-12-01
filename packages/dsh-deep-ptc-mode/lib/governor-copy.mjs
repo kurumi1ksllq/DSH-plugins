@@ -61,6 +61,8 @@ const COPY = {
 		externalAnchorFallback: () => "检测到语义停滞的外部软切请求，要求立即停止当前重复论述，用新的一步推进任务。",
 		// G1 soft-stop 收尾指令(governor-apply)
 		softStopTail: () => "已到本回合收尾边界：请立即停止调用工具，用 3–5 句中文总结已完成成果、当前卡点与下一步建议，然后结束回复。",
+		anchorSoftCut: () => "结论锚点 — 上文已经得出了结论，本次续写前不要再重新推导；在这些结论之上继续推进：",
+		anchorSettled: () => "结论锚点 — 上一次工具调用之前已经得出了结论；不要再重新推导，在此基础上继续：",
 		// deny reason(governor-apply)——语义监视者类别禁用
 		denyStall2: (category, expiresAtStep, currentStep) => `类别 ${category} 已被语义监视者临时禁用至 step ${expiresAtStep}（当前 ${currentStep}），目标类别: ${category}。请改用其他取证类别或直接推进任务完成交付；如需继续调用 ${category}，先向用户说明现状并取得确认`,
 		// G2-A/G2-B deny
@@ -119,7 +121,9 @@ const COPY = {
 		churnEscBudget: () => "The plugin has issued 6 churn cuts (plugin-side count; the kernel may reject further cuts on budget); beyond this only byte-level repetition detection may still cut.",
 		externalAnchorPrefix: () => "External stall-detection request soft-cut: stop the current repeated path and reorganize the next step from this recent visible text:\n\n",
 		externalAnchorFallback: () => "An external soft-cut request detected semantic stall: stop the current repeated argument immediately and advance the task with a new step.",
-		softStopTail: () => "Turn wrap-up boundary reached: stop calling tools now, summarize completed work, current blockers, and the suggested next step in 3–5 sentences in Chinese, then end the reply.",
+		softStopTail: () => "Turn wrap-up boundary reached: stop calling tools now, summarize completed work, current blockers, and the suggested next step in 3–5 sentences in the language of this conversation, then end the reply.",
+		anchorSoftCut: () => "COT anchor — conclusions established above, before this continuation. Do not re-derive them; build on them and continue:",
+		anchorSettled: () => "COT anchor — conclusions established before the last tool call. Do not re-derive these; build on them:",
 		denyStall2: (category, expiresAtStep, currentStep) => `category ${category} has been temporarily disabled by the semantic monitor until step ${expiresAtStep} (current ${currentStep}). Use another evidence-gathering category or advance the task to delivery; to call ${category} again, first explain the situation to the user and get confirmation`,
 		g2bScope: () => "this target has failed consecutively",
 		g2aScope: () => "this target was attempted in the recent window",
