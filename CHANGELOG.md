@@ -596,12 +596,12 @@ pending 行带工具名、失败结果按名配对；368 夹具写不同内容�
 deep-ptc 包内 129 条全绿（Windows 本机由 1 条假红转绿）。
 ### dsh-credential-vault 0.6.17 — 轮换残留的 master.key.new 不再永久 EEXIST(#319)
 
-**问题**:`rotateKey\` 用独占写（\`wx\`）暂存 \`master.key.new\`。上次轮换在「写暂存」与「改名」之间中断，
-留下该文件后，之后每一次轮换都抛 \`EEXIST\`：面板 500、CLI 拿到原始异常，除非手动删文件。
+**问题**:`rotateKey` 用独占写（`wx`）暂存 `master.key.new`。上次轮换在「写暂存」与「改名」之间中断，
+留下该文件后，之后每一次轮换都抛 `EEXIST`：面板 500、CLI 拿到原始异常，除非手动删文件。
 
-**修法**:写暂存前同样清理残留（与 \`vault.json.new\` 的 #289 补丁同口径）。
+**修法**:写暂存前同样清理残留（与 `vault.json.new` 的 #289 补丁同口径）。
 
-**验证**:新增 \`test/issue-319-rotate-cleanup.test.mjs\` 2 条（先红后绿：留残留后轮换成功、暂存被消耗、
+**验证**:新增 `test/issue-319-rotate-cleanup.test.mjs` 2 条（先红后绿：留残留后轮换成功、暂存被消耗、
 密钥已换、旧凭据仍可解开；无残留时行为不变）。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
