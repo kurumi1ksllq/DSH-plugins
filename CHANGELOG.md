@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 56 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 57 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -595,6 +595,17 @@ pending 行带工具名、失败结果按名配对；368 夹具写不同内容�
 
 **验证**:`test/issue-383-skill-gate.test.mjs` 增至 6 条（交错成功批次、迟到失败、无 id 配对）；
 deep-ptc 包内 129 条全绿（Windows 本机由 1 条假红转绿）。
+
+### dsh-deep-ptc-mode 1.19.5 — churn/over-long 计数 Map 真正按 LRU 逐出(#346)
+
+**问题**:两个计数 Map 的注释宣称 LRU（逐出最久未使用），实现却按插入序逐出：仍在被反复软切的会话
+会被逐出，计数从 1 重来，升级文案与预算说明全部重置。
+
+**修法**:`recordChurnCut` / `recordOverLongCut` 命中已有条目时先 `delete` 再 `set`（移到 Map 末尾），
+随后照常做有界逐出。
+
+**验证**:新增 `test/issue-346-lru-counters.test.mjs` 3 条（先红后绿：填满上限后重计最旧会话，
+最旧存活、次旧被逐出；over-long 同口径；同 turn 累加不重置）。
 
 ### dsh-credential-vault 0.6.19 — 裁剪失败清掉临时文件并留下诊断(#325)
 
