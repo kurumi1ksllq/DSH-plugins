@@ -151,6 +151,16 @@ function sleepSeconds(args) {
     if (args[index] === 'infinity') return Infinity;
     const match = /^([0-9]*\.?[0-9]+)([smhd]?)$/u.exec(args[index]);
     if (match) total += Number(match[1]) * UNIT_SECONDS[match[2]];
+    else {
+      // #365: GNU coreutils accepts concatenated units (`sleep 1h30m`,
+      // `sleep 1m30s`). They mean exactly what `1h 30m` means, which this
+      // function already sums — dropping the token made a 90-minute foreground
+      // wait look like "no pause" and let the guard through.
+      const parts = [...args[index].matchAll(/([0-9]*\.?[0-9]+)([smhd])/gu)];
+      if (parts.length > 0 && parts.map((part) => part[0]).join('') === args[index]) {
+        for (const part of parts) total += Number(part[1]) * UNIT_SECONDS[part[2]];
+      }
+    }
   }
   return total;
 }
