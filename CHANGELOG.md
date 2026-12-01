@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 69 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 70 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -777,6 +777,16 @@ pre-execute 不再 deny）。
 
 **验证**:`test/issue-357-quote-balance.test.mjs` 增至 6 条：新增多开共用一闭、嵌套错乱两条（旧实现整段并成一句、
 结论标记识别不到）；撇号用例换成 issue 原文的双撇号形态（旧实现 1 句 → 新 3 句，可反向验证）。
+
+### dsh-deep-ptc-mode 1.19.18 — 语义指纹桶键用全文指纹(#348)
+
+**问题**:语义桶键取「首个 3 词 shingle 的哈希」。固定开头（"i will now …"）的 6 步语义完全不同的推理
+全部落进同一个桶，且 Jaccard 门对它们永不运行——G1-B 软停一个每步都在读不同文件、持续推进的回合。
+
+**修法**:未命中既有桶时 `bucketKey = "s:" + fp`（整段规范化文本的哈希），shingle 集仍存入供后续比对。
+
+**验证**:新增 `test/issue-348-fingerprint-bucket.test.mjs` 2 条（先红后绿：共享开头的 6 步不触发 G1-B；
+真正相同的 6 步仍触发）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

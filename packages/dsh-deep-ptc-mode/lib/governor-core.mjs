@@ -872,8 +872,13 @@ function noteAssistantStep(state, stepInfo) {
 				}
 			}
 			if (!bucketKey) {
-				// 新语义桶键：s:<首个 shingle 哈希>（与既有 "fp" 前缀桶区分）。
-				bucketKey = "s:" + ([...shingles][0] || "0");
+				// #348: the bucket identity must be THIS text, not its first shingle.
+				// Keying by the first 3-word shingle made two reasonings that merely
+				// share an opener ("i will now …") share one bucket while the Jaccard
+				// gate never ran for them — 6 semantically different steps counted as
+				// a G1-B repeat. Key by the full fingerprint (a hash of the whole
+				// normalized text) so only actually similar texts share a bucket.
+				bucketKey = "s:" + fp;
 				if (!state.fingerprintShingles.has(bucketKey)) state.fingerprintShingles.set(bucketKey, shingles);
 			}
 		} else if (fp) {
