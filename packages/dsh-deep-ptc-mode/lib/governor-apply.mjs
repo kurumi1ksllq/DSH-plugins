@@ -373,6 +373,27 @@ function stripInjectedAnchors(text, sessionId) {
 
 // ═══════════════════════ §4 统一装配 ═══════════════════════
 
+/**
+ * Memoize a waterfall `next()` so a listener can call it at most once (#353).
+ * cordis throws "next() called multiple times" on the second call; the catch
+ * blocks used to call it again for fail-open, which replaced the original error
+ * with that throw. The promise (result or rejection) is returned every time.
+ */
+function memoizeNext(next) {
+	let called = null;
+	const nextOnce = function () {
+		if (called === null) called = Promise.resolve().then(() => next());
+		return called;
+	};
+	// Whether the downstream chain has been forwarded yet: the catch blocks use
+	// this to keep fail-open semantics — re-forwarding an ALREADY forwarded chain
+	// would throw "next() called multiple times" (cordis), but forwarding for the
+	// FIRST time must still surface a downstream rejection (fail-closed) instead
+	// of silently swallowing it into an allow.
+	nextOnce.forwarded = () => called !== null;
+	return nextOnce;
+}
+
 function apply(ctx, config) {
 
 	// --- 内核能力探测（先做，结果既进日志也进设置接口）----------------------
@@ -583,6 +604,10 @@ function apply(ctx, config) {
 
 	// ── tools/pre-execute：G2 支线熔断 + stall-2 类别 deny ─────────────────
 	ctx.on("tools/pre-execute", async (exec, next) => {
+		// #353: cordis' waterfall allows exactly one next() per listener; calling
+		// it again from the catch threw "next() called multiple times", so the
+		// promised fail-open turned into a batch error. Memoize the call instead.
+		const nextOnce = memoizeNext(next);
 		try {
 			const state = stateFor(exec.agent?.session);
 			
@@ -650,7 +675,7 @@ function apply(ctx, config) {
 					};
 				}
 			}
-			const decision = await next();
+			const decision = await nextOnce();
 			// 真实放行（含 shadow）才计一次调用；deny 不计。consecutiveFail 由
 			// tool/result 事件按结果维护（自阻断结果已排除，见 noteEvent）。
 			if (!decision || decision.kind !== "deny") {
@@ -662,12 +687,13 @@ function apply(ctx, config) {
 			return decision;
 		} catch (e) {
 			log({ at: "pre-execute", failOpen: true, error: String(e?.message || e) });
-			return next();
+			return nextOnce.forwarded() ? nextOnce().catch(() => undefined) : nextOnce();
 		}
 	});
 
 	// ── agent/pre-step：G1 步级熔断 + stall-3 pending 消费 ─────────────────
 	ctx.on("agent/pre-step", async (payload, next) => {
+		const nextOnce = memoizeNext(next); // #353: one next() per listener
 		try {
 			const state = stateFor(payload.agent?.session);
 			// pre-step(S) 边界：第 S-1 步已完整结束（工具结果已到），先结算再判定；
@@ -736,7 +762,7 @@ function apply(ctx, config) {
 							code: g1Code(verdict.rule),
 							evidenceSeq: state.globalStepSeq
 						});
-						const decision = await next();
+						const decision = await nextOnce();
 						if (decision?.kind === "reject") return decision;
 						// next() 可能因上游监听器漏 return 而解析为 undefined（内核已有同源事故），
 						// 软停路径自身兜底为默认 enter 决策，避免把 undefined 继续往下传。
@@ -754,10 +780,13 @@ function apply(ctx, config) {
 					};
 				}
 			}
-			return next();
+			return nextOnce();
 		} catch (e) {
 			log({ at: "pre-step", failOpen: true, error: String(e?.message || e) });
-			return next();
+			// Fail-open, never undefined: the kernel chokes on an undefined decision
+			// (same-origin incident noted at the soft-stop branch).
+			return nextOnce.forwarded() ? nextOnce().then((decision) => decision ?? { kind: "enter", messages: [] }, () => ({ kind: "enter", messages: [] }))
+				: nextOnce();
 		}
 	});
 
