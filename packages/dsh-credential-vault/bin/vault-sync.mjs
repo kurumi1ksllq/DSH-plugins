@@ -21,6 +21,7 @@ import { VAULT_VERSION } from '../lib/store.js'
 import { appendAudit } from '../lib/audit.js'
 import { sealEnvelope, openEnvelope, ENVELOPE_KDF, ENVELOPE_FORMAT, ENVELOPE_VERSION, MIN_PASSPHRASE_LENGTH } from '../lib/envelope.mjs'
 import { mergeImports, validateIncomingEntries } from '../lib/merge.mjs'
+import { isInvokedDirectly } from '../lib/invoked-directly.mjs'
 
 function defaultVaultDir() {
   return join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'credential-vault')
@@ -191,7 +192,11 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   }
 }
 
-const invokedDirectly = process.argv[1] !== undefined && import.meta.url === `file://${resolve(process.argv[1])}`
+// #318: `file://${resolve(argv[1])}` never matches `import.meta.url` on
+// Windows (native separators vs `file:///`), so a directly-invoked script exited
+// 0 with no output.
+
+const invokedDirectly = isInvokedDirectly({ argv1: process.argv[1], moduleUrl: import.meta.url })
 if (invokedDirectly) {
   main()
     .then((code) => { process.exitCode = code })
