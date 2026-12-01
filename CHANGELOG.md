@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 79 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 80 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -899,6 +899,14 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 **修法**:保留 schema/default/载荷以兼容既有持久化与公开契约，label/hint 双语明确“当前内核不支持、此项不生效”。
 
 **验证**:`test-governor/copy.test.mjs` 新增公开 schema 契约（旧文案下红），并锁定默认值 3/true 防误删。
+
+### dsh-deep-ptc-mode 1.19.28 — 保存期间锁定控件与重新读取(#364)
+
+**问题**:保存请求在途时控件仍可编辑，「重新读取」也能并发触发；响应回来整份覆盖草稿，这段时间的输入被静默丢弃。
+
+**修法**:所有控件与重新读取按钮在 saving 时禁用；onChange/load 在途直接忽略；persist 幂等上锁并只在草稿未被改动时写回服务端结果。
+
+**验证**:新增 `test/issue-364-saving-lock.test.mjs` 3 条（保存中全禁用、在途编辑不丢、失败保留草稿），旧实现红。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
