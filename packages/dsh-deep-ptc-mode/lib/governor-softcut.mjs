@@ -482,11 +482,20 @@ function renderRepeatAnchor(loop, locale = "zh") {
  */
 function detectNumberRunaway(fullVisibleText) {
 	if (typeof fullVisibleText !== "string" || fullVisibleText.length < NUMBER_RUN_MIN_TEXT_CHARS) return null;
-	const DIGIT_RE = /\b\d{1,4}\b/g;
+	// #344: a token's identity is its SOURCE length. `Number("0001")` is `1`, so
+	// `String(v).length` measured 1 for a 4-character field (short gap, early run
+	// end, under-counted digit ratio) and `\d{1,4}` never matched 5+ digit runs
+	// (epoch seconds, millisecond ids) — both silently blinded the detector.
+	const DIGIT_RE = /\b\d+\b/g;
 	const toks = [];
 	let m;
 	while ((m = DIGIT_RE.exec(fullVisibleText)) !== null) {
-		toks.push({ v: Number(m[0]), idx: m.index });
+		// 17+ digit ids collapse to the same double (`Number` loses precision), so
+		// an ORDER comparison must use BigInt when the token is an integer string
+		// (#344 review: a long DESCENDING id list otherwise read as increasing).
+		let big = null;
+		try { big = BigInt(m[0]); } catch { big = null; }
+		toks.push({ v: Number(m[0]), big, raw: m[0], idx: m.index });
 	}
 	if (toks.length < 2) return null;
 	// group consecutive tokens into runs; a new run starts whenever the gap is
@@ -495,9 +504,9 @@ function detectNumberRunaway(fullVisibleText) {
 	let cur = [toks[0]];
 	for (let i = 1; i < toks.length; i++) {
 		const prevTok = toks[i - 1], nowTok = toks[i];
-		const gap = nowTok.idx - (prevTok.idx + String(prevTok.v).length);
+		const gap = nowTok.idx - (prevTok.idx + prevTok.raw.length);
 		if (gap <= NUMBER_RUN_MAX_GAP) {
-			const between = fullVisibleText.slice(prevTok.idx + String(prevTok.v).length, nowTok.idx);
+			const between = fullVisibleText.slice(prevTok.idx + prevTok.raw.length, nowTok.idx);
 			if (!/[A-Za-z\u4e00-\u9fff]/.test(between)) { cur.push(nowTok); continue; }
 		}
 		runs.push(cur);
@@ -514,16 +523,18 @@ function detectNumberRunaway(fullVisibleText) {
 		if (run.length < 2) continue;
 		const runStart = run[0].idx;
 		const lastTok = run[run.length - 1];
-		const runEnd = lastTok.idx + String(lastTok.v).length;
+		const runEnd = lastTok.idx + lastTok.raw.length;
 		const span = runEnd - runStart;
 		if (span < NUMBER_RUN_MIN_CHARS) continue;
 		let digitChars = 0;
-		for (const t of run) digitChars += String(t.v).length;
+		for (const t of run) digitChars += t.raw.length;
 		const digitRatio = digitChars / span;
 		if (digitRatio < NUMBER_RUN_MIN_DIGIT_RATIO) continue;
 		let inc = 0;
 		for (let i = 1; i < run.length; i++) {
-			if (run[i].v >= run[i - 1].v) inc++;
+			const now = run[i], prev = run[i - 1];
+			const rises = now.big !== null && prev.big !== null ? now.big >= prev.big : now.v >= prev.v;
+			if (rises) inc++;
 		}
 		const increaseRatio = inc / (run.length - 1);
 		if (increaseRatio < NUMBER_RUN_MIN_INCREASE_RATIO) continue;

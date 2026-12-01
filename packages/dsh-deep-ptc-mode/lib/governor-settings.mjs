@@ -358,6 +358,14 @@ function applyRuntimeSettings(raw) {
 		else merged[key] = clampNumber(key);
 	}
 
+	// #360: cross-field constraint. `findRepeatingTail` returns immediately when
+	// `window < 2 * probe`, and both values are individually inside their schema
+	// range — so a combination like 2000/1000 saved without a warning and left the
+	// byte-level repeat detector permanently unable to fire (the n-gram path still
+	// works, so the panel looks healthy). Pull the probe down to what the window
+	// can support instead of entering that state.
+	merged.repeatProbeChars = Math.min(merged.repeatProbeChars, Math.floor(merged.repeatWindowChars / 2));
+
 	// D3：transitionTextMode 枚举白名单。非法值回退默认 separateThreshold，
 	// 拒绝半生效状态（开关按字面理解，但行为不可预期）。
 	if (!TRANSITION_TEXT_MODES.has(merged.transitionTextMode)) {
