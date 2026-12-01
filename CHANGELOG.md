@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 70 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 71 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -787,6 +787,19 @@ pre-execute 不再 deny）。
 
 **验证**:新增 `test/issue-348-fingerprint-bucket.test.mjs` 2 条（先红后绿：共享开头的 6 步不触发 G1-B；
 真正相同的 6 步仍触发）。
+
+### dsh-deep-ptc-mode 1.19.19 — 字符轨逐个候选校验(#341)
+
+**问题**:字符轨只看最高频的那一个 gram：散布型高频术语（覆盖率/上下文稳定性不合格）直接
+`return null`，排在后面的真循环短语从不被查看——该尾窗的字符轨整段失效。词轨早就逐候选迭代
+（"覆盖率不足只跳过该候选"），字符轨没照做。
+
+**修法**:新增 `pickHighestNonStopwordGramExcept(gramCount, seen)`，字符轨按频次降序逐个候选
+校验（频次/覆盖率双口径/上下文稳定，均与词轨同口径），上限 `NGram_CHAR_CANDIDATE_LIMIT = 40`
+（被拒术语的子串会吃预算）。
+
+**验证**:新增 `test/issue-341-char-gram-iterate.test.mjs` 3 条（先红后绿：散布术语 + 尾部密集循环
+必须产出判定而非 null；纯循环不变；只有散布术语时不得把术语选为切断短语）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
