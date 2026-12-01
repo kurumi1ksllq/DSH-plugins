@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 74 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 75 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -846,6 +846,16 @@ zsh 会话里 G2-A/G2-B 的重复目标检测系统性失灵。
 
 **验证**:新增 `test/issue-366-zsh-shell.test.mjs` 4 条（旧实现下 3 条红：管道同键、分号同键、与 bash 同口径；
 第 4 条防过修）。
+
+### dsh-deep-ptc-mode 1.19.23 — 预设注册失败时回滚，并保留旧签名重试(#363)
+
+**问题**:refresh 先注销旧定义再注册新定义；`register` 抛错（重复/空 id）时旧定义已被注销且无人恢复——
+`deep-ptc` 从 `agentPresets` 名册消失；且 `detect()` 在刷新完成前就推进了 `previous` 签名，
+失败后签名不再变化，轮询与事件都永不重试。
+
+**修法**:记住上次成功注册的定义，注册失败即回滚（回滚失败才上报）；`previous` 只在刷新成功后推进。
+
+**验证**:新增 `test/issue-363-preset-rollback.test.mjs` 3 条（旧实现下第 1 条红：调用序列缺回滚的第三次注册）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

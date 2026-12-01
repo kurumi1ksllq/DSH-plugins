@@ -132,7 +132,7 @@ export async function apply(ctx, config) {
   let previous=await signature(), detecting=false, active=true;
   const detect = async () => {
     if(detecting||!active)return;detecting=true;
-    try {const current=await signature();if(!active||current===previous)return;previous=current;safeMode=false;await refreshed().catch(()=>{});}catch(error){ctx.logger.warn('Deep PTC: upstream detection failed (%s); retaining the active preset',error.message);}finally{detecting=false;}
+    try {const current=await signature();if(!active||current===previous)return;const ok=await refreshed().then(()=>true,()=>false);if(!active)return;if(ok){previous=current;safeMode=false;}}catch(error){ctx.logger.warn('Deep PTC: upstream detection failed (%s); retaining the active preset',error.message);}finally{detecting=false;}
   };
   // T4.ptc 事件驱动化: loader/volatile-update is the primary channel; the
   // interval is a FALLBACK for signature sources the loader does not track
