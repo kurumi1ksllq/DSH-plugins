@@ -692,6 +692,7 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 
 **验证**:新增 `test/issue-351-fetch-query-key.test.mjs` 4 条（先红后绿：四个 page 四个键、
 同 URL 同键、fragment 不参与、read 的 offset 仍分页）。
+
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
