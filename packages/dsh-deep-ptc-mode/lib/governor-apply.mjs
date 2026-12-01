@@ -381,10 +381,17 @@ function stripInjectedAnchors(text, sessionId) {
  */
 function memoizeNext(next) {
 	let called = null;
-	return function nextOnce() {
+	const nextOnce = function () {
 		if (called === null) called = Promise.resolve().then(() => next());
 		return called;
 	};
+	// Whether the downstream chain has been forwarded yet: the catch blocks use
+	// this to keep fail-open semantics — re-forwarding an ALREADY forwarded chain
+	// would throw "next() called multiple times" (cordis), but forwarding for the
+	// FIRST time must still surface a downstream rejection (fail-closed) instead
+	// of silently swallowing it into an allow.
+	nextOnce.forwarded = () => called !== null;
+	return nextOnce;
 }
 
 function apply(ctx, config) {
@@ -680,7 +687,7 @@ function apply(ctx, config) {
 			return decision;
 		} catch (e) {
 			log({ at: "pre-execute", failOpen: true, error: String(e?.message || e) });
-			return nextOnce().catch(() => undefined);
+			return nextOnce.forwarded() ? nextOnce().catch(() => undefined) : nextOnce();
 		}
 	});
 
@@ -776,7 +783,10 @@ function apply(ctx, config) {
 			return nextOnce();
 		} catch (e) {
 			log({ at: "pre-step", failOpen: true, error: String(e?.message || e) });
-			return nextOnce().catch(() => undefined);
+			// Fail-open, never undefined: the kernel chokes on an undefined decision
+			// (same-origin incident noted at the soft-stop branch).
+			return nextOnce.forwarded() ? nextOnce().then((decision) => decision ?? { kind: "enter", messages: [] }, () => ({ kind: "enter", messages: [] }))
+				: nextOnce();
 		}
 	});
 

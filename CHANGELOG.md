@@ -870,7 +870,11 @@ cordis 对每个 listener 只允许一次，第二次抛 `next() called multiple
 **修法**:新增 `memoizeNext(next)`，两个钩子入口包一次，catch 里复用同一 promise（已转发就吞掉）。
 
 **验证**:新增 `test/issue-353-single-next.test.mjs` 2 条（pre-execute 一条旧实现下红——`next()` 返回值的
-getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回归护栏，已在注释里注明不反向验证）。
+getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回归护栏，已注明不反向验证）。
+
+**review 修正**:`memoizeNext` 增加 `forwarded()`，catch 区分「已转发→吞掉」与「未转发→照常转发」
+（原实现无条件吞掉会把下游真实失败也算作放行）；pre-step 兜底返回 `{kind:"enter",messages:[]}`
+而非 `undefined`；断言收紧为 `next.calls() === 1`。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

@@ -55,20 +55,24 @@ test('pre-execute fails open with a single next() when the plugin body throws', 
   // shape of the bug: work AFTER next() failed, then the catch called next() again.
   const next = strictNext(() => ({ get kind() { throw new Error('boom') } }))
   const broken = { agent: { session: { id: 's-353a' } }, name: 'read', arguments: '{}' }
-  const result = await preExecute.call(null, broken, next).catch((error) => ({ threw: error.message }))
-  assert.equal(next.calls() <= 1, true, `next() called ${next.calls()} times`)
+  const result = await Promise.resolve()
+    .then(() => preExecute.call(null, broken, next))
+    .catch((error) => ({ threw: error.message }))
+  assert.equal(next.calls(), 1, `next() called ${next.calls()} times`)
   assert.equal(result?.threw, undefined, 'fail-open must not surface the cordis error')
 })
 
-// Regression guard, NOT reverse-verified: the pre-step double-call path only
-// runs on the soft-stop branch (needs a G1 hit), which this fixture cannot build
-// without a full governor state; it stays green on the old code as well.
+// Regression guard only, NOT reverse-verified: driving the pre-step body into the
+// soft-stop branch from a bare fixture kept tripping unrelated sync throws, so this
+// case only locks "one next() and no cordis error" for the plain path.
 test('pre-step fails open with a single next() when the plugin body throws', async () => {
   const { hooks } = await boot()
   const preStep = hooks.find((h) => h.type === 'agent/pre-step').handler
   const next = strictNext(() => ({ get kind() { throw new Error('boom') } }))
   const broken = { agent: { session: { id: 's-353b' } }, turn: 1, step: 1 }
-  const result = await preStep.call(null, broken, next).catch((error) => ({ threw: error.message }))
-  assert.equal(next.calls() <= 1, true, `next() called ${next.calls()} times`)
+  const result = await Promise.resolve()
+    .then(() => preStep.call(null, broken, next))
+    .catch((error) => ({ threw: error.message }))
+  assert.equal(next.calls(), 1, `next() called ${next.calls()} times`)
   assert.equal(result?.threw, undefined, 'fail-open must not surface the cordis error')
 })

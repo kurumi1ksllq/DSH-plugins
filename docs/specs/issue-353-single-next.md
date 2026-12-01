@@ -23,4 +23,14 @@ fail-open 必须真的放行。
 ## 4. 验收
 
 1. `next()` 成功后读取其返回值抛错（真实形态）→ 钩子不抛、`next` 只被调一次（红：旧实现第二次调用被 cordis 拒绝）。
-2. pre-step 同形状 → 回归护栏（该分支只在软停路径触发，本用例在旧实现下亦绿，已注明）。
+2. pre-step 同形状 → **回归护栏**（在旧实现下亦绿，已在测试与 CHANGELOG 注明，不宣称反向验证）。
+
+## 变更点（review 跟进）
+
+- `memoizeNext` 增加 `forwarded()`：catch 里区分「已转发 → 吞掉（避免 cordis 二次调用）」
+  与「未转发 → 照常转发并保留下游错误（fail-closed）」。原实现无条件吞掉，会把「body 在
+  next() 之前抛错」时的下游真实失败也变成放行。
+- pre-step 的兜底返回 `{ kind: "enter", messages: [] }`，不再返回 `undefined`（内核不吃 undefined 决策）。
+- 断言从 `next.calls() <= 1` 收紧为 `=== 1`。
+- 未采纳 review 的「pre-step 软停路径可反向验证」建议：按其提示用 step=61 构造时，
+  夹具会在与本 bug 无关的同步抛错上失败，无法稳定复现；已把该用例明确标为回归护栏。
