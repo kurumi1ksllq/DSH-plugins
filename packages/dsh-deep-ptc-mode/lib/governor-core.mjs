@@ -936,11 +936,16 @@ function g1Code(rule) {
  * @param {object} state
  * @returns {{hit:boolean, rule:string|null, detail:object}}
  */
-function evaluateG1(state) {
+function evaluateG1(state, currentStep) {
 	// #350: the step number is 1-based, so `nextStep == max` is the LAST allowed
 	// step, not one past it — the old `>=` blocked it and a limit of N ran N-1.
-	if (state.stepInTurn + 1 > CONFIG.g1cMaxStepsPerTurn) {
-		return { hit: true, rule: "G1-C", detail: { nextStep: state.stepInTurn + 1, max: CONFIG.g1cMaxStepsPerTurn } };
+	// `currentStep` is the step that is about to run (the caller's `payload.step`).
+	// Without it the value had to be derived from `stepInTurn`, which is only
+	// written by `step/start`: depending on whether that event arrived before or
+	// after the pre-step hook the same turn could be blocked one step early.
+	const nextStep = Number.isFinite(currentStep) ? currentStep : state.stepInTurn + 1;
+	if (nextStep > CONFIG.g1cMaxStepsPerTurn) {
+		return { hit: true, rule: "G1-C", detail: { nextStep, max: CONFIG.g1cMaxStepsPerTurn } };
 	}
 	if (state.consecutiveZero >= CONFIG.g1aZeroSteps) {
 		return { hit: true, rule: "G1-A", detail: { consecutiveZero: state.consecutiveZero, n: CONFIG.g1aZeroSteps } };

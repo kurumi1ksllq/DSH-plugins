@@ -22,13 +22,13 @@ function stateAt(stepInTurn) {
 
 test('the last allowed step still runs', () => {
   const max = CONFIG.g1cMaxStepsPerTurn
-  const verdict = evaluateG1(stateAt(max - 1))
+  const verdict = evaluateG1(stateAt(max - 1), max)
   assert.equal(verdict.hit, false, `step ${max} must be allowed, got ${JSON.stringify(verdict)}`)
 })
 
 test('the step after the limit is blocked', () => {
   const max = CONFIG.g1cMaxStepsPerTurn
-  const verdict = evaluateG1(stateAt(max))
+  const verdict = evaluateG1(stateAt(max), max + 1)
   assert.equal(verdict.hit, true)
   assert.equal(verdict.rule, 'G1-C')
   assert.equal(verdict.detail.nextStep, max + 1)
@@ -38,10 +38,20 @@ test('a small configured limit is honoured exactly', () => {
   const original = CONFIG.g1cMaxStepsPerTurn
   try {
     CONFIG.g1cMaxStepsPerTurn = 10
-    assert.equal(evaluateG1(stateAt(8)).hit, false, 'step 9 must run')
-    assert.equal(evaluateG1(stateAt(9)).hit, false, 'step 10 must run')
-    assert.equal(evaluateG1(stateAt(10)).hit, true, 'step 11 must be blocked')
+    assert.equal(evaluateG1(stateAt(8), 9).hit, false, 'step 9 must run')
+    assert.equal(evaluateG1(stateAt(9), 10).hit, false, 'step 10 must run')
+    assert.equal(evaluateG1(stateAt(10), 11).hit, true, 'step 11 must be blocked')
   } finally {
     CONFIG.g1cMaxStepsPerTurn = original
   }
+})
+
+test('the verdict follows the step the caller names, not the event order', () => {
+  // `stepInTurn` is written only by `step/start`; when that event arrives before
+  // the pre-step hook the counter already equals the running step. The caller's
+  // step must win, or the same turn is blocked one step early.
+  const max = CONFIG.g1cMaxStepsPerTurn
+  const startedFirst = stateAt(max) // step/start already advanced the counter
+  assert.equal(evaluateG1(startedFirst, max).hit, false, 'step max is still allowed')
+  assert.equal(evaluateG1(startedFirst, max + 1).hit, true, 'step max+1 is blocked')
 })

@@ -294,10 +294,14 @@ check("正常结果非错误", failureSignature({ content: "ok 123" }).error ===
 
 // ── G1-C：步数硬上限（用小阈值 env 不易改，直接构造 state）──
 {
-	const s = createSessionState();
-	s.stepInTurn = CONFIG.g1cMaxStepsPerTurn - 1; // 下一步=上限
-	const v = evaluateG1(s);
-	check("G1-C 达到步数上限命中", v.hit && v.rule === "G1-C");
+	const allowed = createSessionState();
+	allowed.stepInTurn = CONFIG.g1cMaxStepsPerTurn - 1; // 下一步 = 上限（应当放行）
+	const vAllowed = evaluateG1(allowed);
+	check("G1-C 第 max 步仍放行", !(vAllowed.hit && vAllowed.rule === "G1-C"));
+	const over = createSessionState();
+	over.stepInTurn = CONFIG.g1cMaxStepsPerTurn; // 下一步 = 上限+1
+	const v = evaluateG1(over);
+	check("G1-C 超过步数上限命中", v.hit && v.rule === "G1-C");
 }
 
 // ── spliced 注入（source.kind 非 user）不重置 ──
