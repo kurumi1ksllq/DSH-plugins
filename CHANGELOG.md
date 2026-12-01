@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 63 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 64 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -712,6 +712,16 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 
 **验证**:新增 `test/issue-343-fence-fulltext.test.mjs` 3 条（先红后绿：9KB 未闭合块识别为 true、
 闭合块 false、边界形态不变）。
+
+### dsh-deep-ptc-mode 1.19.12 — 同一步的「有过成功」不被后续失败覆盖(#347)
+
+**问题**:`stepHadSuccess.set(d.step, !err.error)` 对每条结果无条件覆盖，同一步的成败等于**最后一条**：
+并行工具批次（或先读成功再读不存在）被记成零产出，4 步即触发 G1-A；反向也错（先失败后成功被记成有成功）。
+
+**修法**:只有成功才置 true，失败不把已为 true 的步改回 false。
+
+**验证**:新增 `test/issue-347-step-success.test.mjs` 3 条（先红后绿：成功→失败仍 true、失败→成功 true、
+只有失败才是 false）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

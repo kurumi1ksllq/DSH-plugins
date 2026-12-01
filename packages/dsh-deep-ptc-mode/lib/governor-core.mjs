@@ -781,7 +781,13 @@ function noteEvent(state, event) {
 				key = keys.length ? keys[keys.length - 1] : null;
 			}
 			const err = failureSignature(msg);
-			if (d.step != null) state.stepHadSuccess.set(d.step, !err.error);
+			// #347: the field means "this step saw at least one successful tool
+			// result". A later failure in the same step must not overwrite that —
+			// a parallel batch (or read-ok then read-missing) was counted as a
+			// zero-output step and 4 of them tripped G1-A.
+			if (d.step != null) {
+				state.stepHadSuccess.set(d.step, state.stepHadSuccess.get(d.step) === true || !err.error);
+			}
 			// G2-B 自我强化排除：governor 自己 deny 产生的错误结果既不计入
 			// 连续失败也不清零（跳过维护，绝不自证循环）。deny 标记在事件 data
 			// 顶层 error（见 isSelfDenialResult 文档），故传整个事件 data。
