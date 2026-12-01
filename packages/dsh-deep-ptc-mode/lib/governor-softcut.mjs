@@ -1645,8 +1645,11 @@ function renderChurnEscalation(occurrence, locale = "zh") {
  * @returns {boolean}
  */
 function insideUnclosedCodeFence(fullVisibleText) {
-	const tail = fullVisibleText.slice(-4000);
-	const fences = tail.match(/```/g);
+	// #343: parity has to be counted over the WHOLE text. Looking at the last
+	// 4000 characters made a long block (writing a few hundred lines is normal)
+	// report "not inside a fence", and the heuristic then cut the half-written
+	// block — the outcome this function exists to prevent.
+	const fences = String(fullVisibleText).match(/```/g);
 	return fences !== null && fences.length % 2 === 1;
 }
 
