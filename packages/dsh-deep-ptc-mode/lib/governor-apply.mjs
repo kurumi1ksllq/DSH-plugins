@@ -546,9 +546,12 @@ function apply(ctx, config) {
 	// anchor:声明式 config 播种,持久化覆盖(优先级 env 无、json>config,与上游一致)。
 	applyRuntimeSettings(persisted ? { ...declarative, ...persisted } : declarative);
 
-	// 「跨步骤」引擎的总闸:mode=off 时不装配任何 governor 钩子(上游语义);
-	// 「单流内」引擎有独立开关(enableSoftCut 等),不受 mode 影响。
-	const governorEnabled = CONFIG.mode !== "off";
+	// 「跨步骤」引擎的钩子**总是装配**(#354)。档位是面板可改的运行期设置：
+	// 装配期按 mode 跳过注册的话，off→g1g2 只改 CONFIG，钩子却不存在——面板
+	// 显示「已保存」而 G1/G2 完全不执行，直到重启。实际开关由 enforces() 在
+	// 每次判定时读 CONFIG.mode（off/shadow 不拦），行为与档位保持一致。
+	// 注意：块内任何执法动作都必须自带 enforces 闸（如 soft-cut-suppressed），
+	// 这里没有 off 开关。
 
 	// --- 对外服务:stallGovernor = governor 两服务 + 外部软切请求入口 ---------
 	if (typeof ctx.provide === "function") {
@@ -559,7 +562,7 @@ function apply(ctx, config) {
 	}
 
 
-	if (governorEnabled) {
+	{
 	// ── 事件观测 ───────────────────────────────────────────────────────────
 	ctx.on("session/event", (session, event) => {
 		try {
@@ -742,6 +745,9 @@ function apply(ctx, config) {
 	ctx.on("agent/soft-cut-suppressed", (payload) => {
 		try {
 			const cls = String(payload?.cutClass ?? "");
+			// #354: this escalation is an enforcement action; it must not fire in
+			// off/shadow just because the hooks are now always registered.
+			if (!enforces("G1-B")) return;
 			if (!SOFTCUT_HIGH_CONFIDENCE.has(cls)) return; // 启发式类被预算抑制属设计内
 			const session = payload?.session ?? { id: String(payload?.sessionId ?? "_") };
 			const state = stateFor(session);

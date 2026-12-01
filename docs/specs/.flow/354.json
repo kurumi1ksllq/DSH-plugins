@@ -1,0 +1,25 @@
+{
+  "issue": 354,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T22:30:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "钩子总是装配",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 64 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 65 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -722,6 +722,16 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 
 **验证**:新增 `test/issue-347-step-success.test.mjs` 3 条（先红后绿：成功→失败仍 true、失败→成功 true、
 只有失败才是 false）。
+
+### dsh-deep-ptc-mode 1.19.13 — governor 钩子总是装配，档位运行期生效(#354)
+
+**问题**:持久化档位为 `off` 时装配期整体跳过三条钩子；面板把档位改回 g1g2 只改 `CONFIG.mode`，
+钩子并不存在——面板显示「已保存」而 G1/G2 完全不执行，直到重启。
+
+**修法**:钩子总是装配；实际拦截由 `enforces()` 每次判定读 `CONFIG.mode`（off/shadow 不拦），
+`soft-cut-suppressed` 的升级动作补上同一道闸。
+
+**验证**:新增 `test/issue-354-mode-live.test.mjs`（先红后绿：off 装配后三条钩子存在、pre-step 运行但不 reject）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
