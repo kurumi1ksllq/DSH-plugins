@@ -550,7 +550,8 @@ function apply(ctx, config) {
 	// 装配期按 mode 跳过注册的话，off→g1g2 只改 CONFIG，钩子却不存在——面板
 	// 显示「已保存」而 G1/G2 完全不执行，直到重启。实际开关由 enforces() 在
 	// 每次判定时读 CONFIG.mode（off/shadow 不拦），行为与档位保持一致。
-	const governorEnabled = true;
+	// 注意：块内任何执法动作都必须自带 enforces 闸（如 soft-cut-suppressed），
+	// 这里没有 off 开关。
 
 	// --- 对外服务:stallGovernor = governor 两服务 + 外部软切请求入口 ---------
 	if (typeof ctx.provide === "function") {
@@ -561,7 +562,7 @@ function apply(ctx, config) {
 	}
 
 
-	if (governorEnabled) {
+	{
 	// ── 事件观测 ───────────────────────────────────────────────────────────
 	ctx.on("session/event", (session, event) => {
 		try {

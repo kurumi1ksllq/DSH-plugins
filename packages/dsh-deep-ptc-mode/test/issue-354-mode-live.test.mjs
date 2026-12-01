@@ -42,16 +42,19 @@ test('hooks are registered even when the persisted mode is off', async () => {
   process.env.DSH_STALL_GOVERNOR_SETTINGS_PATH = path.join(dir, 'stall-governor.json')
   dirs.push(dir)
   hooks.length = 0
-
   const { apply } = await import(`../lib/governor-apply.mjs?v=${Date.now()}`)
-  apply(makeCtx(), {})
+  try {
+    apply(makeCtx(), {})
 
-  assert.ok(hooks.some((hook) => hook.type === 'agent/pre-step'), 'pre-step must be registered')
-  assert.ok(hooks.some((hook) => hook.type === 'tools/pre-execute'), 'pre-execute must be registered')
-  assert.ok(hooks.some((hook) => hook.type === 'agent/soft-cut-suppressed'), 'soft-cut-suppressed must be registered')
+    assert.ok(hooks.some((hook) => hook.type === 'agent/pre-step'), 'pre-step must be registered')
+    assert.ok(hooks.some((hook) => hook.type === 'tools/pre-execute'), 'pre-execute must be registered')
+    assert.ok(hooks.some((hook) => hook.type === 'agent/soft-cut-suppressed'), 'soft-cut-suppressed must be registered')
 
-  // Mode off: the hook runs but must not enforce.
-  const preStep = hooks.find((hook) => hook.type === 'agent/pre-step').handler
-  const verdict = await preStep({ agent: { session }, turn: 1, step: 1 }, async () => undefined)
-  assert.notEqual(verdict?.kind, 'reject', 'off must not block')
+    // Mode off: the hook runs but must not enforce.
+    const preStep = hooks.find((hook) => hook.type === 'agent/pre-step').handler
+    const verdict = await preStep({ agent: { session }, turn: 1, step: 1 }, async () => undefined)
+    assert.notEqual(verdict?.kind, 'reject', 'off must not block')
+  } finally {
+    delete process.env.DSH_STALL_GOVERNOR_SETTINGS_PATH
+  }
 })
