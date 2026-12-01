@@ -98,6 +98,13 @@ function vaultStamp(dir) {
   }
 }
 
+/**
+ * Test-only hooks for `rotateKey` (#320). A mutable object rather than a
+ * parameter so the production signature stays `rotateKey()` — the HTTP API and
+ * the credential tool cannot enable it.
+ */
+export const rotateTestHooks = { failAfterKeySwap: false }
+
 export function createVaultStore(dir) {
   mkdirSync(dir, { recursive: true })
   // Memoised `listMeta()` result for this store, keyed by the vault file stamp.
@@ -565,14 +572,8 @@ export function createVaultStore(dir) {
       }
     },
 
-    /**
-     * Rotate the master key: re-seal every entry, replace master.key.
-     *
-     * `options.failAfterKeySwap` is a documented test seam (#320): it throws at
-     * the point where the key on disk has already changed, so the rollback path
-     * can be exercised. Production callers never pass it.
-     */
-    rotateKey(options = {}) {
+    /** Rotate the master key: re-seal every entry, replace master.key. */
+    rotateKey() {
       const stamp = vaultFingerprint(dir)
       const vault = readVault(dir)
       const fresh = randomBytes(MASTER_KEY_BYTES)
@@ -608,13 +609,20 @@ export function createVaultStore(dir) {
             copyFileSync(backup, masterKeyPath(dir))
             rmSync(backup, { force: true })
           }
-        } catch { /* best effort: the clear below still removes the staging */ }
+        } catch (restoreError) {
+          // Could not put the old key back: the disk holds the new key while this
+          // process holds the old one. Say so — a silent divergence is exactly
+          // the state #320 exists to prevent.
+          console.warn(`[vault] rotate rollback could not restore the master key: ${restoreError?.message ?? restoreError}`)
+        }
         rmSync(`${masterKeyPath(dir)}.new`, { force: true })
         rmSync(`${vaultFilePath(dir)}.new`, { force: true })
       }
       try {
-        if (options.failAfterKeySwap === true) {
-          throw new Error('test seam: rotation failed after the key swap')
+        // The hook is only ever set by tests (see rotateTestHooks); production
+        // callers cannot reach it.
+        if (rotateTestHooks.failAfterKeySwap === true) {
+          throw new Error('rotation aborted after the key swap')
         }
         assertVaultUnchanged(dir, stamp)
         renameSync(`${vaultFilePath(dir)}.new`, vaultFilePath(dir))
@@ -623,6 +631,10 @@ export function createVaultStore(dir) {
         throw error
       }
       key = fresh
+      // #320 review: the old key must not stay behind as a plaintext copy that can
+      // unseal every historical ciphertext — drop the backup once the swap is
+      // committed.
+      rmSync(`${masterKeyPath(dir)}.bak`, { force: true })
       return Object.keys(vault.entries).length
     },
   }

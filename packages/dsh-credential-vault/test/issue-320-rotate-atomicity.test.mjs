@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { createVaultStore } from '../lib/vault-store.js'
+import { createVaultStore, rotateTestHooks } from '../lib/vault-store.js'
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), 'vault-rotate-320-'))
@@ -26,7 +26,12 @@ test('a failure after the key swap rolls the key back and clears the staging', (
     store.set('a', { secret: 'alpha' })
     const originalKey = readFileSync(join(dir, 'master.key'), 'utf8')
 
-    assert.throws(() => store.rotateKey({ failAfterKeySwap: true }), /test seam/)
+    rotateTestHooks.failAfterKeySwap = true
+    try {
+      assert.throws(() => store.rotateKey(), /rotation aborted/)
+    } finally {
+      rotateTestHooks.failAfterKeySwap = false
+    }
 
     // The disk key is the one we started with, not the fresh one.
     assert.equal(readFileSync(join(dir, 'master.key'), 'utf8'), originalKey, 'disk key must be rolled back')
@@ -44,6 +49,9 @@ test('a failure after the key swap rolls the key back and clears the staging', (
     assert.equal(store.rotateKey(), 2)
     assert.notEqual(readFileSync(join(dir, 'master.key'), 'utf8'), originalKey)
     assert.equal(store.reveal('a').secret, 'alpha')
+    // The previous key must not stay behind: a plaintext copy that unseals every
+    // historical ciphertext is exactly the material a vault should not keep.
+    assert.equal(existsSync(join(dir, 'master.key.bak')), false, 'the key backup must be removed after success')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
