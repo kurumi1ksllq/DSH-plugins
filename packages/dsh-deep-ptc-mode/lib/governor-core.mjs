@@ -937,7 +937,9 @@ function g1Code(rule) {
  * @returns {{hit:boolean, rule:string|null, detail:object}}
  */
 function evaluateG1(state) {
-	if (state.stepInTurn + 1 >= CONFIG.g1cMaxStepsPerTurn) {
+	// #350: the step number is 1-based, so `nextStep == max` is the LAST allowed
+	// step, not one past it — the old `>=` blocked it and a limit of N ran N-1.
+	if (state.stepInTurn + 1 > CONFIG.g1cMaxStepsPerTurn) {
 		return { hit: true, rule: "G1-C", detail: { nextStep: state.stepInTurn + 1, max: CONFIG.g1cMaxStepsPerTurn } };
 	}
 	if (state.consecutiveZero >= CONFIG.g1aZeroSteps) {
