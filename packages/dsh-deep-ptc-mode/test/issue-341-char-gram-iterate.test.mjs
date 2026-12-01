@@ -54,5 +54,21 @@ test('a spread term with no loop does not cut on the term', () => {
   for (let i = 0; i < 80; i += 1) parts.push(TERM + `完全不同的叙述第${i}段讲别的事情啊。`)
   const text = parts.join('')
   const verdict = detectNGramLoop(text)
-  if (verdict !== null) assert.notEqual(verdict.maxGram, TERM, 'the spread term must not be the chosen gram')
+  if (verdict !== null) {
+    // `TERM` starts with the 5-char gram `配置项说明`; the OLD behavior cut there.
+    assert.ok(!TERM.startsWith(verdict.maxGram), `the spread term (or its prefix) was chosen: ${verdict.maxGram}`)
+  }
+})
+
+test('a numbered checklist does not read as a loop', () => {
+  // #341 review: iterating candidates re-opens the checklist false positive —
+  // "第N步：检查磁盘空间是否足够，…" repeated with only the number varying has a
+  // perfectly stable context, so stability alone cannot save it. Density per
+  // occurrence can: a real loop repeats back to back (span/occurrence ≈ gram),
+  // a checklist is ~7× the gram apart.
+  const parts = []
+  for (let i = 0; i < 70; i += 1) {
+    parts.push('第' + i + '步：检查磁盘空间是否足够，并记录当前占用量，然后继续下一步骤的核对工作。')
+  }
+  assert.equal(detectNGramLoop(parts.join('')), null)
 })

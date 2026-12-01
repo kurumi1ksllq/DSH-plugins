@@ -596,6 +596,12 @@ const NGram_CONTEXT_MIN_RATIO = 0.65;
 const NGram_WORD_CANDIDATE_LIMIT = 12;
 // #341: the char track iterates too; substrings of a rejected term eat budget.
 const NGram_CHAR_CANDIDATE_LIMIT = 40;
+// #341 review: a weak candidate (coverage just over the 0.05 floor) must clear a
+// stricter bar — its stability is more likely to be a coincidence of shared
+// neighbors, and a checklist/numbered list is exactly that shape.
+// "Back to back" means each occurrence is within a small multiple of the gram
+// itself (measured: a real loop ≈ 9/5 chars, a checklist ≈ 38/5).
+const NGram_DENSITY_MAX_PER_OCCURRENCE = 4;
 /**
  * 修复③（第七轮，长上下文稀释）：覆盖率的分母改用「命中区间」而不是整个尾窗。
  *
@@ -868,17 +874,7 @@ function computeNGramFingerprint(rawText, nGramSize) {
  * @param {Map<string, number>} gramCount
  * @returns {{gram:string, count:number}|null}
  */
-function pickHighestNonStopwordGram(gramCount) {
-	const sorted = [...gramCount.entries()].sort((a, b) => b[1] - a[1]);
-	for (const [gram, count] of sorted) {
-		if (NGram_STOPWORDS.has(gram)) continue;
-		// 停用词比例守卫：若 gram 中 ≥60% 字符在停用词表里，同样跳过
-		const stopCharRatio = [...gram].filter((ch) => NGram_STOPWORDS.has(ch)).length / gram.length;
-		if (stopCharRatio >= 0.6) continue;
-		return { gram, count };
-	}
-	return null;
-}
+
 
 /**
  * 修复③：按频次降序列出全部合格词级 gram（英文 4-gram 专用）。
@@ -1088,7 +1084,24 @@ function detectNGramLoop(fullVisibleText) {
 		const densityCoverage = chosen.count * NGram_PHRASE_MIN / Math.max(spanChars, NGram_DENSITY_MIN_CHARS);
 		const coverage = Math.max(fullCoverage, densityCoverage);
 		if (coverage < NGram_COVERAGE_RATIO) { seen.add(chosen.gram); continue; }
-		if (charGramContextStability(norm, chosen.gram) < NGram_CONTEXT_MIN_RATIO) { seen.add(chosen.gram); continue; }
+		// #341 review: iterating re-opens the door the old "first candidate only"
+		// behavior implicitly closed — a marginal candidate (coverage just over the
+		// 0.05 floor) can slip through on a lucky stable context. A weak candidate
+		// needs BOTH a stricter context and a real repeat count; a dense one keeps
+		// the plain gate.
+		const ctxStability = charGramContextStability(norm, chosen.gram);
+		if (ctxStability < NGram_CONTEXT_MIN_RATIO) { seen.add(chosen.gram); continue; }
+		// #341 review: iterating re-opens the door the old "first candidate only"
+		// behavior implicitly closed. A real loop repeats BACK TO BACK — its span
+		// per occurrence is ≈ the gram itself. A numbered checklist or a term
+		// reused across unrelated sentences has occurrences far apart (large span
+		// per occurrence) even when every other gate passes. Require density.
+		const spanPerOccurrence = charGramSpanLength(norm, chosen.gram) / Math.max(chosen.count, 1);
+		const densityPerOccurrence = spanPerOccurrence / chosen.gram.length;
+		if (densityPerOccurrence > NGram_DENSITY_MAX_PER_OCCURRENCE) {
+			seen.add(chosen.gram);
+			continue;
+		}
 		return { maxGram: chosen.gram, count: chosen.count, coverage };
 	}
 }
@@ -1682,4 +1695,4 @@ function insideUnclosedCodeFence(fullVisibleText) {
 }
 
 // 单行导出:测试的 eval 加载器按行剥 export,多行导出会留下悬挂表达式
-export { TRANSITION_EXEC_VERBS_CN, TRANSITION_EXEC_VERBS_EN, TRANSITION_BRIDGE_CN, TRANSITION_PATTERNS, wantsSoftCut, findTier1OpenerInTail, findTransitionInTail, computeTier1ToTransitionGap, isGapWithinThreshold, CASCADING_PATTERNS, INVESTIGATIVE_TRANSITION_PREFIXES, INVESTIGATIVE_PREFIX_REPEAT_MAX, INVESTIGATIVE_PREFIX_WINDOW_CHARS, INVESTIGATIVE_EXEC_VERBS, countInvestigativePrefixes, countActionVsExecVerbs, shouldTightenInvestigativePrefix, INVESTIGATIVE_CJK_VERB_CHARS, transitionLeadsToInvestigation, findRepeatingTail, renderRepeatAnchor, detectNumberRunaway, renderNumberRunawayAnchor, NGram_WORD_TOKEN_MIN_CHARS, NGram_WORD_GRAM_SIZE, NGram_WORD_MIN_LETTERS, NGram_CJK_MIN_CHARS, NGram_CONTEXT_MIN_RATIO, NGram_WORD_CANDIDATE_LIMIT, NGram_DENSITY_MIN_CHARS, NGram_DENSITY_MIN_TOKENS, NGram_STOPWORDS, normalizeForNGram, pickMaxFromCountMap, computeWordGramFingerprint, extractEnglishWordSegments, stripQuotedSegments, stripFencedBlocks, stripTableRows, stripTraceLines, computeNGramFingerprint, pickHighestNonStopwordGram, listEligibleWordGrams, wordGramContextStability, charGramContextStability, charGramSpanLength, wordGramSpanTokens, detectNGramLoop, renderNGramLoopAnchor, PSEUDO_STRONG_PATTERNS, PSEUDO_WEAK_PATTERNS, PSEUDO_FUNCTION_TAG, PSEUDO_PARAMETER_TAG, PSEUDO_INVOKE_NAME_TAG, PSEUDO_INVOKE_CLOSER, PSEUDO_INVOKE_COMPLETE_BLOCK, PSEUDO_CLOSER_PATTERNS, hasPseudoToolCall, renderPseudoToolAnchor, extractInvalidArgFields, renderToolArgsErrorAnchor, CHURN_PHRASES, CHURN_ACTION_PHRASES, CHURN_ACTION_MIN_HITS, countChurnHits, detectChurn, detectActionChurn, renderChurnAnchor, renderActionChurnAnchor, renderOverLongCoTAnchor, renderOverLongEscalation, overLongCountBySession, OVER_LONG_COUNT_MAP_LIMIT, evictOverLongCountOldest, recordOverLongCut, resetOverLongCountOnTurnBoundary, churnCountBySession, CHURN_COUNT_MAP_LIMIT, evictChurnCountOldest, recordChurnCut, resetChurnCountOnTurnBoundary, renderChurnEscalation, insideUnclosedCodeFence };
+export { TRANSITION_EXEC_VERBS_CN, TRANSITION_EXEC_VERBS_EN, TRANSITION_BRIDGE_CN, TRANSITION_PATTERNS, wantsSoftCut, findTier1OpenerInTail, findTransitionInTail, computeTier1ToTransitionGap, isGapWithinThreshold, CASCADING_PATTERNS, INVESTIGATIVE_TRANSITION_PREFIXES, INVESTIGATIVE_PREFIX_REPEAT_MAX, INVESTIGATIVE_PREFIX_WINDOW_CHARS, INVESTIGATIVE_EXEC_VERBS, countInvestigativePrefixes, countActionVsExecVerbs, shouldTightenInvestigativePrefix, INVESTIGATIVE_CJK_VERB_CHARS, transitionLeadsToInvestigation, findRepeatingTail, renderRepeatAnchor, detectNumberRunaway, renderNumberRunawayAnchor, NGram_WORD_TOKEN_MIN_CHARS, NGram_WORD_GRAM_SIZE, NGram_WORD_MIN_LETTERS, NGram_CJK_MIN_CHARS, NGram_CONTEXT_MIN_RATIO, NGram_WORD_CANDIDATE_LIMIT, NGram_CHAR_CANDIDATE_LIMIT, NGram_DENSITY_MAX_PER_OCCURRENCE, NGram_DENSITY_MIN_CHARS, NGram_DENSITY_MIN_TOKENS, NGram_STOPWORDS, normalizeForNGram, pickMaxFromCountMap, computeWordGramFingerprint, extractEnglishWordSegments, stripQuotedSegments, stripFencedBlocks, stripTableRows, stripTraceLines, computeNGramFingerprint, listEligibleWordGrams, wordGramContextStability, charGramContextStability, charGramSpanLength, wordGramSpanTokens, detectNGramLoop, renderNGramLoopAnchor, PSEUDO_STRONG_PATTERNS, PSEUDO_WEAK_PATTERNS, PSEUDO_FUNCTION_TAG, PSEUDO_PARAMETER_TAG, PSEUDO_INVOKE_NAME_TAG, PSEUDO_INVOKE_CLOSER, PSEUDO_INVOKE_COMPLETE_BLOCK, PSEUDO_CLOSER_PATTERNS, hasPseudoToolCall, renderPseudoToolAnchor, extractInvalidArgFields, renderToolArgsErrorAnchor, CHURN_PHRASES, CHURN_ACTION_PHRASES, CHURN_ACTION_MIN_HITS, countChurnHits, detectChurn, detectActionChurn, renderChurnAnchor, renderActionChurnAnchor, renderOverLongCoTAnchor, renderOverLongEscalation, overLongCountBySession, OVER_LONG_COUNT_MAP_LIMIT, evictOverLongCountOldest, recordOverLongCut, resetOverLongCountOnTurnBoundary, churnCountBySession, CHURN_COUNT_MAP_LIMIT, evictChurnCountOldest, recordChurnCut, resetChurnCountOnTurnBoundary, renderChurnEscalation, insideUnclosedCodeFence };

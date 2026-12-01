@@ -788,7 +788,7 @@ pre-execute 不再 deny）。
 **验证**:新增 `test/issue-348-fingerprint-bucket.test.mjs` 2 条（先红后绿：共享开头的 6 步不触发 G1-B；
 真正相同的 6 步仍触发）。
 
-### dsh-deep-ptc-mode 1.19.19 — 字符轨逐个候选校验(#341)
+### dsh-deep-ptc-mode 1.19.20 — 字符轨逐个候选校验 + 密度闸(#341)
 
 **问题**:字符轨只看最高频的那一个 gram：散布型高频术语（覆盖率/上下文稳定性不合格）直接
 `return null`，排在后面的真循环短语从不被查看——该尾窗的字符轨整段失效。词轨早就逐候选迭代
@@ -798,8 +798,14 @@ pre-execute 不再 deny）。
 校验（频次/覆盖率双口径/上下文稳定，均与词轨同口径），上限 `NGram_CHAR_CANDIDATE_LIMIT = 40`
 （被拒术语的子串会吃预算）。
 
-**验证**:新增 `test/issue-341-char-gram-iterate.test.mjs` 3 条（先红后绿：散布术语 + 尾部密集循环
-必须产出判定而非 null；纯循环不变；只有散布术语时不得把术语选为切断短语）。
+**验证**:`test/issue-341-char-gram-iterate.test.mjs` 增至 4 条（先红后绿 + 反向验证）：
+散布术语 + 尾部密集循环命中且 maxGram 为循环短语（旧实现整窗 null）；纯循环不变；
+只有散布术语时不把术语前缀选为切断短语（旧断言恒真，实测旧实现即切在 TERM 前缀）；
+**编号清单（70 步同一句话只有序号变化）→ null**（迭代放宽后此前必命中——review 实测的误报回归）。
+
+**review 修正**:① 逐候选放宽曾把合法编号清单判成循环（覆盖率 5% 卡线 + 上下文恰好稳定）——
+新增密度闸：span/occurrence ≤ gram×4（实测真循环 ≈ 9/5，清单 ≈ 38/5）；② 原 `pickHighestNonStopwordGram`
+成死代码，删除；③ 第 2 条断言恒真（TERM 8 字 vs maxGram 5 字），改为前缀断言并实测旧实现确实切在 TERM 前缀。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
