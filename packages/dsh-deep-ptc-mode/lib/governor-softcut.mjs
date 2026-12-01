@@ -249,18 +249,14 @@ function isGapWithinThreshold(fullText) {
  * execution" cut the plugin targets.  When a transition is fronted by one of
  * these conjunctions the cut is skipped.
  */
-const CASCADING_PATTERNS = [
-	/(^|[，,\s])(?:and|so|but|because)\s+(?:now|next|then)\b/i,
-	/(^|[，,\s])(?:and|so|but|because)\s+(?:let'?s|let\s+me)\b/i,
-	/(^|[，,\s])(?:and|so|but|because)\s+i\s+(?:will|'ll|am\s+going\s+to)\b/i
-];
-
 /** How far back to look for a conjunction that fronts the transition (#345). */
 const CASCADING_LOOKBEHIND = 24;
 
 /**
- * Same conjunctions, anchored at the END of the window preceding the transition —
- * only a conjunction that introduces THIS transition skips the cut.
+ * The cascade conjunctions ("…, and now i will…", "so next let's…"), anchored at
+ * the END of the window preceding the transition — only a conjunction that
+ * introduces THIS transition skips the cut. The un-anchored table became dead
+ * once the adjacency rule landed (#345), so it lives here as one pattern.
  */
 const CASCADING_LEAD_RE = /(?:^|[，,\s])(?:and|so|but|because)\s+(?:now|next|then|let'?s|let\s+me|i\s+(?:will|'ll|am\s+going\s+to))\s*(?:[,，]\s*)?$/i;
 
@@ -1710,4 +1706,4 @@ function insideUnclosedCodeFence(fullVisibleText) {
 }
 
 // 单行导出:测试的 eval 加载器按行剥 export,多行导出会留下悬挂表达式
-export { TRANSITION_EXEC_VERBS_CN, TRANSITION_EXEC_VERBS_EN, TRANSITION_BRIDGE_CN, TRANSITION_PATTERNS, wantsSoftCut, findTier1OpenerInTail, findTransitionInTail, computeTier1ToTransitionGap, isGapWithinThreshold, CASCADING_PATTERNS, INVESTIGATIVE_TRANSITION_PREFIXES, INVESTIGATIVE_PREFIX_REPEAT_MAX, INVESTIGATIVE_PREFIX_WINDOW_CHARS, INVESTIGATIVE_EXEC_VERBS, countInvestigativePrefixes, countActionVsExecVerbs, shouldTightenInvestigativePrefix, INVESTIGATIVE_CJK_VERB_CHARS, transitionLeadsToInvestigation, findRepeatingTail, renderRepeatAnchor, detectNumberRunaway, renderNumberRunawayAnchor, NGram_WORD_TOKEN_MIN_CHARS, NGram_WORD_GRAM_SIZE, NGram_WORD_MIN_LETTERS, NGram_CJK_MIN_CHARS, NGram_CONTEXT_MIN_RATIO, NGram_WORD_CANDIDATE_LIMIT, NGram_CHAR_CANDIDATE_LIMIT, NGram_DENSITY_MAX_PER_OCCURRENCE, NGram_DENSITY_MIN_CHARS, NGram_DENSITY_MIN_TOKENS, NGram_STOPWORDS, normalizeForNGram, pickMaxFromCountMap, computeWordGramFingerprint, extractEnglishWordSegments, stripQuotedSegments, stripFencedBlocks, stripTableRows, stripTraceLines, computeNGramFingerprint, listEligibleWordGrams, wordGramContextStability, charGramContextStability, charGramSpanLength, wordGramSpanTokens, detectNGramLoop, renderNGramLoopAnchor, PSEUDO_STRONG_PATTERNS, PSEUDO_WEAK_PATTERNS, PSEUDO_FUNCTION_TAG, PSEUDO_PARAMETER_TAG, PSEUDO_INVOKE_NAME_TAG, PSEUDO_INVOKE_CLOSER, PSEUDO_INVOKE_COMPLETE_BLOCK, PSEUDO_CLOSER_PATTERNS, hasPseudoToolCall, renderPseudoToolAnchor, extractInvalidArgFields, renderToolArgsErrorAnchor, CHURN_PHRASES, CHURN_ACTION_PHRASES, CHURN_ACTION_MIN_HITS, countChurnHits, detectChurn, detectActionChurn, renderChurnAnchor, renderActionChurnAnchor, renderOverLongCoTAnchor, renderOverLongEscalation, overLongCountBySession, OVER_LONG_COUNT_MAP_LIMIT, evictOverLongCountOldest, recordOverLongCut, resetOverLongCountOnTurnBoundary, churnCountBySession, CHURN_COUNT_MAP_LIMIT, evictChurnCountOldest, recordChurnCut, resetChurnCountOnTurnBoundary, renderChurnEscalation, insideUnclosedCodeFence };
+export { TRANSITION_EXEC_VERBS_CN, TRANSITION_EXEC_VERBS_EN, TRANSITION_BRIDGE_CN, TRANSITION_PATTERNS, wantsSoftCut, findTier1OpenerInTail, findTransitionInTail, computeTier1ToTransitionGap, isGapWithinThreshold, INVESTIGATIVE_TRANSITION_PREFIXES, INVESTIGATIVE_PREFIX_REPEAT_MAX, INVESTIGATIVE_PREFIX_WINDOW_CHARS, INVESTIGATIVE_EXEC_VERBS, countInvestigativePrefixes, countActionVsExecVerbs, shouldTightenInvestigativePrefix, INVESTIGATIVE_CJK_VERB_CHARS, transitionLeadsToInvestigation, findRepeatingTail, renderRepeatAnchor, detectNumberRunaway, renderNumberRunawayAnchor, NGram_WORD_TOKEN_MIN_CHARS, NGram_WORD_GRAM_SIZE, NGram_WORD_MIN_LETTERS, NGram_CJK_MIN_CHARS, NGram_CONTEXT_MIN_RATIO, NGram_WORD_CANDIDATE_LIMIT, NGram_CHAR_CANDIDATE_LIMIT, NGram_DENSITY_MAX_PER_OCCURRENCE, NGram_DENSITY_MIN_CHARS, NGram_DENSITY_MIN_TOKENS, NGram_STOPWORDS, normalizeForNGram, pickMaxFromCountMap, computeWordGramFingerprint, extractEnglishWordSegments, stripQuotedSegments, stripFencedBlocks, stripTableRows, stripTraceLines, computeNGramFingerprint, listEligibleWordGrams, wordGramContextStability, charGramContextStability, charGramSpanLength, wordGramSpanTokens, detectNGramLoop, renderNGramLoopAnchor, PSEUDO_STRONG_PATTERNS, PSEUDO_WEAK_PATTERNS, PSEUDO_FUNCTION_TAG, PSEUDO_PARAMETER_TAG, PSEUDO_INVOKE_NAME_TAG, PSEUDO_INVOKE_CLOSER, PSEUDO_INVOKE_COMPLETE_BLOCK, PSEUDO_CLOSER_PATTERNS, hasPseudoToolCall, renderPseudoToolAnchor, extractInvalidArgFields, renderToolArgsErrorAnchor, CHURN_PHRASES, CHURN_ACTION_PHRASES, CHURN_ACTION_MIN_HITS, countChurnHits, detectChurn, detectActionChurn, renderChurnAnchor, renderActionChurnAnchor, renderOverLongCoTAnchor, renderOverLongEscalation, overLongCountBySession, OVER_LONG_COUNT_MAP_LIMIT, evictOverLongCountOldest, recordOverLongCut, resetOverLongCountOnTurnBoundary, churnCountBySession, CHURN_COUNT_MAP_LIMIT, evictChurnCountOldest, recordChurnCut, resetChurnCountOnTurnBoundary, renderChurnEscalation, insideUnclosedCodeFence };
