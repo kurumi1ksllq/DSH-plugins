@@ -490,7 +490,12 @@ function detectNumberRunaway(fullVisibleText) {
 	const toks = [];
 	let m;
 	while ((m = DIGIT_RE.exec(fullVisibleText)) !== null) {
-		toks.push({ v: Number(m[0]), raw: m[0], idx: m.index });
+		// 17+ digit ids collapse to the same double (`Number` loses precision), so
+		// an ORDER comparison must use BigInt when the token is an integer string
+		// (#344 review: a long DESCENDING id list otherwise read as increasing).
+		let big = null;
+		try { big = BigInt(m[0]); } catch { big = null; }
+		toks.push({ v: Number(m[0]), big, raw: m[0], idx: m.index });
 	}
 	if (toks.length < 2) return null;
 	// group consecutive tokens into runs; a new run starts whenever the gap is
@@ -527,7 +532,9 @@ function detectNumberRunaway(fullVisibleText) {
 		if (digitRatio < NUMBER_RUN_MIN_DIGIT_RATIO) continue;
 		let inc = 0;
 		for (let i = 1; i < run.length; i++) {
-			if (run[i].v >= run[i - 1].v) inc++;
+			const now = run[i], prev = run[i - 1];
+			const rises = now.big !== null && prev.big !== null ? now.big >= prev.big : now.v >= prev.v;
+			if (rises) inc++;
 		}
 		const increaseRatio = inc / (run.length - 1);
 		if (increaseRatio < NUMBER_RUN_MIN_INCREASE_RATIO) continue;
