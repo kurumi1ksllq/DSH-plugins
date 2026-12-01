@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 62 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 63 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -692,6 +692,16 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 
 **验证**:新增 `test/issue-359-empty-number.test.mjs` 3 条（先红后绿：清空回退默认、合法值照常、
 非布尔不被当成开启）。
+
+### dsh-deep-ptc-mode 1.19.10 — web_fetch 目标键保留 query(#351)
+
+**问题**:URL 分支的键是 `origin + pathname`，`?page=1..4` 四个页面塌成同一目标，G2-A 会拦掉
+正常翻页取证；而同文件的 `read` 分支特意把 offset/limit 放进键，两处口径相反。
+
+**修法**:键改为 `origin + pathname + search`（fragment 仍不参与）。
+
+**验证**:新增 `test/issue-351-fetch-query-key.test.mjs` 4 条（先红后绿：四个 page 四个键、
+同 URL 同键、fragment 不参与、read 的 offset 仍分页）。
 
 ### dsh-deep-ptc-mode 1.19.9 — 围栏奇偶判定看全文(#343)
 

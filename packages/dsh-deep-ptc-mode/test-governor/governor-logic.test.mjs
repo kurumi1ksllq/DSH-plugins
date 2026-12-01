@@ -13,8 +13,12 @@ function check(label, cond, extra = "") {
 // ── 目标键：不同文件=不同键；同 URL 去 query；命令参数进入键体（P1-14）──
 check("不同文件路径→不同键",
 	targetKey("read", { file_path: "/a/x.js" }) !== targetKey("read", { file_path: "/a/y.js" }));
-check("同 URL 不同 query→同键",
-	targetKey("browser_open", { url: "http://h/p?a=1" }) === targetKey("browser_open", { url: "http://h/p?b=2" }));
+// #351 口径变更：query 是目标的一部分（与 read 的 offset/limit 同口径），
+// 分页/翻页取证的每次调用是不同目标，不再被 G2-A 合并。
+check("同 URL 不同 query→不同键",
+	targetKey("browser_open", { url: "http://h/p?a=1" }) !== targetKey("browser_open", { url: "http://h/p?b=2" }));
+check("同 URL 同 query→同键",
+	targetKey("browser_open", { url: "http://h/p?a=1" }) === targetKey("browser_open", { url: "http://h/p?a=1" }));
 check("同命令不同参数→不同键（P1-14 事故主因）",
 	targetKey("pwsh", { command: "node t.js --x=1" }) !== targetKey("pwsh", { command: "node t.js --x=2" }));
 check("同命令首段同参数→同键（换管道后缀仍同目标）",

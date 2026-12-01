@@ -1,0 +1,25 @@
+{
+  "issue": 351,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T19:00:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "URL 键保留 query",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

@@ -452,10 +452,15 @@ function targetKey(name, args) {
 	if (name === "pwsh" || name === "bash" || name === "sh") {
 		key = normalizeCommandKey(raw);
 	} else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
-		// 仅真 URL（scheme://）走 URL 分支去 query；Windows 盘符（C:/…）不满足该形状。
+		// 仅真 URL（scheme://）走 URL 分支；Windows 盘符（C:/…）不满足该形状。
 		try {
 			const u = new URL(raw);
-			key = u.origin + u.pathname; // URL 去 query
+			// #351: keep the query. Dropping it made `?page=1..4` on one endpoint a
+			// single target, so G2-A blocked a model that was legitimately paging —
+			// while the `read` branch deliberately puts offset/limit INTO the key.
+			// The fragment is not part of `search`, so `/doc` and `/doc#x` stay one
+			// target while `/list?page=1` and `?page=2` do not.
+			key = u.origin + u.pathname + u.search;
 		} catch {
 			key = raw.replace(/\s+/g, " ").trim();
 		}
