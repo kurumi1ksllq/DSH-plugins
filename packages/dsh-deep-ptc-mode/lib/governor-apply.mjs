@@ -444,6 +444,12 @@ function apply(ctx, config) {
 		 * @returns {{accepted:boolean, expiresAtStep?:number, reason?:string}}
 		 */
 		denyToolCategory(sessionId, category, opts) {
+			// #356: same contract as the soft-cut capability gate — accepting a
+			// denial that no hook will ever consume lies to the caller. Mode off
+			// means no enforcement path exists in this process.
+			if (CONFIG.mode === "off") {
+				return { accepted: false, reason: "governor-disabled（当前档位 off，拦截不会生效）" };
+			}
 			try {
 				const o = opts && typeof opts === "object" ? opts : {};
 				const code = typeof o.code === "string" && o.code ? o.code : BLOCK_CODES.STALL_2;
@@ -486,6 +492,10 @@ function apply(ctx, config) {
 		 * @returns {{accepted:boolean, pending:boolean, reason?:string}}
 		 */
 		rejectStep(sessionId, opts) {
+			// #356: same contract as denyToolCategory.
+			if (CONFIG.mode === "off") {
+				return { accepted: false, pending: false, reason: "governor-disabled（当前档位 off，拦截不会生效）" };
+			}
 			try {
 				const o = opts && typeof opts === "object" ? opts : {};
 				const code = typeof o.code === "string" && o.code ? o.code : BLOCK_CODES.STALL_3;

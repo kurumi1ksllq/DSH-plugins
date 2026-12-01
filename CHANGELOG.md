@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 65 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 66 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -732,6 +732,16 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 `soft-cut-suppressed` 的升级动作补上同一道闸。
 
 **验证**:新增 `test/issue-354-mode-live.test.mjs`（先红后绿：off 装配后三条钩子存在、pre-step 运行但不 reject）。
+
+### dsh-deep-ptc-mode 1.19.14 — mode=off 时治理服务拒绝受理(#356)
+
+**问题**:`denyToolCategory` / `rejectStep` 在档位 off 时仍回 `accepted:true` 并写日志，但 off 下没有
+钩子会消费拦截——调用方据 accepted 判定「已阻断」，实际什么都没发生。
+
+**修法**:两个服务入口在 off 时返回 `{accepted:false, reason:"governor-disabled…"}`，
+与 soft-cut 的能力门同一口径。
+
+**验证**:新增 `test/issue-356-services-gate.test.mjs` 2 条（先红后绿：off 拒绝受理、g1g2 照常受理）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
