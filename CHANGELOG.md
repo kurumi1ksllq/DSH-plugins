@@ -880,9 +880,9 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **问题**:默认 zh 下唯一结论锚点写死英文；切 en 后 G1 软停/硬拦的规则说明与前缀仍是中文，英文收尾指令还反向要求“用中文总结”。
 
-**修法**:新增双语锚点标题字典，`renderAnchor` 接收 locale；G1 软停 notice 与硬拦 reason 按 locale 生成；英文收尾改为“用本次对话的语言”。
+**修法**:新增双语锚点标题字典，`renderAnchor` 接收 locale；G1 规则说明/前后缀/收尾要求统一进入 COPY 字典，软停 notice 与硬拦 reason 按 locale 生成；恢复默认中文硬拦的 `[PLUGIN_ID]` 前缀；英文收尾改为“用本次对话的语言”。
 
-**验证**:新增 `test/issue-358-copy-locale.test.mjs` 3 条（锚点语言、英文软停+硬拦、中文默认），旧实现 2 条红；既有 locale 契约同步更新。
+**验证**:新增 `test/issue-358-copy-locale.test.mjs` 5 条（锚点语言、英文软停+硬拦、G1-A 行为与 G1-A/B 文案、中文默认），旧实现 2 条红；既有 locale 契约同步更新。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 

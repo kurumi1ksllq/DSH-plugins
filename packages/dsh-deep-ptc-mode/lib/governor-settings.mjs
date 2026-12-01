@@ -318,7 +318,7 @@ const SETTINGS_SCHEMA = [
 			{ value: "zh", label: { zh: "中文（默认）", en: "Chinese (default)" } },
 			{ value: "en", label: { zh: "English", en: "English" } }
 		],
-		hint: { zh: "锚点/deny/收尾指令等注入给模型的提示文案语言。默认中文（与历史行为逐字一致）；切换英文不影响检测词表与检测逻辑。", en: "Language of model-facing hints (anchors/deny/wrap-up). Default Chinese (byte-identical to historical behavior); switching to English never affects detector vocabularies or logic." } },
+		hint: { zh: "锚点/deny/收尾指令等注入给模型的提示文案语言。默认中文（#358 起锚点与 G1 规则说明也统一为中文）；切换英文不影响检测词表与检测逻辑。", en: "Language of model-facing hints (anchors/deny/wrap-up). Default Chinese (#358 unifies anchor headings and G1 rule text to Chinese); switching to English never affects detector vocabularies or logic." } },
 ];
 
 /**

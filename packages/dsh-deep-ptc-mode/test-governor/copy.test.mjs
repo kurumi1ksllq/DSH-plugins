@@ -46,6 +46,8 @@ test("COPY: 每个位点按真实签名产出非空文本", () => {
 		churnEsc: [2], churnEscBudget: [],
 		externalAnchorPrefix: [], externalAnchorFallback: [],
 		softStopTail: [], anchorSoftCut: [], anchorSettled: [],
+		g1Rule: ["G1-C", { nextStep: 61, max: 60 }, {}], g1NoticeHead: ["p", "G1-C", "cap", 4],
+		g1RejectHead: ["p", "G1-C", "cap", 4], g1RejectTail: [],
 		denyStall2: ["search", 42, 40],
 		g2bScope: [], g2aScope: [],
 		g2bCount: [4, 3], g2aCount: [6, 5],

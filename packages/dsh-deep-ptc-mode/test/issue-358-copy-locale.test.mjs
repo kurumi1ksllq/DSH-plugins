@@ -10,6 +10,8 @@ process.env.DSH_STALL_GOVERNOR_SETTINGS_PATH = join(tmpdir(), `gov-358-${process
 const { apply } = await import('../lib/governor.js')
 const { renderAnchor } = await import('../lib/governor-anchor.mjs')
 const { applyRuntimeSettings } = await import('../lib/governor-settings.mjs')
+const { copy } = await import('../lib/governor-copy.mjs')
+const { CONFIG } = await import('../lib/governor-core.mjs')
 
 function createCtx() {
   const handlers = new Map()
@@ -55,6 +57,11 @@ test('the conclusion anchor uses the selected locale', () => {
   assert.match(renderAnchor(['已经读完文件'], false, 'zh'), /^结论锚点/)
   assert.match(renderAnchor(['finished reading'], false, 'en'), /^COT anchor/)
   assert.match(renderAnchor(['默认是中文'], true), /^结论锚点/)
+  // #358 review: the two branches use DIFFERENT headings — a swap must go red.
+  assert.match(renderAnchor(['x'], true, 'en'), /before this continuation/)
+  assert.match(renderAnchor(['x'], false, 'en'), /before the last tool call/)
+  assert.match(renderAnchor(['x'], true, 'zh'), /本次续写前/)
+  assert.match(renderAnchor(['x'], false, 'zh'), /上一次工具调用/)
 })
 
 test('English soft-stop and hard-reject messages are English', async () => {
@@ -77,6 +84,29 @@ test('English soft-stop and hard-reject messages are English', async () => {
   }
 })
 
+test('G1-A English rule text also follows the locale', async () => {
+  process.env.DSH_STALL_GOVERNOR_MODE = 'g1g2'
+  process.env.DSH_STALL_GOVERNOR_G1A_N = '2'
+  try {
+    const ctx = createCtx()
+    apply(ctx, { copyLocale: 'en' })
+    const session = { id: 'locale-en-g1ab' }
+    const emit = (type, data) => ctx.emit('session/event', session, { type, data })
+    for (const step of [1, 2, 3]) {
+      await emit('step/start', { turn: 1, step })
+      await emit('assistant/message', { turn: 1, step, message: { content: [{ type: 'reasoning', text: `r${step}` }] } })
+      await emit('tool/result', { step, message: { isError: true, content: 'Error: 401' } })
+      const verdict = await ctx.emit('agent/pre-step', { turn: 1, step: step + 1, agent: { session } })
+      if (step >= 2) assert.match(JSON.stringify(verdict), /consecutive steps with no delivery/)
+    }
+    ctx.restore()
+  } finally {
+    applyRuntimeSettings({ copyLocale: 'zh' })
+    delete process.env.DSH_STALL_GOVERNOR_MODE
+    delete process.env.DSH_STALL_GOVERNOR_G1A_N
+  }
+})
+
 test('Chinese remains the default for both anchor and reject messages', async () => {
   try {
     const { soft } = await twoHits('zh')
@@ -90,4 +120,13 @@ test('Chinese remains the default for both anchor and reject messages', async ()
     delete process.env.DSH_STALL_GOVERNOR_MODE
     delete process.env.DSH_STALL_GOVERNOR_G1C_MAX
   }
+})
+
+test('G1-A read-churn and G1-B fingerprint details are translated', () => {
+  const en = copy('en')
+  assert.match(en.g1Rule('G1-A', { kind: 'unproductive-read-loop', consecutiveUnproductive: 4 }, CONFIG), /read-only churn/)
+  assert.match(en.g1Rule('G1-B', { fpSteps: 6 }, CONFIG), /conclusion fingerprint recurred across 6 steps/)
+  const zh = copy('zh')
+  assert.match(zh.g1Rule('G1-A', { kind: 'unproductive-read-loop', consecutiveUnproductive: 4 }, CONFIG), /只读空转/)
+  assert.match(zh.g1Rule('G1-B', { fpSteps: 6 }, CONFIG), /同一结论指纹跨 6 步重现/)
 })

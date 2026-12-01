@@ -733,27 +733,8 @@ function apply(ctx, config) {
 					// P1-16：reject 文案三要素 = 触发规则与计数口径 + 当前步序 + 合法继续出口。
 					// #358: the reject/notice wording is prompt text; follow the
 					// injected-language setting instead of always zh.
-					const zh = settings.copyLocale !== "en";
-					const ruleText = (() => {
-						if (verdict.rule === "G1-A") {
-							if (verdict.detail.kind === "unproductive-read-loop") {
-								return zh
-									? `连续 ${verdict.detail.consecutiveUnproductive} 步成功调用但无交付（只读空转，阈值 ${CONFIG.g1aUnproductiveSteps}）`
-									: `${verdict.detail.consecutiveUnproductive} consecutive steps with successful calls but no delivery (read-only churn, threshold ${CONFIG.g1aUnproductiveSteps})`;
-							}
-							return zh
-								? `连续 ${verdict.detail.consecutiveZero} 步无交付（阈值 ${CONFIG.g1aZeroSteps}）`
-								: `${verdict.detail.consecutiveZero} consecutive steps with no delivery (threshold ${CONFIG.g1aZeroSteps})`;
-						}
-						if (verdict.rule === "G1-B") {
-							return zh
-								? `同一结论指纹跨 ${verdict.detail.fpSteps} 步重现（阈值 ${CONFIG.g1bFingerprintSteps}）`
-								: `the same conclusion fingerprint recurred across ${verdict.detail.fpSteps} steps (threshold ${CONFIG.g1bFingerprintSteps})`;
-						}
-						return zh
-							? `单回合步数 ${verdict.detail.nextStep} 达硬顶 ${verdict.detail.max}`
-							: `step ${verdict.detail.nextStep} hit the per-turn hard cap of ${verdict.detail.max}`;
-					})();
+					const tG1 = copy(settings.copyLocale);
+					const ruleText = tG1.g1Rule(verdict.rule, verdict.detail, CONFIG);
 					// 软停优先（2026-10-17 根治静默中断）：硬 reject 会让内核把 turn 直接
 					// 记成 {"kind":"blocked"} 并丢弃本载荷的 reason，前端也不渲染 blocked，
 					// 用户看到的就是"话说到一半消失"。改为：同一 turn 首次命中时投递一条
@@ -766,9 +747,7 @@ function apply(ctx, config) {
 						const notice = createUserMessage({
 							content: [{
 								type: "text",
-								text: (zh
-									? `【${PLUGIN_ID}】${verdict.rule}：${ruleText}（当前第 ${state.globalStepSeq} 步）。`
-									: `[${PLUGIN_ID}] ${verdict.rule}: ${ruleText} (step ${state.globalStepSeq}).`)
+								text: tG1.g1NoticeHead(PLUGIN_ID, verdict.rule, ruleText, state.globalStepSeq)
 									+ tStop.softStopTail()
 							}],
 							source: SOFT_STOP_SOURCE
@@ -791,9 +770,8 @@ function apply(ctx, config) {
 					}
 					return {
 						kind: "reject",
-						reason: zh
-							? `【${PLUGIN_ID}】${verdict.rule}：${ruleText}（当前第 ${state.globalStepSeq} 步）。已投递收尾指令但仍在继续调用工具，会话在此停止，请人工确认后重新定向`
-							: `[${PLUGIN_ID}] ${verdict.rule}: ${ruleText} (step ${state.globalStepSeq}). A wrap-up instruction was delivered but tool calls continued; the session stops here for human review.`,
+						reason: tG1.g1RejectHead(PLUGIN_ID, verdict.rule, ruleText, state.globalStepSeq)
+							+ tG1.g1RejectTail(),
 						code: g1Code(verdict.rule),
 						evidenceSeq: state.globalStepSeq,
 						autoResume: { max: CONFIG.g1MaxAutoResume, switchAction: CONFIG.g1AutoResumeSwitchAction }

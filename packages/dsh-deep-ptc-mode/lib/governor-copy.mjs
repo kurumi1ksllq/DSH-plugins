@@ -2,8 +2,8 @@
  * dsh-stall-governor — 注入模型文案字典(#132 T4.ptc ②)。
  *
  * 全部「注入给模型」的文案位点:软切锚点(render* 系列)、升级指令、外部软切
- * 引导语、deny reason、soft-stop 收尾指令、命令执行纪律块。zh 为既有逐字文案
- * (默认,行为零变化);en 为等义翻译。
+ * 引导语、deny reason、soft-stop 收尾指令、命令执行纪律块。默认 zh；#358 起
+ * 结论锚点标题与 G1 规则说明也统一中文，en 为等义翻译。
  *
  * 纪律:检测器词表(CONCLUSION_OPENERS / CHURN_PHRASES / 停用词表等)是检测
  * 逻辑本体,严禁进本字典——翻义即失效(#132 §C)。
@@ -61,6 +61,17 @@ const COPY = {
 		externalAnchorFallback: () => "检测到语义停滞的外部软切请求，要求立即停止当前重复论述，用新的一步推进任务。",
 		// G1 soft-stop 收尾指令(governor-apply)
 		softStopTail: () => "已到本回合收尾边界：请立即停止调用工具，用 3–5 句中文总结已完成成果、当前卡点与下一步建议，然后结束回复。",
+		// G1 reject/notice: one source for rule detail and wrappers (#358 review).
+		g1Rule: (rule, d, cfg) => rule === "G1-A"
+			? (d.kind === "unproductive-read-loop"
+				? `连续 ${d.consecutiveUnproductive} 步成功调用但无交付（只读空转，阈值 ${cfg.g1aUnproductiveSteps}）`
+				: `连续 ${d.consecutiveZero} 步无交付（阈值 ${cfg.g1aZeroSteps}）`)
+			: rule === "G1-B"
+				? `同一结论指纹跨 ${d.fpSteps} 步重现（阈值 ${cfg.g1bFingerprintSteps}）`
+				: `单回合步数 ${d.nextStep} 达硬顶 ${d.max}`,
+		g1NoticeHead: (plugin, rule, detail, step) => `【${plugin}】${rule}：${detail}（当前第 ${step} 步）。`,
+		g1RejectHead: (plugin, rule, detail, step) => `[${plugin}] ${rule}：${detail}（当前第 ${step} 步）。`,
+		g1RejectTail: () => "已投递收尾指令但仍在继续调用工具，会话在此停止，请人工确认后重新定向",
 		anchorSoftCut: () => "结论锚点 — 上文已经得出了结论，本次续写前不要再重新推导；在这些结论之上继续推进：",
 		anchorSettled: () => "结论锚点 — 上一次工具调用之前已经得出了结论；不要再重新推导，在此基础上继续：",
 		// deny reason(governor-apply)——语义监视者类别禁用
@@ -122,6 +133,16 @@ const COPY = {
 		externalAnchorPrefix: () => "External stall-detection request soft-cut: stop the current repeated path and reorganize the next step from this recent visible text:\n\n",
 		externalAnchorFallback: () => "An external soft-cut request detected semantic stall: stop the current repeated argument immediately and advance the task with a new step.",
 		softStopTail: () => "Turn wrap-up boundary reached: stop calling tools now, summarize completed work, current blockers, and the suggested next step in 3–5 sentences in the language of this conversation, then end the reply.",
+		g1Rule: (rule, d, cfg) => rule === "G1-A"
+			? (d.kind === "unproductive-read-loop"
+				? `${d.consecutiveUnproductive} consecutive steps with successful calls but no delivery (read-only churn, threshold ${cfg.g1aUnproductiveSteps})`
+				: `${d.consecutiveZero} consecutive steps with no delivery (threshold ${cfg.g1aZeroSteps})`)
+			: rule === "G1-B"
+				? `the same conclusion fingerprint recurred across ${d.fpSteps} steps (threshold ${cfg.g1bFingerprintSteps})`
+				: `step ${d.nextStep} hit the per-turn hard cap of ${d.max}`,
+		g1NoticeHead: (plugin, rule, detail, step) => `[${plugin}] ${rule}: ${detail} (step ${step}).`,
+		g1RejectHead: (plugin, rule, detail, step) => `[${plugin}] ${rule}: ${detail} (step ${step}).`,
+		g1RejectTail: () => "A wrap-up instruction was delivered but tool calls continued; the session stops here for human review.",
 		anchorSoftCut: () => "COT anchor — conclusions established above, before this continuation. Do not re-derive them; build on them and continue:",
 		anchorSettled: () => "COT anchor — conclusions established before the last tool call. Do not re-derive these; build on them:",
 		denyStall2: (category, expiresAtStep, currentStep) => `category ${category} has been temporarily disabled by the semantic monitor until step ${expiresAtStep} (current ${currentStep}). Use another evidence-gathering category or advance the task to delivery; to call ${category} again, first explain the situation to the user and get confirmation`,
