@@ -364,7 +364,7 @@ function applyRuntimeSettings(raw) {
 	// byte-level repeat detector permanently unable to fire (the n-gram path still
 	// works, so the panel looks healthy). Pull the probe down to what the window
 	// can support instead of entering that state.
-	merged.repeatProbeChars = Math.min(merged.repeatProbeChars, Math.max(16, Math.floor(merged.repeatWindowChars / 2)));
+	merged.repeatProbeChars = Math.min(merged.repeatProbeChars, Math.floor(merged.repeatWindowChars / 2));
 
 	// D3：transitionTextMode 枚举白名单。非法值回退默认 separateThreshold，
 	// 拒绝半生效状态（开关按字面理解，但行为不可预期）。

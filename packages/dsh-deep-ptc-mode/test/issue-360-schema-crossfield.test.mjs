@@ -33,3 +33,11 @@ test('a compatible pair is left alone', () => {
   assert.equal(applied.repeatWindowChars, 16000)
   assert.equal(applied.repeatProbeChars, 2000)
 })
+
+test('the exact half-window boundary is kept', () => {
+  // `window=1000, probe=500` is the largest probe the detector can use: the
+  // precondition is a strict `<`, so equality still works.
+  const applied = applyRuntimeSettings({ repeatWindowChars: 1000, repeatProbeChars: 500 })
+  assert.equal(applied.repeatProbeChars, 500)
+  assert.ok(REPEAT_WINDOW_CHARS >= 2 * REPEAT_PROBE_CHARS)
+})
