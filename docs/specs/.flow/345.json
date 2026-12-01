@@ -1,10 +1,25 @@
 {
   "issue": 345,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-02T05:00:00+08:00",
-  "tickets": [{ "id": 1, "title": "连词豁免按邻近性判别", "state": "done" }],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "stage": "done",
+  "updatedAt": "2026-12-02T05:40:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "连词豁免按邻近性判别",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 2,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": true
+  }
 }
