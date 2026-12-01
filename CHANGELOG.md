@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 62 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 63 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -682,6 +682,16 @@ digitRatio 少算），而 `\d{1,4}` 又匹配不到 5 位以上数字（epoch �
 
 **验证**:新增 `test/issue-350-g1c-boundary.test.mjs` 3 条（先红后绿：第 max 步放行、第 max+1 步拦截、
 上限 10 时第 9/10 步放行）。
+
+### dsh-deep-ptc-mode 1.19.11 — 清空数字框回退默认、布尔严格判型(#359)
+
+**问题**:面板清空数字框提交 `''`，`Number('')` 是 0（有限数），于是被夹到 schema **最小值**——
+用户以为「清空=恢复默认」，实际拿到最激进的一端（如空转阈值 18→5）。布尔项写 `"false"`/`0` 反被当成开启。
+
+**修法**:`clampNumber` 对空串/空白/null 直接回退默认；`flag` 只认真正的 boolean。
+
+**验证**:新增 `test/issue-359-empty-number.test.mjs` 3 条（先红后绿：清空回退默认、合法值照常、
+非布尔不被当成开启）。
 
 ### dsh-deep-ptc-mode 1.19.10 — web_fetch 目标键保留 query(#351)
 
