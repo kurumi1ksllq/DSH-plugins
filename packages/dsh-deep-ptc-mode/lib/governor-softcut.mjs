@@ -113,7 +113,11 @@ function wantsSoftCut(fullVisibleText, minReasoningChars) {
 		while ((match = globalPattern.exec(tail)) !== null) {
 			if (match.index + match[0].length > transitionEnd) {
 				transitionEnd = match.index + match[0].length;
-				transitionStart = match.index;
+				// The English pattern eats its leading separator into group 1; the
+				// transition itself starts after it (#345 review F2: anchoring at
+				// match.index left "so " out of `before` for CJK, but for English it
+				// left the connective word out entirely — the exemption never fired).
+				transitionStart = match.index + (typeof match[1] === "string" ? match[1].length : 0);
 				transitionVerb = match.length > 1 ? match[match.length - 1] : "";
 			}
 		}
@@ -258,7 +262,7 @@ const CASCADING_LOOKBEHIND = 24;
  * introduces THIS transition skips the cut. The un-anchored table became dead
  * once the adjacency rule landed (#345), so it lives here as one pattern.
  */
-const CASCADING_LEAD_RE = /(?:^|[，,\s])(?:and|so|but|because)\s+(?:now|next|then|let'?s|let\s+me|i\s+(?:will|'ll|am\s+going\s+to))\s*(?:[,，]\s*)?$/i;
+const CASCADING_LEAD_RE = /(?:^|[\s，,、；;。])(?:and|so|but|because)\s+(?:(?:now|next|then|let'?s|let\s+me|i\s+(?:will|'ll|am\s+going\s+to))\s*)?[。，,、；;.]?\s*$/i;
 
 /**
  * Tokens that can LEAD a transition announcement; stripped from the follow text

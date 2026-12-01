@@ -828,8 +828,13 @@ pre-execute 不再 deny）。
 **修法**:记录 transition 起点，只在「连词紧邻该 transition」时豁免（末尾锚定的 `CASCADING_LEAD_RE`，
 回看 24 字符）。
 
-**验证**:新增 `test/issue-345-cascade-adjacent.test.mjs` 3 条（先红后绿：中段有连词、末尾中文转折仍切；
-连词紧邻则不切；无连词照常切）。
+**验证**:新增 `test/issue-345-cascade-adjacent.test.mjs` 5 条：中段有连词、末尾中文转折仍切；连词紧邻则不切；
+顿号分隔同效；**英文四种级联形态仍不切**（review F2 的回退防护）；无连词照常切。旧实现下 2 条红
+（顿号、英文级联），其余为回归护栏。
+
+**review 修正**:① 英文侧级联豁免曾整体失效（transition 模式把 `next/let me` 吃进匹配，锚点落在连词之后）——
+锚点改到「跳过前导分隔符」处，四种形态实测恢复不切；② 前导分隔类补 `、；;。`；③ 原
+`CASCADING_PATTERNS` 零调用者，连同导出删除（spec 已同步）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
