@@ -105,6 +105,7 @@ function wantsSoftCut(fullVisibleText, minReasoningChars) {
 	// longer starts with the verb — the investigation gate below would otherwise
 	// never see it ("我先看一下配置" matched "我先看", leaving "一下配置…").
 	let transitionEnd = -1;
+	let transitionStart = -1;
 	let transitionVerb = "";
 	for (const pattern of TRANSITION_PATTERNS) {
 		const globalPattern = new RegExp(pattern.source, `${pattern.flags.includes("g") ? "" : "g"}${pattern.flags.includes("i") ? "i" : ""}${pattern.flags.includes("u") ? "u" : ""}`);
@@ -112,14 +113,19 @@ function wantsSoftCut(fullVisibleText, minReasoningChars) {
 		while ((match = globalPattern.exec(tail)) !== null) {
 			if (match.index + match[0].length > transitionEnd) {
 				transitionEnd = match.index + match[0].length;
+				transitionStart = match.index;
 				transitionVerb = match.length > 1 ? match[match.length - 1] : "";
 			}
 		}
 	}
 	if (transitionEnd < 0) return false;
 
-	// A transition that is only a connective cascade mid-sentence is not a cut.
-	if (CASCADING_PATTERNS.some((pattern) => pattern.test(tail))) return false;
+	// A transition that is only a connective cascade mid-sentence is not a cut —
+	// but only when the conjunction FRONTS this transition (#345). Scanning the
+	// whole tail let an unrelated "…, and now …" anywhere in the window suppress
+	// a genuine Chinese transition at the end of it.
+	const before = tail.slice(Math.max(0, transitionStart - CASCADING_LOOKBEHIND), transitionStart);
+	if (CASCADING_LEAD_RE.test(before)) return false;
 
 	// The transition must have started to unfold: enough characters after the
 	// transition word, so a bare "我先" (2 chars) never triggers a cut.
@@ -248,6 +254,15 @@ const CASCADING_PATTERNS = [
 	/(^|[，,\s])(?:and|so|but|because)\s+(?:let'?s|let\s+me)\b/i,
 	/(^|[，,\s])(?:and|so|but|because)\s+i\s+(?:will|'ll|am\s+going\s+to)\b/i
 ];
+
+/** How far back to look for a conjunction that fronts the transition (#345). */
+const CASCADING_LOOKBEHIND = 24;
+
+/**
+ * Same conjunctions, anchored at the END of the window preceding the transition —
+ * only a conjunction that introduces THIS transition skips the cut.
+ */
+const CASCADING_LEAD_RE = /(?:^|[，,\s])(?:and|so|but|because)\s+(?:now|next|then|let'?s|let\s+me|i\s+(?:will|'ll|am\s+going\s+to))\s*(?:[,，]\s*)?$/i;
 
 /**
  * Tokens that can LEAD a transition announcement; stripped from the follow text
