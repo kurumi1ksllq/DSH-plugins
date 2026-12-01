@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 52 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 53 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -594,6 +594,17 @@ pending 行带工具名、失败结果按名配对；368 夹具写不同内容�
 
 **验证**:`test/issue-383-skill-gate.test.mjs` 增至 6 条（交错成功批次、迟到失败、无 id 配对）；
 deep-ptc 包内 129 条全绿（Windows 本机由 1 条假红转绿）。
+### dsh-credential-vault 0.6.16 — 脚本直接执行判定在 Windows 上恒不成立(#318)
+
+**问题**:`import.meta.url === `file://${resolve(argv[1])}`` 比较的是两种不同编码：`import.meta.url` 恒为
+`file:///` + 正斜杠，`resolve()` 返回原生分隔符。POSIX 上恰好能对上，CI 看不到；Windows 上永远不成立——
+`vault-sync`、`scrub-session-secrets` 直接执行时静默退出 0，什么都不做，调用方以为导出/清理成功。
+
+**修法**:新增 `lib/invoked-directly.mjs`（`isInvokedDirectly`），两侧都走原生路径比较；
+两个脚本改用它（scrub 脚本用同款内联写法并补导入）。
+
+**验证**:新增 `test/issue-318-invoked-directly.test.mjs`（先红后绿：Windows/POSIX 配对为 true，
+不同脚本/非 file URL/无参为 false）；本机直接执行 `vault-sync` 从「静默退出 0」变为「打印 usage、退出码 2`。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
