@@ -129,10 +129,10 @@ export async function apply(ctx, config) {
     let runtime='';try{runtime=JSON.stringify(await ctx.agentPresets.readDocument?.('ptc'));}catch{}
     return JSON.stringify(settingsOf(ctx,config))+'\0'+runtime+'\0'+read(officialPresetUrl())+'\0'+read(resolveHost(BASE_DECLARATION_SPECIFIER));
   };
-  let previous=await signature(), detecting=false, active=true;
+  let previous=await signature(), failedSignature=null, retries=0, detecting=false, active=true;
   const detect = async () => {
     if(detecting||!active)return;detecting=true;
-    try {const current=await signature();if(!active||current===previous)return;previous=current;safeMode=false;await refreshed().catch(()=>{});}catch(error){ctx.logger.warn('Deep PTC: upstream detection failed (%s); retaining the active preset',error.message);}finally{detecting=false;}
+    try {const current=await signature();if(!active||current===previous)return;if(current===failedSignature&&retries>=3)return;safeMode=false;const ok=await refreshed().then(()=>true,()=>false);if(!active)return;if(ok){previous=current;failedSignature=null;retries=0;}else{failedSignature=current;retries+=1;}}catch(error){ctx.logger.warn('Deep PTC: upstream detection failed (%s); retaining the active preset',error.message);}finally{detecting=false;}
   };
   // T4.ptc 事件驱动化: loader/volatile-update is the primary channel; the
   // interval is a FALLBACK for signature sources the loader does not track

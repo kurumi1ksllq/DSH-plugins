@@ -1,0 +1,25 @@
+{
+  "issue": 363,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T13:45:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "注册失败回滚 + 保留旧签名",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 2,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
