@@ -455,7 +455,11 @@ function targetKey(name, args) {
 		// 仅真 URL（scheme://）走 URL 分支去 query；Windows 盘符（C:/…）不满足该形状。
 		try {
 			const u = new URL(raw);
-			key = u.origin + u.pathname; // URL 去 query
+			// #351: keep the query. Dropping it made `?page=1..4` on one endpoint a
+			// single target, so G2-A blocked a model that was legitimately paging —
+			// while the `read` branch deliberately puts offset/limit INTO the key.
+			// A hash is kept, but it is not a different page.
+			key = u.origin + u.pathname + u.search;
 		} catch {
 			key = raw.replace(/\s+/g, " ").trim();
 		}
