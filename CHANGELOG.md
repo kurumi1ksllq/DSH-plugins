@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 72 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 73 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -819,6 +819,22 @@ pre-execute 不再 deny）。
 **review 修正**:① 逐候选放宽曾把合法编号清单判成循环（覆盖率 5% 卡线 + 上下文恰好稳定）——
 新增密度闸：span/occurrence ≤ gram×4（实测真循环 ≈ 9/5，清单 ≈ 38/5）；② 原 `pickHighestNonStopwordGram`
 成死代码，删除；③ 第 2 条断言恒真（TERM 8 字 vs maxGram 5 字），改为前缀断言并实测旧实现确实切在 TERM 前缀。
+
+### dsh-deep-ptc-mode 1.19.21 — 连词级联豁免按邻近性判别(#345)
+
+**问题**:`CASCADING_PATTERNS.some(p => p.test(tail))` 只要 160 字符尾窗任意位置有 "and/so/but/because + now/next/then"，
+就放弃切割——与末尾真正的中文转折无关的英文从句会让该切的切不掉。
+
+**修法**:记录 transition 起点，只在「连词紧邻该 transition」时豁免（末尾锚定的 `CASCADING_LEAD_RE`，
+回看 24 字符）。
+
+**验证**:新增 `test/issue-345-cascade-adjacent.test.mjs` 5 条：中段有连词、末尾中文转折仍切；连词紧邻则不切；
+顿号分隔同效；**英文四种级联形态仍不切**（review F2 的回退防护）；无连词照常切。旧实现下 2 条红
+（顿号、英文级联），其余为回归护栏。
+
+**review 修正**:① 英文侧级联豁免曾整体失效（transition 模式把 `next/let me` 吃进匹配，锚点落在连词之后）——
+锚点改到「跳过前导分隔符」处，四种形态实测恢复不切；② 前导分隔类补 `、；;。`；③ 原
+`CASCADING_PATTERNS` 零调用者，连同导出删除（spec 已同步）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
