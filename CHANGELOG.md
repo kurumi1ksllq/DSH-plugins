@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 77 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 78 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -883,6 +883,14 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 **修法**:新增双语锚点标题字典，`renderAnchor` 接收 locale；G1 规则说明/前后缀/收尾要求统一进入 COPY 字典，软停 notice 与硬拦 reason 按 locale 生成；恢复默认中文硬拦的 `[PLUGIN_ID]` 前缀；英文收尾改为“用本次对话的语言”。
 
 **验证**:新增 `test/issue-358-copy-locale.test.mjs` 6 条（锚点语言、英文软停+硬拦、G1-A 行为与 G1-A/B 文案、中文默认、被抑制软切原因），旧实现 2 条红；既有 locale 契约同步更新。review 修正：G1 文案收归 COPY 单源、恢复中文硬拦前缀、补英文句间空格、软切升级原因与语义终判后缀本地化。
+
+### dsh-deep-ptc-mode 1.19.26 — 失速治理设置页跟随宿主语言(#362)
+
+**问题**:面板语言只由 `navigator.language` 一次性决定，宿主语言变化不跟随；三处说明/按钮/提示写死中文，英文界面中英混杂。
+
+**修法**:绑定并注册宿主 locale 服务；删除浏览器语言判定与模块级 shell；硬编码文案收进双语字典。
+
+**验证**:更新 `test-governor/client.test.mjs`，新增 en/zh 标题、三处词典位点与渲染层无硬编码断言；旧实现 3 条红。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
