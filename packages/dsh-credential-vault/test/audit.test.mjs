@@ -107,7 +107,7 @@ test('trimAudit is a no-op on a missing file', () => {
 
 
 // ---- #103 D2/D11:审计文件的原子收缩与权限收紧 ----
-import { chmodSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { AUDIT_FILE } from '../lib/audit.js'
 
 test('trimAudit rewrites the trimmed file atomically with 0600 even if it was 0644', () => {
