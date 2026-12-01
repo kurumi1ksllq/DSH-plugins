@@ -337,6 +337,11 @@ function applyRuntimeSettings(raw) {
 	const merged = { ...DEFAULT_SETTINGS, ...known };
 	const specOf = new Map(SETTINGS_SCHEMA.map((entry) => [entry.key, entry]));
 	const clampNumber = (key) => {
+		// #359: an emptied input box submits '', and `Number('')` is 0 — a finite
+		// number that then clamps to the schema MINIMUM (the most aggressive end),
+		// while the user expects "back to default". Empty means "not provided".
+		const raw = merged[key];
+		if (raw === "" || raw === null || (typeof raw === "string" && raw.trim() === "")) return DEFAULT_SETTINGS[key];
 		const spec = specOf.get(key);
 		// 整数默认键四舍五入取整；比值类键（默认值本身是小数，如 0.5/0.55）保留小数精度，
 		// 否则 Math.round 会把 0.5/0.55 抬成 1，阈值永远落空（D7 修复中发现）。
@@ -347,7 +352,10 @@ function applyRuntimeSettings(raw) {
 		const high = spec?.max ?? Number.MAX_SAFE_INTEGER;
 		return Math.min(high, Math.max(low, value));
 	};
-	const flag = (key) => merged[key] !== false;
+	// #359: only a real boolean is a decision. `"false"` (a quoted YAML value) and
+	// `0` used to read as ON, which is the opposite of what the file says; treat
+	// anything else as "not provided" and keep the shipped default.
+	const flag = (key) => (typeof merged[key] === "boolean" ? merged[key] : DEFAULT_SETTINGS[key]);
 	const text = (key) => typeof merged[key] === "string" ? merged[key].trim() : DEFAULT_SETTINGS[key];
 
 	for (const key of Object.keys(DEFAULT_SETTINGS)) {
