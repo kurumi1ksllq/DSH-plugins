@@ -8,8 +8,14 @@
 // the zero-plaintext `use` path from the audited `reveal` escape hatch.
 // No record ever contains a value.
 
-import { chmodSync, closeSync, existsSync, fchmodSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, fchmodSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+/**
+ * Test-only hooks for `trimAudit` (#325 review). A mutable object rather than a
+ * parameter so the production signature stays `trimAudit(dir)`.
+ */
+export const auditTestHooks = { failRename: false }
 
 export const AUDIT_FILE = 'audit.log'
 export const AUDIT_MAX_LINES = 2000
@@ -101,9 +107,12 @@ export function readAudit(dir, limit = 100) {
 
 /**
  * Trim the audit file to the most recent AUDIT_MAX_LINES lines, keeping every
- * reveal record. Called after an append; failure is silent.
+ * reveal record. Called after an append; failure is reported on the console.
  */
 export function trimAudit(dir) {
+  // Declared outside the try: the catch must be able to clear it even when the
+  // failure happened before it was assigned (#325).
+  let tmp = null
   try {
     const file = join(dir, AUDIT_FILE)
     if (!existsSync(file)) return
@@ -145,7 +154,12 @@ export function trimAudit(dir) {
     // Rewrite through a 0600 temp file + rename: an in-place writeFileSync used
     // to leave a truncated audit log behind on a crash, and silently kept the
     // legacy 0644 mode of an older file (#103 D2/D11).
-    const tmp = `${file}.tmp-${process.pid}-${Date.now()}`
+    tmp = `${file}.tmp-${process.pid}-${Date.now()}`
+    if (auditTestHooks.failRename === true) {
+      // Test-only: fail after the temp file exists, so the cleanup path runs.
+      writeFileSync(tmp, kept.join(String.fromCharCode(10)) + String.fromCharCode(10), 'utf8')
+      throw new Error('audit trim aborted before the rename')
+    }
     const fd = openSync(tmp, 'wx', 0o600)
     try {
       writeFileSync(fd, kept.join('\n') + '\n', 'utf8')
@@ -154,7 +168,57 @@ export function trimAudit(dir) {
       closeSync(fd)
     }
     renameSync(tmp, file)
+  } catch (error) {
+    // #325: a failure here left the temp file behind (the exclusive write means
+    // the next trim also failed), and nothing in the code cleaned it up. Remove
+    // our own temp and leave a diagnostic so the failure is not silent.
+    if (tmp !== null) rmSync(tmp, { force: true })
+    console.warn(`[vault] audit trim failed for ${join(dir, AUDIT_FILE)}: ${error?.message ?? error}`)
+  }
+}
+
+/**
+ * Remove audit temp files left behind by an interrupted trim.
+ *
+ * The name is `${AUDIT_FILE}.tmp-<pid>-<ts>`, so the pattern is predictable; a
+ * process that died between writing the temp and renaming it can otherwise leave
+ * a full copy of the audit log in the vault forever (#325).
+ * @param {string} dir
+ */
+export function sweepAuditTmp(dir) {
+  let names
+  try {
+    names = readdirSync(dir)
   } catch {
-    /* diagnostics only */
+    return
+  }
+  const prefix = `${AUDIT_FILE}.tmp-`
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue
+    // Two DSH processes may share one vault. A temp file whose pid is still
+    // alive and that is recent belongs to another process mid-trim: deleting it
+    // would make that trim fail (#325 review).
+    const [pidText, tsText] = name.slice(prefix.length).split('-')
+    const pid = Number(pidText)
+    const startedAt = Number(tsText)
+    const alive = Number.isInteger(pid) && pid > 0 && isProcessAlive(pid)
+    const age = Date.now() - (Number.isFinite(startedAt) ? startedAt : 0)
+    if (alive && age < STALE_AUDIT_TMP_MS) continue
+    try {
+      rmSync(join(dir, name), { force: true })
+    } catch { /* best effort */ }
+  }
+}
+
+/** How long another process's audit temp file is left alone. */
+const STALE_AUDIT_TMP_MS = 10 * 60 * 1000
+
+/** `kill(pid, 0)` is the portable liveness probe; EPERM means "alive, not ours". */
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error?.code === 'EPERM'
   }
 }
