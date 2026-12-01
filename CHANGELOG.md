@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 75 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 76 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -860,6 +860,17 @@ zsh 会话里 G2-A/G2-B 的重复目标检测系统性失灵。
 
 **review 修正**:① `safeMode = false` 保持在 `refreshed()` 之前（挪到成功后会让安全模式的定义一直留在名册）；
 ② 同一签名连续失败 3 次后停止重试，直到输入再变——避免永久性冲突变成每 30 秒一轮的 churn 与 error 日志。
+
+### dsh-deep-ptc-mode 1.19.24 — 钩子里的 next() 只调一次(#353)
+
+**问题**:`tools/pre-execute` / `agent/pre-step` 的 catch 在 body 抛错后又调一次 `next()`；
+cordis 对每个 listener 只允许一次，第二次抛 `next() called multiple times`，把原始错误替换掉
+（pre-execute → 整批工具失败，pre-step → 整回合 error），承诺的 fail-open 根本没生效。
+
+**修法**:新增 `memoizeNext(next)`，两个钩子入口包一次，catch 里复用同一 promise（已转发就吞掉）。
+
+**验证**:新增 `test/issue-353-single-next.test.mjs` 2 条（pre-execute 一条旧实现下红——`next()` 返回值的
+getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回归护栏，已在注释里注明不反向验证）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
