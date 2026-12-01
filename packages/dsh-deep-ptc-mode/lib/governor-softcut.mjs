@@ -1558,7 +1558,7 @@ const churnCountBySession = new Map();
 /** churn 计数 Map 的上限（LRU：超限逐出最旧 session），与指纹去重 Map 同值。 */
 const CHURN_COUNT_MAP_LIMIT = 32;
 
-/** 超限时逐出最旧 session 记录（插入序，与指纹去重 Map 同一清理模式）。 */
+/** 超限时逐出最久未使用的 session 记录（LRU，与 #346 的重插入语义一致）。 */
 function evictChurnCountOldest() {
 	if (churnCountBySession.size <= CHURN_COUNT_MAP_LIMIT) return;
 	const oldestKey = churnCountBySession.keys().next().value;
