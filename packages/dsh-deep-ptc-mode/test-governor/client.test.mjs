@@ -66,7 +66,7 @@ test('client 真挂载冒烟:factory 执行 + slots.register 组件可渲染(引
     const slots = { inject: (name, fn) => fn(), register: (slot, component) => registered.push({ slot, component }) }
     let localeKey = 'zh'
     const locale = { bind: () => (key) => SHELL_SAMPLE[localeKey][key], register: () => () => {} }
-    loaded.factory(requireStub).apply({ slots, locale })
+    loaded.factory(requireStub).apply({ slots, locale, effect: (fn) => fn() })
     assert.equal(registered.length, 1, 'settings.section 注册一次')
     assert.equal(registered[0].slot.id, 'stall-governor')
     assert.equal(registered[0].slot.order, 997)
@@ -115,7 +115,7 @@ test('#362 不再用浏览器语言，壳内硬编码文案改走词典', () => 
 	assert.equal(gov.includes('navigator.language'), false, '不再读浏览器语言')
 	assert.equal(gov.includes('var UI_LOCALE'), false, '不再有一次性语言常量')
 	assert.match(gov, /ctx\.locale\.bind\('stall-governor'\)/, '绑定宿主 locale')
-	assert.match(gov, /ctx\.effect\?\.\(\(\) => ctx\.locale\.register\('stall-governor', SHELL\)\)/, '向宿主注册双词典')
+	assert.match(gov, /ctx\.effect\?\.\(\(\) => ctx\.locale\.register\('stall-governor', SHELL\)\)/, '向宿主注册双词典（宿主未提供 effect 时容错）')
 	for (const key of ['dualEngine', 'reload', 'persistedMissing']) {
 		assert.ok(gov.includes("t('" + key + "')"), key + ' 必须通过 t() 取文案')
 	}

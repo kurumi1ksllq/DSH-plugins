@@ -316,12 +316,14 @@ window.__ModuleLoader__.load({
       var spec = props.spec
       var value = props.value
       var onChange = props.onChange
+      var disabled = props.disabled === true
       var type = spec.type || 'text'
 
       if (type === 'boolean') {
         return h('input', {
           type: 'checkbox',
           checked: value === true,
+          disabled: disabled,
           style: checkboxStyle(),
           onChange: function (e) { onChange(e.target.checked) }
         })
@@ -333,6 +335,7 @@ window.__ModuleLoader__.load({
           value: value === undefined || value === null ? '' : String(value),
           min: spec.min,
           max: spec.max,
+          disabled: disabled,
           style: numberInputStyle(),
           onChange: function (e) {
             var raw = e.target.value
@@ -367,6 +370,7 @@ window.__ModuleLoader__.load({
               'select',
               {
                 value: value === undefined || value === null ? '' : String(value),
+                disabled: disabled,
                 style: isExperimental ? Object.assign(selectStyle(), { borderColor: THEME.danger }) : selectStyle(),
                 onChange: function (e) { onChange(e.target.value) }
               },
@@ -407,6 +411,7 @@ window.__ModuleLoader__.load({
                   key: 'c',
                   type: 'checkbox',
                   checked: selected.indexOf(val) >= 0,
+                  disabled: disabled,
                   style: checkboxStyle(),
                   onChange: function (e) {
                     var next = asArray(value)
@@ -429,6 +434,7 @@ window.__ModuleLoader__.load({
       return h('input', {
         type: 'text',
         value: value === undefined || value === null ? '' : String(value),
+        disabled: disabled,
         style: textInputStyle(),
         onChange: function (e) { onChange(e.target.value) }
       })
@@ -468,6 +474,10 @@ window.__ModuleLoader__.load({
       var savingState = React.useState(false)
       var saving = savingState[0]
       var setSaving = savingState[1]
+      var savingRef = React.useRef(false)
+      var draftRef = React.useRef({})
+      var draftVersion = React.useRef(0)
+      var loadGeneration = React.useRef(0)
 
       var noticeState = React.useState('')
       var notice = noticeState[0]
@@ -478,14 +488,20 @@ window.__ModuleLoader__.load({
       var setErrorMessage = errorState[1]
 
       function load() {
+        if (savingRef.current) return
+        var generation = ++loadGeneration.current
         fetch(SETTINGS_API)
           .then(function (res) { return res.json() })
           .then(function (body) {
+            // #364: a GET that lands after a save must not restore the old values.
+            if (generation !== loadGeneration.current || savingRef.current) return
             if (!body || body.ok !== true) {
               setErrorMessage(shell.loadFailed + ((body && body.error) || shell.unknown))
             } else {
               setPayload(body)
-              setDraft(Object.assign({}, body.settings))
+              var nextDraft = Object.assign({}, body.settings)
+              draftRef.current = nextDraft
+              setDraft(nextDraft)
               setErrorMessage('')
             }
             setLoading(false)
@@ -499,12 +515,17 @@ window.__ModuleLoader__.load({
       React.useEffect(load, [])
 
       function persist() {
+        if (savingRef.current) return
+        savingRef.current = true
+        loadGeneration.current += 1
+        var submittedDraft = draft
+        var submittedVersion = draftVersion.current
         setSaving(true)
         setNotice('')
         fetch(SETTINGS_API, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ settings: draft })
+          body: JSON.stringify({ settings: submittedDraft })
         })
           .then(function (res) { return res.json() })
           .then(function (body) {
@@ -513,7 +534,12 @@ window.__ModuleLoader__.load({
               return
             }
             setErrorMessage('')
-            setDraft(Object.assign({}, body.settings))
+            // Only write back when nothing changed the draft since submission.
+            if (draftVersion.current === submittedVersion) {
+              var nextDraft = Object.assign({}, body.settings)
+              draftRef.current = nextDraft
+              setDraft(nextDraft)
+            }
             setPayload(function (prev) {
               return Object.assign({}, prev, { settings: body.settings })
             })
@@ -524,7 +550,10 @@ window.__ModuleLoader__.load({
           .catch(function (err) {
             setErrorMessage(shell.saveFailed + (err && err.message ? err.message : String(err)))
           })
-          .then(function () { setSaving(false) })
+          .then(function () {
+            savingRef.current = false
+            setSaving(false)
+          })
       }
 
       if (loading) {
@@ -584,10 +613,14 @@ window.__ModuleLoader__.load({
                 spec: spec,
                 t: t,
                 value: draft[spec.key],
+                disabled: saving,
                 onChange: function (v) {
+                  if (savingRef.current) return
+                  draftVersion.current += 1
                   setDraft(function (prev) {
                     var next = Object.assign({}, prev)
                     next[spec.key] = v
+                    draftRef.current = next
                     return next
                   })
                   setNotice('')
@@ -740,6 +773,7 @@ t('dualEngine')
               {
                 key: 'r',
                 style: secondaryButtonStyle(),
+                disabled: saving,
                 onClick: function () {
                   load()
                   setNotice('')

@@ -1,0 +1,25 @@
+{
+  "issue": 364,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-12-01T16:15:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "保存期间锁定控件",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
