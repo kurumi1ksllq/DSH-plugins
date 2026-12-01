@@ -588,6 +588,10 @@ export function createVaultStore(dir) {
       rmSync(`${vaultFilePath(dir)}.new`, { force: true })
       writePrivateFileSync(`${vaultFilePath(dir)}.new`, JSON.stringify(vault, null, 2) + '\n')
       copyFileSync(masterKeyPath(dir), `${masterKeyPath(dir)}.bak`)
+      // #319: the staging write is exclusive (`wx`), so a leftover from an
+      // interrupted rotation makes every later one throw EEXIST. Clean it like
+      // the vault file's staged copy above.
+      rmSync(`${masterKeyPath(dir)}.new`, { force: true })
       writePrivateFileSync(`${masterKeyPath(dir)}.new`, fresh)
       renameSync(`${masterKeyPath(dir)}.new`, masterKeyPath(dir))
       assertVaultUnchanged(dir, stamp)
