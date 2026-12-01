@@ -47,7 +47,7 @@ test("COPY: 每个位点按真实签名产出非空文本", () => {
 		externalAnchorPrefix: [], externalAnchorFallback: [],
 		softStopTail: [], anchorSoftCut: [], anchorSettled: [],
 		g1Rule: ["G1-C", { nextStep: 61, max: 60 }, {}], g1NoticeHead: ["p", "G1-C", "cap", 4],
-		g1RejectHead: ["p", "G1-C", "cap", 4], g1RejectTail: [],
+		g1RejectHead: ["p", "G1-C", "cap", 4], g1RejectTail: [], pendingRejectTail: [], suppressedReason: ["confirmed-repeat"],
 		denyStall2: ["search", 42, 40],
 		g2bScope: [], g2aScope: [],
 		g2bCount: [4, 3], g2aCount: [6, 5],
@@ -154,7 +154,7 @@ test("#132 P1 行为联动:settings.copyLocale 驱动导出 render* 产出对应
 	const drivenZh = renderRepeatAnchor({ period: 12, count: 3 }, settings.copyLocale);
 	assert.match(drivenZh, /检测到原地重复/, "settings 驱动 zh 保持中文");
 });
-test("#132 P1 接线源码护栏:governor-apply 的 render*/外部锚点调用点必须真传 settings.copyLocale(16 个调用语句/18 处出现)", () => {
+test("#132 P1 接线源码护栏:governor-apply 的 render*/外部锚点调用点必须真传 settings.copyLocale(18 个调用语句/20 处出现)", () => {
 	// 轴1 P1:接线曾静默退化(zh 常量固化);此断言钉住「settings 值真传到 render*」——
 	// 删 governor-apply 调用点的 settings.copyLocale 实参时,这里用 settings 驱动的产物
 	// 与直传字面量的产物出现差异即红(等价于抓住接线回归)。
@@ -178,9 +178,11 @@ test("#132 P1 接线源码护栏:governor-apply 的 render*/外部锚点调用�
 		"tStop = copy(settings.copyLocale)",
 		"tExt = copy(settings.copyLocale)",
 		'renderAnchor(points, true, settings.copyLocale === "en" ? "en" : "zh")',
+		'copy(settings.copyLocale).pendingRejectTail()',
+		'copy(settings.copyLocale).suppressedReason(cls)',
 	];
 	const missing = required.filter((snippet) => !src.includes(snippet));
 	assert.deepEqual(missing, [], "governor-apply 接线缺失(回归到 zh 硬编码):\n" + missing.join("\n"));
-	// 出现次数口径自证(#358:18 处出现/16 个调用语句):
-	assert.equal((src.match(/settings\.copyLocale/g) || []).length, 18, "settings.copyLocale 出现次数漂移");
+	// 出现次数口径自证(#358:20 处出现/18 个调用语句):
+	assert.equal((src.match(/settings\.copyLocale/g) || []).length, 20, "settings.copyLocale 出现次数漂移");
 });

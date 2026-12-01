@@ -719,7 +719,7 @@ function apply(ctx, config) {
 				log({ at: "pre-step", action: "reject", code: p.code, evidenceSeq: p.evidenceSeq, consumedAtStep: state.globalStepSeq });
 				return {
 					kind: "reject",
-					reason: `[${PLUGIN_ID}] ${p.code}: ${p.reason}（语义终判，不可重试，需人工/语义介入）`,
+					reason: `[${PLUGIN_ID}] ${p.code}: ${p.reason}` + copy(settings.copyLocale).pendingRejectTail(),
 					code: p.code,
 					evidenceSeq: p.evidenceSeq,
 					autoResume: { max: 0, switchAction: false } // semantic-stall 不走 G1 续跑
@@ -748,7 +748,7 @@ function apply(ctx, config) {
 							content: [{
 								type: "text",
 								text: tG1.g1NoticeHead(PLUGIN_ID, verdict.rule, ruleText, state.globalStepSeq)
-									+ tStop.softStopTail()
+									+ " " + tStop.softStopTail()
 							}],
 							source: SOFT_STOP_SOURCE
 						});
@@ -771,7 +771,7 @@ function apply(ctx, config) {
 					return {
 						kind: "reject",
 						reason: tG1.g1RejectHead(PLUGIN_ID, verdict.rule, ruleText, state.globalStepSeq)
-							+ tG1.g1RejectTail(),
+							+ " " + tG1.g1RejectTail(),
 						code: g1Code(verdict.rule),
 						evidenceSeq: state.globalStepSeq,
 						autoResume: { max: CONFIG.g1MaxAutoResume, switchAction: CONFIG.g1AutoResumeSwitchAction }
@@ -807,7 +807,7 @@ function apply(ctx, config) {
 			state.lastEscalatedTurn = turnNow;
 			state.pendingReject = {
 				evidenceSeq: state.globalStepSeq,
-				reason: `soft-cut 高置信切断（${cls}）被预算抑制，重复退化仍在继续`,
+				reason: copy(settings.copyLocale).suppressedReason(cls),
 				code: BLOCK_CODES.G1_B,
 				source: "soft-cut-suppressed"
 			};

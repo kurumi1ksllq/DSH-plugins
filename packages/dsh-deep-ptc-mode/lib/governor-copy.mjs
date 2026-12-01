@@ -72,6 +72,8 @@ const COPY = {
 		g1NoticeHead: (plugin, rule, detail, step) => `【${plugin}】${rule}：${detail}（当前第 ${step} 步）。`,
 		g1RejectHead: (plugin, rule, detail, step) => `[${plugin}] ${rule}：${detail}（当前第 ${step} 步）。`,
 		g1RejectTail: () => "已投递收尾指令但仍在继续调用工具，会话在此停止，请人工确认后重新定向",
+		pendingRejectTail: () => "（语义终判，不可重试，需人工/语义介入）",
+		suppressedReason: (cls) => `soft-cut 高置信切断（${cls}）被预算抑制，重复退化仍在继续`,
 		anchorSoftCut: () => "结论锚点 — 上文已经得出了结论，本次续写前不要再重新推导；在这些结论之上继续推进：",
 		anchorSettled: () => "结论锚点 — 上一次工具调用之前已经得出了结论；不要再重新推导，在此基础上继续：",
 		// deny reason(governor-apply)——语义监视者类别禁用
@@ -143,6 +145,8 @@ const COPY = {
 		g1NoticeHead: (plugin, rule, detail, step) => `[${plugin}] ${rule}: ${detail} (step ${step}).`,
 		g1RejectHead: (plugin, rule, detail, step) => `[${plugin}] ${rule}: ${detail} (step ${step}).`,
 		g1RejectTail: () => "A wrap-up instruction was delivered but tool calls continued; the session stops here for human review.",
+		pendingRejectTail: () => " (semantic verdict; not retryable; human or semantic intervention required)",
+		suppressedReason: (cls) => `high-confidence soft-cut (${cls}) was budget-suppressed; repetitive degradation is still continuing`,
 		anchorSoftCut: () => "COT anchor — conclusions established above, before this continuation. Do not re-derive them; build on them and continue:",
 		anchorSettled: () => "COT anchor — conclusions established before the last tool call. Do not re-derive these; build on them:",
 		denyStall2: (category, expiresAtStep, currentStep) => `category ${category} has been temporarily disabled by the semantic monitor until step ${expiresAtStep} (current ${currentStep}). Use another evidence-gathering category or advance the task to delivery; to call ${category} again, first explain the situation to the user and get confirmation`,

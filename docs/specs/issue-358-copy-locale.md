@@ -19,7 +19,7 @@
 
 - 不改 G1/G2 判据、阈值、冻结码、autoResume 载荷；不改设置 schema 或既有其它文案位点。
 - G1 规则说明、前后缀、收尾要求统一进入 `COPY` 字典（review 修正：调用点只负责拼装），不新增配置或依赖。
-- watcher 提供的 `pendingReject.reason` 是调用方原文，不是本插件生成的固定提示；不在本 issue 的三个本地化目标内。
+- watcher 提供的 `pendingReject.reason` 是调用方原文，不翻译；插件自己生成的 `soft-cut-suppressed` 原因与语义终判后缀纳入本地化。
 
 ## 4. 验收
 
@@ -28,4 +28,5 @@
    reason 同样英文。
 3. 中文模式保持现有收尾行为。
 4. G1-A（两种 detail）、G1-B、G1-C 的中英文规则说明均有测试。
-5. 包内测试与 main 基线一致；版本、README、CHANGELOG 齐全。
+5. 英文句间空格、软切被抑制的 pending reject 中英文均有测试。
+6. 包内测试与 main 基线一致；版本、README、CHANGELOG 齐全。

@@ -69,13 +69,13 @@ test('English soft-stop and hard-reject messages are English', async () => {
     const { soft, hard } = await twoHits('en')
     assert.equal(soft?.kind, 'enter')
     const notice = soft.messages.map((message) => JSON.stringify(message)).join('\n')
-    assert.match(notice, /Turn wrap-up boundary reached/)
+    assert.match(notice, /step 1\)\. Turn wrap-up boundary reached/, 'English sentences need a space after the period')
     assert.match(notice, /per-turn hard cap/)
     assert.doesNotMatch(notice, /收尾边界|单回合步数/)
 
     assert.equal(hard?.kind, 'reject')
     assert.match(hard.reason, /per-turn hard cap/)
-    assert.match(hard.reason, /wrap-up instruction/)
+    assert.match(hard.reason, /step 2\)\. A wrap-up instruction/, 'English reject sentences need a space')
     assert.doesNotMatch(hard.reason, /单回合步数|已投递收尾指令/)
   } finally {
     applyRuntimeSettings({ copyLocale: 'zh' })
@@ -129,4 +129,23 @@ test('G1-A read-churn and G1-B fingerprint details are translated', () => {
   const zh = copy('zh')
   assert.match(zh.g1Rule('G1-A', { kind: 'unproductive-read-loop', consecutiveUnproductive: 4 }, CONFIG), /只读空转/)
   assert.match(zh.g1Rule('G1-B', { fpSteps: 6 }, CONFIG), /同一结论指纹跨 6 步重现/)
+})
+
+test('plugin-generated suppressed-cut reasons are localized too', async () => {
+  process.env.DSH_STALL_GOVERNOR_MODE = 'g1g2'
+  try {
+    const ctx = createCtx()
+    apply(ctx, { copyLocale: 'en' })
+    const session = { id: 'locale-en-suppressed' }
+    await ctx.emit('agent/soft-cut-suppressed', { session, sessionId: session.id, turn: 1, cutClass: 'confirmed-repeat' })
+    const verdict = await ctx.emit('agent/pre-step', { turn: 1, step: 1, agent: { session } })
+    assert.equal(verdict?.kind, 'reject')
+    assert.match(verdict.reason, /high-confidence soft-cut \(confirmed-repeat\) was budget-suppressed/)
+    assert.match(verdict.reason, /semantic verdict; not retryable/)
+    assert.doesNotMatch(verdict.reason, /高置信|语义终判/)
+    ctx.restore()
+  } finally {
+    applyRuntimeSettings({ copyLocale: 'zh' })
+    delete process.env.DSH_STALL_GOVERNOR_MODE
+  }
 })
