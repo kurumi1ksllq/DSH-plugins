@@ -719,7 +719,7 @@ function apply(ctx, config) {
 				log({ at: "pre-step", action: "reject", code: p.code, evidenceSeq: p.evidenceSeq, consumedAtStep: state.globalStepSeq });
 				return {
 					kind: "reject",
-					reason: `[${PLUGIN_ID}] ${p.code}: ${p.reason}（语义终判，不可重试，需人工/语义介入）`,
+					reason: `[${PLUGIN_ID}] ${p.code}: ${p.reason}` + copy(settings.copyLocale).pendingRejectTail(),
 					code: p.code,
 					evidenceSeq: p.evidenceSeq,
 					autoResume: { max: 0, switchAction: false } // semantic-stall 不走 G1 续跑
@@ -731,13 +731,10 @@ function apply(ctx, config) {
 				log({ at: "pre-step", action: enforces(verdict.rule) ? "hit" : "shadow", rule: verdict.rule, ...verdict.detail });
 				if (enforces(verdict.rule)) {
 					// P1-16：reject 文案三要素 = 触发规则与计数口径 + 当前步序 + 合法继续出口。
-					const ruleText = verdict.rule === "G1-A"
-						? (verdict.detail.kind === "unproductive-read-loop"
-						? `连续 ${verdict.detail.consecutiveUnproductive} 步成功调用但无交付（只读空转，阈值 ${CONFIG.g1aUnproductiveSteps}）`
-						: `连续 ${verdict.detail.consecutiveZero} 步无交付（阈值 ${CONFIG.g1aZeroSteps}）`)
-						: verdict.rule === "G1-B"
-							? `同一结论指纹跨 ${verdict.detail.fpSteps} 步重现（阈值 ${CONFIG.g1bFingerprintSteps}）`
-							: `单回合步数 ${verdict.detail.nextStep} 达硬顶 ${verdict.detail.max}`;
+					// #358: the reject/notice wording is prompt text; follow the
+					// injected-language setting instead of always zh.
+					const tG1 = copy(settings.copyLocale);
+					const ruleText = tG1.g1Rule(verdict.rule, verdict.detail, CONFIG);
 					// 软停优先（2026-10-17 根治静默中断）：硬 reject 会让内核把 turn 直接
 					// 记成 {"kind":"blocked"} 并丢弃本载荷的 reason，前端也不渲染 blocked，
 					// 用户看到的就是"话说到一半消失"。改为：同一 turn 首次命中时投递一条
@@ -750,8 +747,8 @@ function apply(ctx, config) {
 						const notice = createUserMessage({
 							content: [{
 								type: "text",
-								text: `【${PLUGIN_ID}】${verdict.rule}：${ruleText}（当前第 ${state.globalStepSeq} 步）。`
-									+ tStop.softStopTail()
+								text: tG1.g1NoticeHead(PLUGIN_ID, verdict.rule, ruleText, state.globalStepSeq)
+									+ " " + tStop.softStopTail()
 							}],
 							source: SOFT_STOP_SOURCE
 						});
@@ -773,7 +770,8 @@ function apply(ctx, config) {
 					}
 					return {
 						kind: "reject",
-						reason: `[${PLUGIN_ID}] ${verdict.rule}: ${ruleText}（当前第 ${state.globalStepSeq} 步）。已投递收尾指令但仍在继续调用工具，会话在此停止，请人工确认后重新定向`,
+						reason: tG1.g1RejectHead(PLUGIN_ID, verdict.rule, ruleText, state.globalStepSeq)
+							+ " " + tG1.g1RejectTail(),
 						code: g1Code(verdict.rule),
 						evidenceSeq: state.globalStepSeq,
 						autoResume: { max: CONFIG.g1MaxAutoResume, switchAction: CONFIG.g1AutoResumeSwitchAction }
@@ -809,7 +807,7 @@ function apply(ctx, config) {
 			state.lastEscalatedTurn = turnNow;
 			state.pendingReject = {
 				evidenceSeq: state.globalStepSeq,
-				reason: `soft-cut 高置信切断（${cls}）被预算抑制，重复退化仍在继续`,
+				reason: copy(settings.copyLocale).suppressedReason(cls),
 				code: BLOCK_CODES.G1_B,
 				source: "soft-cut-suppressed"
 			};
@@ -1166,7 +1164,7 @@ function apply(ctx, config) {
 			emitCotAnchorEvent(ctx, EVENT_REFLOW_MISJUDGED, { ...evidence, reason: "empty-extraction" });
 			return null;
 		}
-		const body = renderAnchor(points, true);
+		const body = renderAnchor(points, true, settings.copyLocale === "en" ? "en" : "zh"); // #358
 		if (!body) {
 			emitCotAnchorEvent(ctx, EVENT_REFLOW_MISJUDGED, { ...evidence, reason: "anchor-render-empty" });
 			return null;

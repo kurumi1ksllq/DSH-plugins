@@ -768,15 +768,16 @@ function checkStructuralBalance(text) {
  * Build the anchor body from conclusions.
  * @param {string[]} points
  * @param {boolean} [softCut] - use the mid-stream continuation wording.
+ * @param {"zh"|"en"} [locale] - #358: the anchor head is prompt text, so it follows the injected-language setting (defaults to zh).
  * @returns {string|null} rendered anchor text, or null when empty.
  */
-function renderAnchor(points, softCut = false) {
+function renderAnchor(points, softCut = false, locale = "zh") {
 	if (points.length === 0) return null;
+	const t = copy(locale);
 	const lines = points.map((p, i) => `${i + 1}. ${p}`).join("\n");
-	if (softCut) {
-		return `COT anchor — conclusions established above, before this continuation. Do not re-derive them; build on them and continue:\n${lines}`;
-	}
-	return `COT anchor — conclusions established before the last tool call. Do not re-derive these; build on them:\n${lines}`;
+	const head = t.anchorSoftCut();
+	if (softCut) return `${head}\n${lines}`;
+	return `${t.anchorSettled()}\n${lines}`;
 }
 
 /**
