@@ -84,9 +84,13 @@ test("G1-C 冻结码 g1c-turn-limit", async () => {
 	await ev("turn/start", { turn: 1 });
 	await ev("step/start", { turn: 1, step: 1 });
 	await ev("step/start", { turn: 1, step: 2 });
-	const d = await ctx.emit("agent/pre-step", { turn: 1, step: 3, agent: { session: s } });
+	// 上限 3：第 3 步放行，第 4 步首次命中（先软停），第 5 步冻结。
+	const d0 = await ctx.emit("agent/pre-step", { turn: 1, step: 3, agent: { session: s } });
+	assert.notEqual(d0?.kind, "reject", "第 3 步是允许的最后一步");
+	assert.notEqual(d0?.code, "g1c-turn-limit", "第 3 步不应命中 G1-C");
+	const d = await ctx.emit("agent/pre-step", { turn: 1, step: 4, agent: { session: s } });
 	assert.notEqual(d?.kind, "reject", "G1-C 首次命中同样先软停");
-	const d2 = await ctx.emit("agent/pre-step", { turn: 1, step: 4, agent: { session: s } });
+	const d2 = await ctx.emit("agent/pre-step", { turn: 1, step: 5, agent: { session: s } });
 	assert.equal(d2?.kind, "reject");
 	assert.equal(d2?.code, "g1c-turn-limit");
 	ctx.restore();
