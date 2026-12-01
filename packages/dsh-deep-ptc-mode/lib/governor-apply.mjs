@@ -673,7 +673,7 @@ function apply(ctx, config) {
 				};
 			}
 			// (2) 机械 G1 判定（结构化载荷：冻结码 + autoResume 策略，§9.4）。
-			const verdict = evaluateG1(state);
+			const verdict = evaluateG1(state, payload.step);
 			if (verdict.hit) {
 				log({ at: "pre-step", action: enforces(verdict.rule) ? "hit" : "shadow", rule: verdict.rule, ...verdict.detail });
 				if (enforces(verdict.rule)) {

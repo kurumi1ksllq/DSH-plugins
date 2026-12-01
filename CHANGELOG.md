@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 57 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 58 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
@@ -652,6 +652,15 @@ deep-ptc 包内 129 条全绿（Windows 本机由 1 条假红转绿）。
 **验证**:新增 `test/issue-318-invoked-directly.test.mjs`（先红后绿：Windows/POSIX 配对为 true，
 不同脚本/非 file URL/无参为 false）；本机直接执行 `vault-sync` 从「静默退出 0」变为「打印 usage、退出码 2`。
 
+### dsh-deep-ptc-mode 1.19.6 — G1-C 的步数上限改为闭区间(#350)
+
+**问题**:判定用 `stepInTurn + 1 >= max`。步号 1 基，`+1` 是即将执行的步号，于是第 max 步也被拦下：
+上限填 60 实际只跑 59 步，填 10 只跑 9 步。
+
+**修法**:改为 `> CONFIG.g1cMaxStepsPerTurn`——第 max 步放行、第 max+1 步拦截。
+
+**验证**:新增 `test/issue-350-g1c-boundary.test.mjs` 3 条（先红后绿：第 max 步放行、第 max+1 步拦截、
+上限 10 时第 9/10 步放行）。
 ### @michengai/dsh-agency-agents-fork 1.4.1 — 并入本仓作为第八个 bundle(#316)
 
 **来源**:MichengAI/dsh-agency-agents(上游,Apache-2.0)的本地化 fork,原以 `link:/root/dsh-agency-agents-fork/main` 装进本机 profile,无 git remote、从未发布。fork 改动:允许专家子代理继续下派(`maxDepth: 3`)、移植 dsh-task-dispatcher 的全局拆解纪律段(`agency:discipline`,逐条改写为 summon_expert 词汇)、包名改 fork 名、自绘 client UI 原语(本机宿主 0.2.2-rc.5 无 `dsh-client-ui-primitives`)、捆入 zod 依赖。
