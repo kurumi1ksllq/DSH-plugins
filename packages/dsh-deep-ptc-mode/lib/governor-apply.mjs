@@ -446,7 +446,7 @@ function apply(ctx, config) {
 		denyToolCategory(sessionId, category, opts) {
 			// #356: same contract as the soft-cut capability gate — accepting a
 			// denial that no hook will ever consume lies to the caller. Mode off
-			// means no enforcement path exists in this process.
+			// means the cross-step governor's own accept paths are disabled.
 			if (CONFIG.mode === "off") {
 				return { accepted: false, reason: "governor-disabled（当前档位 off，拦截不会生效）" };
 			}
@@ -596,6 +596,13 @@ function apply(ctx, config) {
 					deny2 = deny2 && deny2.expiresAtStep >= d.expiresAtStep ? deny2 : d;
 				}
 				if (deny2) {
+					// #356 review: the accept gate alone does not make "off" mean
+					// "no interception" — a denial accepted under a previous mode
+					// must not enforce after the user switched off at runtime.
+					if (CONFIG.mode === "off") {
+						log({ at: "pre-execute", action: "shadow", code: BLOCK_CODES.STALL_2, category, reason: "governor-disabled" });
+						return;
+					}
 					log({ at: "pre-execute", action: "deny", code: BLOCK_CODES.STALL_2, category, evidenceSeq: deny2.evidenceSeq, expiresAtStep: deny2.expiresAtStep, stepSeq: state.globalStepSeq });
 					const tDeny = copy(settings.copyLocale);
 					return {
@@ -669,6 +676,13 @@ function apply(ctx, config) {
 			advanceStepBoundary(state, payload.turn ?? state.turn, payload.step);
 			// (1) semantic-stall pending 消费（L3 显式服务；先于机械 G1）。
 			if (state.pendingReject) {
+				// #356 review: same gate — a pending reject queued under an enforcing
+				// mode must not fire after the user switched off at runtime.
+				if (CONFIG.mode === "off") {
+					log({ at: "pre-step", action: "shadow", code: state.pendingReject.code, reason: "governor-disabled" });
+					state.pendingReject = null;
+					return;
+				}
 				const p = state.pendingReject;
 				state.pendingReject = null;
 				emit("governor/step-rejected", {
@@ -1232,4 +1246,4 @@ function apply(ctx, config) {
 }
 
 // 单行导出:测试的 eval 加载器按行剥 export,多行导出会留下悬挂表达式
-export { EXTERNAL_SOFT_CUT_TTL_MS, EXTERNAL_ANCHOR_MAX_CHARS, EXTERNAL_ANCHOR_PREFIX, EXTERNAL_ANCHOR_FALLBACK, externalSoftCutPending, kernelSoftCutProbe, requestExternalSoftCut, consumeExternalSoftCut, reasoningKey, HIGH_REASONING_EFFORT_LEVELS, readReasoningEffort, anchorContentHash, injectedAnchorHashesBySession, INJECTED_ANCHOR_HASH_LIMIT, INJECTED_ANCHOR_SESSION_LIMIT, alreadyInjectedAnchor, rememberInjectedAnchor, injectedAnchorPointsBySession, INJECTED_ANCHOR_POINTS_LIMIT, INJECTED_ANCHOR_STRIP_MIN_CHARS, rememberInjectedPoints, stripInjectedAnchors, apply };
+export { applySettings, resetConfigFromEnv, EXTERNAL_SOFT_CUT_TTL_MS, EXTERNAL_ANCHOR_MAX_CHARS, EXTERNAL_ANCHOR_PREFIX, EXTERNAL_ANCHOR_FALLBACK, externalSoftCutPending, kernelSoftCutProbe, requestExternalSoftCut, consumeExternalSoftCut, reasoningKey, HIGH_REASONING_EFFORT_LEVELS, readReasoningEffort, anchorContentHash, injectedAnchorHashesBySession, INJECTED_ANCHOR_HASH_LIMIT, INJECTED_ANCHOR_SESSION_LIMIT, alreadyInjectedAnchor, rememberInjectedAnchor, injectedAnchorPointsBySession, INJECTED_ANCHOR_POINTS_LIMIT, INJECTED_ANCHOR_STRIP_MIN_CHARS, rememberInjectedPoints, stripInjectedAnchors, apply };
