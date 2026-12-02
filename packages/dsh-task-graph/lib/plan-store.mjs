@@ -13,6 +13,23 @@ export function planDirFor(workspace) {
   return join(workspace, '.plans')
 }
 
+/**
+ * Validate a planId before it is used to build a file path.
+ *
+ * planId flows from a model-facing tool argument into `planPathFor`, which joins
+ * it into a filesystem path. Without a whitelist, a planId containing `..`,
+ * `/`, `\`, or a drive letter could escape the `.plans/` directory and write or
+ * read arbitrary `.json` files. The id is minted by `newPlanId` as
+ * `plan-YYYYMMDD-HHMMSS`, so a tight whitelist is both safe and lossless.
+ * @param {string} planId
+ * @throws {Error} when the id is not a safe plan-file name
+ */
+export function assertPlanId(planId) {
+  if (typeof planId !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(planId)) {
+    throw new Error('planId is invalid: only lowercase letters, digits and hyphens are allowed')
+  }
+}
+
 /** Absolute path of one plan file. */
 export function planPathFor(workspace, planId) {
   return join(planDirFor(workspace), `${planId}.json`)
@@ -82,6 +99,20 @@ export function markDispatched(plan) {
     if (u.status === STATUS.DONE) continue
     if ((u.retries ?? 0) >= MAX_RETRIES) continue
     u.status = STATUS.DISPATCHED
+  }
+  return plan
+}
+
+/**
+ * Mark every dispatched unit as running once the workflow engine starts
+ * executing them. This completes the spec's `planned → dispatched → running →
+ * done | failed` state machine: `dispatched` means queued, `running` means the
+ * engine has picked the unit up.
+ * @param {object} plan
+ */
+export function markRunning(plan) {
+  for (const u of plan.units) {
+    if (u.status === STATUS.DISPATCHED) u.status = STATUS.RUNNING
   }
   return plan
 }

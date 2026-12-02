@@ -323,3 +323,91 @@ test('plan_status refuses an unknown planId', async () => {
     rmSync(ws, { recursive: true, force: true })
   }
 })
+
+// --- review fixes: maxUnits, planId safety, resume ------------------------
+
+test('plan_task falls back to the default maxUnits on a non-numeric value', async () => {
+  const ws = workspace()
+  try {
+    // A unit count above the default (12) must be rejected. Passing "abc"
+    // (NaN) must NOT silently disable rule 6 -- it falls back to 12.
+    const tooMany = {
+      units: Array.from({ length: 13 }, (_, i) => ({
+        id: 'u' + i, prompt: '这是单元 u' + i + ' 的自包含指令,足够长以通过校验。', deps: [], acceptance: 'acc',
+      })),
+      waves: [[...Array(13).keys()].map((i) => 'u' + i)],
+    }
+    const engine = fakeEngine([{ stopReason: 'completed', value: tooMany, agentsStarted: 1 }])
+    const ctx = fakeContext({ workflowEngine: engine, workingDirectory: fakeWorkdir(ws) })
+    registerTaskGraphTools(ctx)
+    // maxUnits "abc" -> NaN -> falls back to 12 -> 13 units exceeds it
+    await assert.rejects(
+      () => ctx.registered.get('plan_task').execute({ goal: 'g', maxUnits: 'abc' }, exec(ws)),
+      /could not produce a valid plan/,
+    )
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('run_plan rejects a path-traversal planId before touching the filesystem', async () => {
+  const ws = workspace()
+  try {
+    const engine = fakeEngine([])
+    const jobs = fakeJobs()
+    const ctx = fakeContext({ workflowEngine: engine, jobs, workingDirectory: fakeWorkdir(ws) })
+    registerTaskGraphTools(ctx)
+    await assert.rejects(
+      () => ctx.registered.get('run_plan').execute({ planId: '../../etc/passwd' }, exec(ws)),
+      /planId is invalid/,
+    )
+    assert.equal(jobs.started.length, 0, 'no job may be started for a bad planId')
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('plan_status rejects a path-traversal planId', async () => {
+  const ws = workspace()
+  try {
+    const ctx = fakeContext({ workingDirectory: fakeWorkdir(ws) })
+    registerTaskGraphTools(ctx)
+    await assert.rejects(
+      () => ctx.registered.get('plan_status').execute({ planId: '../x' }, exec(ws)),
+      /planId is invalid/,
+    )
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('run_plan(resume:false) re-runs done units instead of reusing them', async () => {
+  const ws = workspace()
+  try {
+    const engine0 = fakeEngine([{ stopReason: 'completed', value: VALID_PLAN, agentsStarted: 1 }])
+    const ctx0 = fakeContext({ workflowEngine: engine0, workingDirectory: fakeWorkdir(ws) })
+    registerTaskGraphTools(ctx0)
+    const created = JSON.parse(await ctx0.registered.get('plan_task').execute({ goal: 'g' }, exec(ws)))
+    const planId = created.planId
+
+    // Pre-mark u1 as done with a stale result.
+    const { readPlan, writePlan } = await import('../lib/plan-store.mjs')
+    const plan = readPlan(ws, planId)
+    plan.units[0].status = 'done'
+    plan.units[0].result = 'stale'
+    writePlan(ws, plan)
+
+    // resume:false -> the driver does NOT seed done, so u1 is re-dispatched
+    // and its result is overwritten by the new run.
+    const engine = fakeEngine([{ stopReason: 'completed', value: { done: { a: 'fresh' }, failed: [] }, agentsStarted: 2 }])
+    const jobs = fakeJobs()
+    const ctx = fakeContext({ workflowEngine: engine, jobs, workingDirectory: fakeWorkdir(ws) })
+    registerTaskGraphTools(ctx)
+    await ctx.registered.get('run_plan').execute({ planId, resume: false }, exec(ws))
+    await jobs.started[0].hooks.done
+    const after = readPlan(ws, planId)
+    assert.equal(after.units[0].result, 'fresh', 'resume:false must re-run done units, not reuse stale results')
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})

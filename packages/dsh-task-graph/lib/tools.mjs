@@ -16,7 +16,8 @@ import { validatePlan } from './validator.mjs'
 import { buildDriverScript } from './driver-script.mjs'
 import { buildPlannerPrompt, buildPlannerScript } from './planner.mjs'
 import {
-  buildPlan, readPlan, writePlan, planExists, markDispatched, applyOutcome,
+  buildPlan, readPlan, writePlan, planExists, markDispatched, markRunning,
+  applyOutcome, assertPlanId,
 } from './plan-store.mjs'
 import { STATUS } from './graph.mjs'
 
@@ -74,7 +75,12 @@ export function registerTaskGraphTools(ctx) {
     async execute(args, exec) {
       const goal = String(args?.goal ?? '').trim()
       if (goal === '') throw new Error('goal is required')
-      const maxUnits = args?.maxUnits === undefined ? DEFAULT_MAX_UNITS : Number(args.maxUnits)
+      // An invalid maxUnits (NaN, non-positive) must not silently disable the
+      // unit-count cap (rule 6): `units.length > NaN` is always false, so a
+      // garbage value would let the planner emit an over-sized plan. Fall back
+      // to the default instead of letting NaN through.
+      const rawMaxUnits = args?.maxUnits === undefined ? DEFAULT_MAX_UNITS : Number(args.maxUnits)
+      const maxUnits = Number.isFinite(rawMaxUnits) && rawMaxUnits > 0 ? rawMaxUnits : DEFAULT_MAX_UNITS
       const engine = engineOf(ctx)
       const workspace = workspaceOf(ctx, exec)
       const parent = exec?.agent
@@ -139,6 +145,8 @@ export function registerTaskGraphTools(ctx) {
     async execute(args, exec) {
       const planId = String(args?.planId ?? '').trim()
       if (planId === '') throw new Error('planId is required')
+      assertPlanId(planId)
+      const resume = args?.resume === true
       const workspace = workspaceOf(ctx, exec)
       if (!planExists(workspace, planId)) {
         throw new Error('no plan file for planId "' + planId + '"')
@@ -164,10 +172,14 @@ export function registerTaskGraphTools(ctx) {
         owner: parent.id,
         toolCall: { callId: exec?.callId, rootCallId: exec?.rootCallId },
         run: (job) => {
+          // The engine has picked the dispatched units up: flip them to running
+          // before the workflow starts, completing the state machine.
+          markRunning(plan)
+          writePlan(workspace, plan)
           const run = engine.start({
             script,
             meta: { name: 'task-graph-run', description: 'Execute plan ' + planId },
-            args: { plan },
+            args: { plan, resume },
             parent,
             signal: exec?.signal,
           })
@@ -181,10 +193,13 @@ export function registerTaskGraphTools(ctx) {
             if (result.stopReason === 'completed' && result.value && typeof result.value === 'object') {
               outcome = result.value
             } else if (result.stopReason !== 'completed') {
-              // whole-run failure: every dispatched unit is failed
+              // whole-run failure: every unit that was dispatched (and then
+              // marked running when the engine picked it up) is failed.
               outcome = {
                 done: {},
-                failed: plan.units.filter((u) => u.status === STATUS.DISPATCHED).map((u) => u.id),
+                failed: plan.units
+                  .filter((u) => u.status === STATUS.DISPATCHED || u.status === STATUS.RUNNING)
+                  .map((u) => u.id),
               }
             }
             const updated = readPlan(workspace, planId)
@@ -222,6 +237,7 @@ export function registerTaskGraphTools(ctx) {
     async execute(args, exec) {
       const planId = String(args?.planId ?? '').trim()
       if (planId === '') throw new Error('planId is required')
+      assertPlanId(planId)
       const workspace = workspaceOf(ctx, exec)
       if (!planExists(workspace, planId)) {
         throw new Error('no plan file for planId "' + planId + '"')

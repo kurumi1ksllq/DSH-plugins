@@ -9,7 +9,7 @@ import { join } from 'node:path'
 
 import {
   buildPlan, writePlan, readPlan, planExists, planPathFor, planDirFor,
-  markDispatched, applyOutcome, newPlanId,
+  markDispatched, markRunning, applyOutcome, newPlanId, assertPlanId,
 } from '../lib/plan-store.mjs'
 import { STATUS, MAX_RETRIES } from '../lib/graph.mjs'
 import { PLAN_VERSION } from '../lib/plan-schema.mjs'
@@ -137,4 +137,35 @@ test('newPlanId is timestamped and unique across calls', () => {
   const expected = `plan-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
   assert.equal(a, expected)
   assert.match(a, /^plan-\d{8}-\d{6}$/)
+})
+
+// --- markRunning ----------------------------------------------------------
+
+test('markRunning flips dispatched units to running, leaves others alone', () => {
+  const plan = buildPlan({
+    goal: 'g',
+    units: [
+      { id: 'a', prompt: 'p', acceptance: 'acc' },
+      { id: 'b', prompt: 'p', acceptance: 'acc' },
+    ],
+    waves: [['a', 'b']],
+  })
+  plan.units[0].status = STATUS.DISPATCHED
+  plan.units[1].status = STATUS.PLANNED
+  markRunning(plan)
+  assert.equal(plan.units[0].status, STATUS.RUNNING)
+  assert.equal(plan.units[1].status, STATUS.PLANNED, 'only dispatched units flip to running')
+})
+
+// --- assertPlanId ---------------------------------------------------------
+
+test('assertPlanId accepts a well-formed plan id', () => {
+  assertPlanId('plan-20261202-163000')
+  assertPlanId('plan-abc-123')
+})
+
+test('assertPlanId rejects path-traversal and malformed ids', () => {
+  for (const bad of ['../../etc/passwd', 'foo/bar', 'foo\\bar', 'C:\\x', '..', 'UPPER', '', 'plan id']) {
+    assert.throws(() => assertPlanId(bad), /planId is invalid/, `should reject: ${JSON.stringify(bad)}`)
+  }
 })

@@ -18,6 +18,9 @@ function parametersOf(spec) {
   const required = []
   for (const [name, entry] of Object.entries(spec ?? {})) {
     properties[name] = {
+      // Pass through the declared type instead of defaulting every parameter to
+      // string: a `number`/`boolean` parameter must keep its type in the schema
+      // the stand-in produces, so tests exercise the same shape the host would.
       type: entry?.type ?? 'string',
       ...(entry?.description === undefined ? {} : { description: entry.description }),
       ...(entry?.enum === undefined ? {} : { enum: entry.enum }),

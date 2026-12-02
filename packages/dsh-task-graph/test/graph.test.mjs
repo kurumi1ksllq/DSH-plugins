@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, existsSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -57,9 +57,10 @@ test('atomicWriteJson writes parseable JSON and leaves no temp file', () => {
     atomicWriteJson(file, { ok: true, n: 1 })
     assert.equal(existsSync(file), true)
     assert.deepEqual(readJson(file), { ok: true, n: 1 })
-    // no leftover temp file in the directory
-    const entries = readFileSync(file, 'utf8')
-    assert.match(entries, /"ok": true/)
+    // The claim "leaves no temp file" must be verified, not just named: list
+    // the directory and assert no .tmp-* leftover remains after the rename.
+    const leftovers = readdirSync(join(dir, 'nested')).filter((name) => name.includes('.tmp-'))
+    assert.deepEqual(leftovers, [], `atomic write left temp files: ${leftovers.join(', ')}`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

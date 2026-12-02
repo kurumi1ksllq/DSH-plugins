@@ -24,6 +24,11 @@ export const PLAN_SCHEMA = {
           prompt: { type: 'string' },
           deps: { type: 'array', items: { type: 'string' } },
           acceptance: { type: 'string' },
+          // Optional: files/resources this unit touches. When two units declare
+          // the same file, the validator (rule 7) requires a dependency edge
+          // between them. The planner annotates this so the check is reachable
+          // end-to-end, not only in hand-written test fixtures.
+          files: { type: 'array', items: { type: 'string' } },
         },
       },
     },

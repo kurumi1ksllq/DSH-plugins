@@ -1,6 +1,6 @@
 # CHANGELOG
 
-One repository, nine independently versioned bundles. Every entry names the
+One repository, ten independently versioned bundles. Every entry names the
 bundle it belongs to; the tag on each release is `<package-name>@<version>`
 (for example `dsh-inventory@0.2.0`).
 
@@ -75,7 +75,7 @@ systemPrompt 在场时 10 工具 + 3 段全部注册、根会话正常渲染;服
 **流程集成**:`ctx.systemPrompt.section()` 注入路由规则(order 21000,排在执行纪律段 20000 之后),
 ≥3 个可数独立单元或存在先后依赖 → `plan_task`;单点任务仍走既有委派通道。
 
-**验证**:新增 `test/` 下 6 个测试文件(validator 7 条规则正反例、graph 拓扑/波次/原子写/状态机、
+**验证**:新增 `test/` 下 7 个测试文件(validator 7 条规则正反例、graph 拓扑/波次/原子写/状态机、
 driver-script 黄金样本、planner、plan-store、tools mock harness 端到端、bundle 清单),共 67 条全绿;
 含反向验证(改坏实现测试变红)。`pnpm test` / `pnpm verify` 全绿。
 

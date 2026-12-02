@@ -13,11 +13,17 @@
 /** The driver script body. Ends with `return { done, failed }`. */
 export function buildDriverScript() {
   return `const plan = args.plan
+const resume = args.resume === true
 const units = {}
 for (const u of plan.units) units[u.id] = u
 const done = {}
-for (const u of plan.units) {
-  if (u.status === "done" && u.result !== null) done[u.id] = u.result
+// With resume, already-done results are seeded from the plan and skipped, so
+// only unfinished units are re-run. Without resume, nothing is seeded and every
+// dispatched unit is re-run (a fresh pass over the graph).
+if (resume) {
+  for (const u of plan.units) {
+    if (u.status === "done" && u.result !== null) done[u.id] = u.result
+  }
 }
 const failed = []
 const TRUNCATE = 2000

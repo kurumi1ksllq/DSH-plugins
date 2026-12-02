@@ -9,11 +9,17 @@ import assert from 'node:assert/strict'
 import { buildDriverScript } from '../lib/driver-script.mjs'
 
 const GOLDEN = `const plan = args.plan
+const resume = args.resume === true
 const units = {}
 for (const u of plan.units) units[u.id] = u
 const done = {}
-for (const u of plan.units) {
-  if (u.status === "done" && u.result !== null) done[u.id] = u.result
+// With resume, already-done results are seeded from the plan and skipped, so
+// only unfinished units are re-run. Without resume, nothing is seeded and every
+// dispatched unit is re-run (a fresh pass over the graph).
+if (resume) {
+  for (const u of plan.units) {
+    if (u.status === "done" && u.result !== null) done[u.id] = u.result
+  }
 }
 const failed = []
 const TRUNCATE = 2000
@@ -67,7 +73,10 @@ test('buildDriverScript is deterministic across calls', () => {
 test('the driver script reads the plan from args and returns done/failed', () => {
   const script = buildDriverScript()
   assert.match(script, /const plan = args\.plan/)
+  assert.match(script, /const resume = args\.resume === true/)
   assert.match(script, /return \{ done, failed \}/)
+  // resume gates the seeding of already-done results
+  assert.match(script, /if \(resume\) \{/)
   // same-wave concurrency via parallel(), per-unit failure tolerance via null
   assert.match(script, /await parallel\(/)
   assert.match(script, /results\[i\] === null/)
