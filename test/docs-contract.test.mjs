@@ -28,7 +28,7 @@ function packageDirs() {
     .map((entry) => entry.name)
 }
 
-const CN_DIGITS = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九', 10: '十' }
+const CN_DIGITS = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九', 10: '十', 11: '十一' }
 
 test('the README plugin count matches the packages actually present', () => {
   const count = packageDirs().length
@@ -355,7 +355,7 @@ test('the root package.json description states the bundle count actually present
   // The root description drifted to "eight" while nothing pinned it (issue-151
   // axis-2 review finding); README/AGENTS/CHANGELOG get ordinals elsewhere.
   const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const words = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine' }
+  const words = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' }
   const claimed = (manifest.description ?? '').match(/([a-z]+) independently installable/)
   assert.ok(claimed, 'root package.json description must state the bundle count')
   assert.equal(
@@ -529,7 +529,7 @@ test('the CHANGELOG header states the bundle count packages/ actually holds', ()
   // The header drifted to "eight" while the workspace held seven, and nothing
   // covered CHANGELOG at all.
   const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
-  const words = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine' }
+  const words = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' }
   const claimed = changelog.match(/One repository, ([a-z]+) independently versioned bundles/)
   assert.ok(claimed, 'CHANGELOG must state how many bundles the repository holds')
   assert.equal(

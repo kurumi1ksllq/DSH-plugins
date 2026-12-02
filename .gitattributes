@@ -1,0 +1,6 @@
+# Force LF line endings on disk for every text file, overriding
+# core.autocrlf=true. The repo stores LF; CI (Linux) checks out LF; tests read
+# the working-tree bytes with line-anchored regexes, so a Windows autocrlf
+# checkout (CRLF) breaks them. eol=lf makes the working tree match the stored
+# form on every platform.
+* text=auto eol=lf

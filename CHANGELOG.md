@@ -1,6 +1,6 @@
 # CHANGELOG
 
-One repository, nine independently versioned bundles. Every entry names the
+One repository, ten independently versioned bundles. Every entry names the
 bundle it belongs to; the tag on each release is `<package-name>@<version>`
 (for example `dsh-inventory@0.2.0`).
 
@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 83 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 84 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-ecc-skills 0.6.3 — 登记为 DSH-plugins 第九个 bundle(#392)
 
@@ -52,6 +52,32 @@ scope.systemPrompt.section(...)))` 惰性注册,与 dispatcher/deep-ptc 的注�
 另做 mock 运行时验证(会话内,未落测——fork 依赖链不在本仓测试环境,lib import 缺宿主依赖):
 systemPrompt 在场时 10 工具 + 3 段全部注册、根会话正常渲染;服务未就绪时 apply 不再抛 `TypeError`、
 段落延迟注册。
+
+### dsh-task-graph 0.1.0 — 并行任务拆分插件(#474)
+
+**新增**:第九个 bundle `dsh-task-graph`,把宿主 workflow 引擎的并发能力包装成模型可自主调用的
+任务图工具,提供「拆 → 校验 → 排程 → 满并发执行 → 收结果」完整链路(设计依据 `docs/plan-task-graph.md` #472)。
+
+**新增工具**(注册在宿主平面,主 agent / teammate / 子 agent 同效):
+- `plan_task({goal, maxUnits?})`:派拆解子代理(经引擎单发 `agent()` + plan schema)→ 校验器 7 条规则把关
+  → 不合格把错误清单发回重拆(≤2 轮)→ 原子写计划文件,返回 `{planId, planPath, unitCount, waveCount, maxParallelism}`。
+- `run_plan({planId, resume?})`:读计划 → 生成 workflow 驱动脚本 → 后台 job 启动 → 记 runId → 结果回写计划文件。
+  同波单元经 `parallel()` 满并发,失败单元记 failed 不毁整段;`resume` 只重跑未完成单元。
+- `plan_status({planId})`:读计划文件 + 已回写结果,返回每单元状态表 + 失败清单。
+
+**架构**:四层洋葱——拆解器(planner)、任务图(DAG store:计划文件 + 校验器 + 状态机
+`planned→dispatched→running→done|failed`,`retries ≤ 2`)、驱动器(driver:把 DAG 编译成 workflow 脚本)、
+执行引擎(宿主已有,不造)。**不造执行引擎**:宿主已有槽池并发、fatal/null 双轨、job 生命周期。
+
+**关键决策**:`WorkflowStartRequest` 无 per-run 并发覆盖字段(实测源码复核),故走引擎默认并发
+(`min(16, cores-2)`);`maxUnits`(默认 12)是拆分粒度闸,与并发槽相互独立,槽位永不是瓶颈。
+
+**流程集成**:`ctx.systemPrompt.section()` 注入路由规则(order 21000,排在执行纪律段 20000 之后),
+≥3 个可数独立单元或存在先后依赖 → `plan_task`;单点任务仍走既有委派通道。
+
+**验证**:新增 `test/` 下 7 个测试文件(validator 7 条规则正反例、graph 拓扑/波次/原子写/状态机、
+driver-script 黄金样本、planner、plan-store、tools mock harness 端到端、bundle 清单),共 67 条全绿;
+含反向验证(改坏实现测试变红)。`pnpm test` / `pnpm verify` 全绿。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
