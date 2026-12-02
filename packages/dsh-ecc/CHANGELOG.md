@@ -2,7 +2,7 @@
 
 ### Changed
 
-- 桌面已从 0.2.1 线升级到 `0.2.2-rc.3`（nightly），冒烟通过后补声明：`dshReleases["0.2.2-rc.3"] = "compatible"`，`engines.dsh` 维持 `>=0.1.0-rc.6 <0.3.0`。
+- 桌面已从 0.2.1 线升级到 `0.2.2-rc.3`（nightly），冒烟通过后补声明：`dshReleases["0.2.2-rc.3"] = "compatible"`。作为 DSH-plugins 仓库 bundle 落地时，`engines.dsh` 由 `>=0.1.0-rc.6 <0.3.0` 对齐为 `^0.2.0`（满足仓库版本纪律，0.1.x 的 `dshReleases` compatible 标记已随清理移除）。
 - 0.2.2 线的 cordis 4.1 / schemastery 3.19 / loader 1.1.0 实测兼容：274 个技能在本机宿主正常挂载，provider 协议（`registerProvider` + `list`/`get`）未变，无代码改动。
 - `dsh.plugin.json` 版本号同步到 0.6.3。
 - 0.2.2-rc.1 / rc.2 未单独声明（未在对应构建上冒烟）。

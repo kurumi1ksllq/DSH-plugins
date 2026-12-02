@@ -156,6 +156,31 @@ try {
   console.error(`FAIL: manifest version gate could not run: ${String(error)}`)
   failures++
 }
+
+// --- manifest skills registry cross-check ---------------------------------
+// dsh.plugin.json's contributes.skills is what DSH actually registers; the
+// provider's list() discovery must match it exactly, so a skill added to
+// skills/ without updating the manifest (or vice versa) cannot ship undetected.
+try {
+  const manifest = JSON.parse(readFileSync(new URL('../dsh.plugin.json', import.meta.url), 'utf8'))
+  const registered = new Set(manifest.contributes?.skills ?? [])
+  for (const name of registered) {
+    if (!found.has(name)) {
+      console.error(`FAIL: dsh.plugin.json registers skill "${name}" but it was not discovered`)
+      failures++
+    }
+  }
+  for (const name of found) {
+    if (!registered.has(name)) {
+      console.error(`FAIL: skill "${name}" was discovered but is not in dsh.plugin.json contributes.skills`)
+      failures++
+    }
+  }
+  console.log(`OK: dsh.plugin.json skills registry matches discovery (${registered.size})`)
+} catch (error) {
+  console.error(`FAIL: manifest skills cross-check could not run: ${String(error)}`)
+  failures++
+}
 // --------------------------------------------------------------------------
 
 if (failures) {

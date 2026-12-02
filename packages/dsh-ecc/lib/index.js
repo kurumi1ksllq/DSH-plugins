@@ -16,8 +16,9 @@
 //   - Upstream `disable-model-invocation: true` (user-invoked skills) maps
 //     to invocation.modelInvocable: false, so
 //     DSH keeps the upstream invocation semantics.
-//   - Harness-specific aux files (e.g. agents/openai.yaml for Codex) are
-//     not shipped; only SKILL.md and its relative references travel.
+//   - Harness-specific aux files (e.g. agents/openai.yaml for Codex) ship
+//     alongside SKILL.md under skills/; only SKILL.md participates in skill
+//     discovery.
 //
 // @module dsh-ecc
 import { readdir, readFile } from 'node:fs/promises'

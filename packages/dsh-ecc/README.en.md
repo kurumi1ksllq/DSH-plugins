@@ -1,10 +1,10 @@
 # dsh-ecc
 
 [![npm version](https://img.shields.io/npm/v/dsh-ecc-skills)](https://www.npmjs.com/package/dsh-ecc-skills)
-[![GitHub release](https://img.shields.io/github/v/release/gongyijie85/dsh-ecc)](https://github.com/gongyijie85/dsh-ecc/releases)
-[![CI](https://github.com/gongyijie85/dsh-ecc/actions/workflows/ci.yml/badge.svg)](https://github.com/gongyijie85/dsh-ecc/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/kurumi1ksllq/dsh-ecc)](https://github.com/kurumi1ksllq/dsh-ecc/releases)
+[![CI](https://github.com/kurumi1ksllq/dsh-ecc/actions/workflows/ci.yml/badge.svg)](https://github.com/kurumi1ksllq/dsh-ecc/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.1.0--rc.8%2B-4d6bfe)](https://github.com/gongyijie85/dsh-ecc)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B-4d6bfe)](https://github.com/kurumi1ksllq/dsh-ecc)
 [![-skills](https://img.shields.io/badge/-skills-4d6bfe)]() [![-patterns](https://img.shields.io/badge/-patterns-4d6bfe)]() [![-orchestration](https://img.shields.io/badge/-orchestration-4d6bfe)]() [![-vertical-domains](https://img.shields.io/badge/-vertical--domains-4d6bfe)]() [![-methodology](https://img.shields.io/badge/-methodology-4d6bfe)]()
 
 <div align="center">
@@ -30,7 +30,7 @@ DSH's Cordis plugin architecture.
 dsh plugin --profile web add dsh-ecc-skills
 
 # GitHub
-dsh plugin --profile web add github:gongyijie85/dsh-ecc
+dsh plugin --profile web add github:kurumi1ksllq/dsh-ecc
 
 # Local folder (development)
 dsh plugin --profile web add D:\plugins\dsh-ecc

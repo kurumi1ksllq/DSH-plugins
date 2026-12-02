@@ -1,10 +1,10 @@
 # dsh-ecc
 
 [![npm version](https://img.shields.io/npm/v/dsh-ecc-skills)](https://www.npmjs.com/package/dsh-ecc-skills)
-[![GitHub release](https://img.shields.io/github/v/release/gongyijie85/dsh-ecc)](https://github.com/gongyijie85/dsh-ecc/releases)
-[![CI](https://github.com/gongyijie85/dsh-ecc/actions/workflows/ci.yml/badge.svg)](https://github.com/gongyijie85/dsh-ecc/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/kurumi1ksllq/dsh-ecc)](https://github.com/kurumi1ksllq/dsh-ecc/releases)
+[![CI](https://github.com/kurumi1ksllq/dsh-ecc/actions/workflows/ci.yml/badge.svg)](https://github.com/kurumi1ksllq/dsh-ecc/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.1.0--rc.8%2B-4d6bfe)](https://github.com/gongyijie85/dsh-ecc)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B-4d6bfe)](https://github.com/kurumi1ksllq/dsh-ecc)
 [![-技能](https://img.shields.io/badge/-技能-4d6bfe)]() [![-模式](https://img.shields.io/badge/-模式-4d6bfe)]() [![-编排](https://img.shields.io/badge/-编排-4d6bfe)]() [![-垂直领域](https://img.shields.io/badge/-垂直领域-4d6bfe)]() [![-方法论文法](https://img.shields.io/badge/-方法论文法-4d6bfe)]()
 
 <div align="center">
@@ -29,14 +29,14 @@
 
 ## 安装
 
-**支持的 DSH 版本**：`>=0.1.0-rc.6 <0.3.0`（宿主面仅 `ctx.skills.registerProvider`，覆盖 0.1.0-rc.8 起全部 rc/alpha 线；实测基线 0.1.1-rc.2）。
+**支持的 DSH 版本**：`^0.2.0`（宿主面仅 `ctx.skills.registerProvider`；本 fork 对齐 DSH-plugins 仓库版本纪律，engines.dsh 声明为 `^0.2.0`）。
 
 ```sh
 # npm(包名 dsh-ecc 已被同名项目占用,本包发布为 dsh-ecc-skills)
 dsh plugin --profile web add dsh-ecc-skills
 
 # GitHub
-dsh plugin --profile web add github:gongyijie85/dsh-ecc
+dsh plugin --profile web add github:kurumi1ksllq/dsh-ecc
 
 # 本地开发
 dsh plugin --profile web add D:\plugins\dsh-ecc
