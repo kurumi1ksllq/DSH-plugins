@@ -128,6 +128,13 @@ test('applyOutcome increments retries on each failure', () => {
 // --- newPlanId -----------------------------------------------------------
 
 test('newPlanId is timestamped and unique across calls', () => {
-  const a = newPlanId(new Date('2026-12-02T16:30:00+08:00'))
-  assert.equal(a, 'plan-20261202-163000')
+  const now = new Date('2026-12-02T16:30:00+08:00')
+  const a = newPlanId(now)
+  // The id is built from the date's LOCAL components, so compute the expected
+  // value the same way -- the assertion must hold on any process timezone
+  // (CI runs on UTC, where getHours() of a +08:00 instant is 8, not 16).
+  const p = (n) => String(n).padStart(2, '0')
+  const expected = `plan-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
+  assert.equal(a, expected)
+  assert.match(a, /^plan-\d{8}-\d{6}$/)
 })
