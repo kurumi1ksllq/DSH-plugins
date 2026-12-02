@@ -1,0 +1,13 @@
+{
+  "issue": 472,
+  "grade": "standard",
+  "stage": "merge",
+  "updatedAt": "2026-12-02T17:12:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "写 docs/plan-task-graph.md 方案文档", "state": "done" },
+    { "id": 2, "title": "docs/README.md 文档地图登记", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "green" },
+  "review": { "state": "done", "axes": 2 },
+  "merge": { "authorized": false }
+}
