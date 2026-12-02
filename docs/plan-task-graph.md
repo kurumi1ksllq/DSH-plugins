@@ -16,14 +16,16 @@
 
 | 组件 | 现状 | 位置 |
 | --- | --- | --- |
-| 并行执行引擎 | ✅ 完整存在 | 宿主 `workflow` 工具(dsh-tool-workflow + dsh-workflow-ptc) |
-| 委派通道 | ✅ `delegate_role` / `subagents.startActivation` | dsh-task-dispatcher |
-| 拆解纪律(提示词) | ✅ 开工三问 → 可数分档 | dispatcher 的 systemPrompt.context |
-| 平铺并发池 | ✅ `mapPool`(无依赖概念) | dsh-agency-agents-fork index.ts:202-221 |
+| 并行执行引擎 | ✅ 完整存在 | dsh-tool-workflow lib/index.js:270(注册)+ dsh-workflow-ptc src/index.ts:109-143(引擎配置) |
+| 委派通道 | ✅ `delegate_role` / `subagents.startActivation` | dsh-task-dispatcher role-tools.mjs:120-238 |
+| 拆解纪律(提示词) | ✅ 开工三问 → 可数分档 | dsh-task-dispatcher delegation-text.mjs:56-69(systemPrompt.context 注入 index.js:26-45) |
+| 平铺并发池 | ✅ `mapPool`(无依赖概念) | dsh-agency-agents-fork index.ts:202-232 |
 | 任务依赖图(DAG) | ❌ 全仓零实现 | — |
 | 自动拆解器(planner) | ❌ 零实现 | — |
 | 带依赖的并行队列 | ❌ 零实现 | — |
 | 任务图持久化/进度观测 | ❌ 零实现 | — |
+
+仓库侧证据基线:main @ dd282cc(2026-12-02 检索)。四个「零实现」的检索口径:`git grep -riE "dag|topolog" -- packages`(排除 node_modules)零命中;`parallel|concurrent` 的命中仅为搜索提供方名、mapPool 并发池与提示词泛词,无依赖图/调度器/队列实现。
 
 结论:**不造执行引擎**——宿主已有槽池并发、fatal/null 双轨、job 生命周期。插件只补前面的三层:拆(planner)、排(DAG store)、驱(driver)。
 
@@ -37,7 +39,7 @@
 4. **schema 是白名单子集**:仅 `type/oneOf/properties/required/additionalProperties/items/enum/const` + 注解;单 type、`required` ⊆ `properties`、`oneOf` ≥2 分支且不得与其它约束键同用、enum/const 仅标量;违例 fatal(dsh-tools/src/json-schema.ts:76-83, :200-223, :310-368)。
 5. **`agent()` 只有 5 个 opts**:`label/phase/schema/provider/model`;未知键 fatal `UNSUPPORTED_OPTION`(dsh-workflow-ptc/src/runtime.ts:33, :253-258)。
 6. **`workflowEngine` 服务可被插件 inject**:宿主 workflow 工具本身就是 `ctx.inject([tools, workflowEngine, systemPrompt])` 拿到引擎服务的,插件可走同一条注入面(dsh-tool-workflow/lib/index.js:63-65, :270)。**引擎是否接受 per-run 并发覆盖未验证**(P0 spike 确认,见 §8 R1)。
-7. **持久化不能用 Session.append 自造事件类型**:未知事件缺 `ignorable: true` 会毁会话重开;`appendPluginRecord()` 仅限 DSH 实验包。插件自有状态放普通文件或 storage 服务(practices.md:21)。
+7. **持久化不能用 Session.append 自造事件类型**:未知事件缺 `ignorable: true` 会毁会话重开;`appendPluginRecord()` 仅限 DSH 实验包。插件自有状态放普通文件或 storage 服务(dsh-agent-preset/skills/dsh-doc/references/practices.md:21)。
 8. **注册 API**(两个现有包已验证):`ctx.inject([...], scope)` + `ctx.tools.register(defineTool(...))` + `ctx.systemPrompt.section()`;manifest 走 `package.json` 的 `dsh.bundle.patch` + `toolNames`(dispatcher package.json:36-45)。
 
 ## 4. 架构:四层洋葱
@@ -49,7 +51,7 @@
 第0层 执行引擎(workflow)   ← 已存在:槽池并发 + 子代理 + null 容错 + job 生命周期
 ```
 
-**关键架构决策:不走 `workflow` 工具,直接 inject `workflowEngine` 服务**(契约 6)。这样并发数由本插件 Config 控制并传入引擎,不受宿主工具默认配置束缚;同时免费复用引擎全部既有能力与 `workflow/phase|log|agent-start|agent-end` 事件观测面。若 P0 spike 证明 per-run 并发覆盖不可行,降级方案:走 `workflow` 工具 + 引擎默认并发(见 §8 R1)。
+**关键架构决策:默认直连 `workflowEngine` 服务,而非走 `workflow` 工具**。契约 6 证明的只是注入面可行;per-run 并发覆盖是否可用未验证(§8 R1)——因此本决策是**条件式**的:P0 spike 证实 per-run 覆盖可行 → 直连引擎(并发数由本插件 Config 控制并传入引擎,不受宿主工具默认配置束缚,免费复用引擎全部既有能力与 `workflow/*` 事件观测面);不可行 → 按 R1 降级走 `workflow` 工具 + 引擎默认并发(此时须自行约束结果体积——工具面的 maxResultChars 截断不再天然生效)。
 
 ## 5. 数据结构:计划文件
 
@@ -132,7 +134,7 @@ for (const wave of plan.waves) {              // 同波 = 可满并发
 return { done, failed };                      // 纯 JSON;job 完成后插件回写计划文件
 ```
 
-引擎自动拿满 `maxConcurrentAgents` 个槽;下游子代理跑不满并发时,瓶颈在依赖结构与拆解质量,不在引擎。
+引擎自动拿满 `maxConcurrentAgents` 个槽;下游子代理跑不满并发时,瓶颈在依赖结构与拆解质量,不在引擎。锚定两个数的关系:`maxUnits`(默认 12,拆分粒度闸)与引擎并发槽(`min(16, cores-2)`,契约 1)相互独立——12 < 16 意味着槽位永远不是瓶颈,不要把单元数上限当并发参数调。
 
 ### 7.4 结果回写与重试
 
@@ -141,7 +143,7 @@ return { done, failed };                      // 纯 JSON;job 完成后插件回
 
 ### 7.5 流程集成
 
-`ctx.systemPrompt.section()` 注入一段路由规则(order 参照 dispatcher 的 21000):「≥3 个可数独立单元或存在先后依赖 → `plan_task`;单点任务仍走既有委派通道」。不复制 dispatcher 纪律全文,只做路由指向。
+`ctx.systemPrompt.section()` 注入一段路由规则:order 参照 dsh-task-dispatcher/index.js:27 的 `CONTEXT_ORDER = 21000`(它排在 20000 命令执行纪律段之后;实施时以该文件现值为准):「≥3 个可数独立单元或存在先后依赖 → `plan_task`;单点任务仍走既有委派通道」。不复制 dispatcher 纪律全文,只做路由指向。
 
 ## 8. 分期计划与验收
 
@@ -172,4 +174,6 @@ return { done, failed };                      // 纯 JSON;job 完成后插件回
 
 ## 附录:证据基线
 
-本文档 §3 的宿主行为断言来自 2026-12-02 对 DSH 安装版(`E:\DeepSeekHarness\resources\app.asar`,asar 内嵌 TS 源码)的静态源码调研,行号以当时安装版本为准,随 DSH 升级可能漂移;引用时以对应包最新源码复核。两处**未验证**项已显式标注:R1(per-run 并发覆盖)、§3 契约 6 的 per-run 语义。仓库侧现状(§2)以 main @ dd282cc 为基线。
+- **宿主行为断言(§3)**:来自 2026-12-02 对 DSH 安装版(`E:\DeepSeekHarness\resources\app.asar`,asar 内嵌 TS 源码)的静态源码调研,行号以当时安装版本为准,随 DSH 升级可能漂移;引用时以对应包最新源码复核。
+- **仓库现状断言(§2)**:以 main @ dd282cc(2026-12-02)为基线,零实现结论附检索口径(见 §2 表下注)。
+- **未验证项**(§8 R1 与 §3 契约 6 同源):引擎 start 是否接受 per-run 并发覆盖;其余 §3 契约均有源码行号证据。
