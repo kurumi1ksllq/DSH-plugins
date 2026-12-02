@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 82 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 83 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-ecc-skills 0.6.3 — 登记为 DSH-plugins 第九个 bundle(#392)
 
@@ -27,6 +27,20 @@ test-only changes are exempt.
 
 **验证**:`pnpm verify` 全绿(bundle 结构、engines.dsh、test script、版本纪律);`pnpm test`
 全绿(含 dsh-ecc 的 274 技能发现与 `get()` 冒烟测试)。
+
+### dsh-websearch-failover 0.8.0 — 装上即生效:bundle 自带 web_search 接线 + 官方兜底(#475)
+
+**问题**:0.7.x 只做「注册提供方」，`web.searchProvider` 选中配置要用户手写进 profile 的
+cordis.patch.yml。只装不配时插件全程空转——agent 的 web_search 一直走官方默认提供方，
+用户以为插件坏了。
+
+**修法**:cordis.patch.yml 追加 `- id: web` 覆盖（`searchProvider: websearch-failover` +
+原样补写 `fetchProvider: http`），装上即生效、卸载即还原；`available()` 翻转为声明式可用，
+`search()` 自家引擎失败（缺 providers.json / 没 key / 全停用 / 全冷却）时按宿主同款路由
+偏好转交官方提供方（结果带 `fallback: true`），官方也不可用时冒泡原 ALL_FAILED 指引。
+
+**验证**:包内测试 58 条全绿（含 issue-475-auto-activate 9 项 + issue-475-fallback-abort
+回归 1 项）；`verify-packages` 全绿、`check-profile` ok、CI test SUCCESS。
 
 ### @michengai/dsh-agency-agents-fork 1.4.2 — 三段提示词改 ctx.inject 惰性注册,纪律段声明专家优先级(#391)
 
