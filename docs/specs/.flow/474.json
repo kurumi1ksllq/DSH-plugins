@@ -1,8 +1,8 @@
 {
   "issue": 474,
   "grade": "standard",
-  "stage": "pr",
-  "updatedAt": "2026-12-03T03:15:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-12-03T03:35:00+08:00",
   "tickets": [
     { "id": 1, "title": "脚手架 bundle(package.json/cordis.patch.yml/index.js)", "state": "done" },
     { "id": 2, "title": "校验器 7 条规则 + plan schema", "state": "done" },
@@ -11,7 +11,7 @@
     { "id": 5, "title": "三个工具(plan_task/run_plan/plan_status)", "state": "done" },
     { "id": 6, "title": "测试全绿 + 四件套 + 文档/计数同步", "state": "done" }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
+  "ci": { "run": 0, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
   "merge": { "authorized": false }
 }
