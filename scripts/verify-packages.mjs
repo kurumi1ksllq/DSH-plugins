@@ -40,6 +40,7 @@ const META = new Set(['websearch-dsh-plugin'])
 /** Bundle name -> directory, for the packages this workspace ships. */
 const EXPECTED = [
   ['dsh-credential-vault', 'dsh-credential-vault'],
+  ['dsh-ecc-skills', 'dsh-ecc'],
   ['dsh-inventory', 'dsh-inventory'],
   ['dsh-deep-ptc-mode', 'dsh-deep-ptc-mode'],
   ['dev-flow', 'dev-flow'],

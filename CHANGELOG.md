@@ -13,6 +13,21 @@ test-only changes are exempt.
 
 > 本段现有 81 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
+### dsh-ecc-skills 0.6.3 — 登记为 DSH-plugins 第九个 bundle(#392)
+
+**背景**:`gongyijie85/dsh-ecc`(ECC 技能提供 bundle,274 个 ECC 单文件技能,MIT)已 fork 至
+`kurumi1ksllq/dsh-ecc`,现作为本仓库第九个独立 bundle 落地,可被 DSH profile `link:` 安装。
+
+**登记**:在 `packages/dsh-ecc/` 落地 bundle 内容(`lib/`、`skills/`、`dsh.plugin.json`、
+`cordis.patch.yml`、`README`、`LICENSE` 原样带入);`package.json` 与 `dsh.plugin.json` 的
+`engines.dsh` 统一为 `^0.2.0`(满足仓库版本纪律),仓库地址指向 fork 后的
+`kurumi1ksllq/dsh-ecc`,新增 `test` script(复用上游 `verify-provider.mjs` 功能冒烟测试)。
+在 `scripts/verify-packages.mjs` 的 `EXPECTED`、`scripts/check-profile.mjs` 的 `SHIPPED`、
+根 `README.md` 的 bundle 表与安装示例中登记,bundle 计数更新为九个。
+
+**验证**:`pnpm verify` 全绿(bundle 结构、engines.dsh、test script、版本纪律);`pnpm test`
+全绿(含 dsh-ecc 的 274 技能发现与 `get()` 冒烟测试)。
+
 ### @michengai/dsh-agency-agents-fork 1.4.2 — 三段提示词改 ctx.inject 惰性注册,纪律段声明专家优先级(#391)
 
 **修法**:`agency:discipline`/`agency:experts`/`agency:teams` 三段原为对 systemPrompt 的 `section()`

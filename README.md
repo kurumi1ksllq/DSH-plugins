@@ -1,6 +1,6 @@
 # DSH-plugins
 
-一个仓库，八个独立插件。每个目录都是可以直接被 DeepSeek Harness profile `link:` 的 bundle，各自有自己的 `package.json`、`cordis.patch.yml`、版本号和测试。
+一个仓库，九个独立插件。每个目录都是可以直接被 DeepSeek Harness profile `link:` 的 bundle，各自有自己的 `package.json`、`cordis.patch.yml`、版本号和测试。
 
 **这个仓库只放插件。** 服务器怎么配 DSH、密钥怎么管，都不在这里；这里只说 profile 接上去所需的最小接线。
 
@@ -24,6 +24,7 @@
 | [`packages/dsh-task-dispatcher`](packages/dsh-task-dispatcher) | `dsh-task-dispatcher` | 委派纪律 + 角色表注入（主 agent 与 teammate 同效），用 `role_search` 找角色、`delegate_role` 派出带专才人格且工具齐全的子 agent |
 | [`packages/dsh-skill-surface`](packages/dsh-skill-surface) | `dsh-skill-surface` | 只把官方 skill 发现器(provider)补挂到宿主平面;加载器由本包自带且仅对没有官方 skill 的 agent 可见,并支持委派时 `skills: a,b` 点名注入 |
 | [`packages/dsh-agency-agents-fork`](packages/dsh-agency-agents-fork) | `@michengai/dsh-agency-agents-fork` | Agency Agents 本地化 fork（上游 MichengAI/dsh-agency-agents，Apache-2.0）：331 名可召唤专家，允许专家继续下派（maxDepth 3）+ 全局拆解纪律段；「专家」设置页在本包 |
+| [`packages/dsh-ecc`](packages/dsh-ecc) | `dsh-ecc-skills` | ECC 技能提供 bundle（上游 gongyijie85/dsh-ecc，MIT）：把 274 个 ECC 单文件技能移植为 DSH skill provider，挂到宿主 `ctx.skills` registry 的 HOST 层，每个 agent preset 的 scope chain 都会合并这些技能 |
 
 ## 装上
 
@@ -38,7 +39,7 @@ cd ~/DSH-plugins && pnpm install
 
 ### 2. 在 profile 的 `package.json` 里逐个 link
 
-本仓库共 8 个 bundle,下面全部必装。包名不需要改;路径写 clone 到的绝对路径(把 `/path/to/DSH-plugins` 换成你的 `~/DSH-plugins`):
+本仓库共 9 个 bundle,下面全部必装。包名不需要改;路径写 clone 到的绝对路径(把 `/path/to/DSH-plugins` 换成你的 `~/DSH-plugins`):
 
 ```json
 "dependencies": {
@@ -49,13 +50,14 @@ cd ~/DSH-plugins && pnpm install
   "dsh-deep-ptc-mode": "link:/path/to/DSH-plugins/packages/dsh-deep-ptc-mode",
   "dsh-task-dispatcher": "link:/path/to/DSH-plugins/packages/dsh-task-dispatcher",
   "dsh-skill-surface": "link:/path/to/DSH-plugins/packages/dsh-skill-surface",
-  "@michengai/dsh-agency-agents-fork": "link:/path/to/DSH-plugins/packages/dsh-agency-agents-fork"
+  "@michengai/dsh-agency-agents-fork": "link:/path/to/DSH-plugins/packages/dsh-agency-agents-fork",
+  "dsh-ecc-skills": "link:/path/to/DSH-plugins/packages/dsh-ecc"
 }
 ```
 
 ### 3. 把包名写进 `dsh.profile.bundles`
 
-**只加 dependencies 不会加载。** 同一个 `package.json` 的 `dsh.profile.bundles` 数组里也必须出现包名，否则 `pnpm install` 一切正常、DSH 里却看不到这个插件。关系是「包含」而不是「相等」：`bundles` 里通常还有 registry 插件和 `@deepseek-ai/*` 宿主行，**只要保证你 link 的每个包名都在里面**。下面只列本仓库的 7 个（不装的可选项删掉）：
+**只加 dependencies 不会加载。** 同一个 `package.json` 的 `dsh.profile.bundles` 数组里也必须出现包名，否则 `pnpm install` 一切正常、DSH 里却看不到这个插件。关系是「包含」而不是「相等」：`bundles` 里通常还有 registry 插件和 `@deepseek-ai/*` 宿主行，**只要保证你 link 的每个包名都在里面**。下面只列本仓库的 9 个（不装的可选项删掉）：
 
 ```json
 "dsh": {
@@ -68,7 +70,8 @@ cd ~/DSH-plugins && pnpm install
       "dsh-deep-ptc-mode",
       "dsh-task-dispatcher",
       "dsh-skill-surface",
-      "@michengai/dsh-agency-agents-fork"
+      "@michengai/dsh-agency-agents-fork",
+      "dsh-ecc-skills"
     ]
   }
 }
@@ -83,7 +86,7 @@ cd ~/.dsh/profiles/<profile> && pnpm install --prefer-offline
 node ~/DSH-plugins/scripts/check-profile.mjs   # 期望 profile ok: N linked bundle(s)、无告警
 ```
 
-N 等于你实际留下的 link 条数（本仓库 7 条必装 + profile 里原有的宿主/registry 行）。数量对不上，说明第 2 步和第 3 步没对齐。
+N 等于你实际留下的 link 条数（本仓库 9 条必装 + profile 里原有的宿主/registry 行）。数量对不上，说明第 2 步和第 3 步没对齐。
 
 首次接线需要重启一次 DSH（冷启动才会读新的 `package.json`）——**按仓库硬规则，重启必须先拿到用户明确批准**（见 `AGENTS.md` 与 `docs/update-checkout.md`）。重启后在 Web GUI 插件页确认每个插件都是 `active`。
 
@@ -93,7 +96,7 @@ N 等于你实际留下的 link 条数（本仓库 7 条必装 + profile 里原�
 
 ```bash
 pnpm install          # 一次装齐 workspace 依赖
-pnpm test             # 八个包全部测试
+pnpm test             # 九个包全部测试
 pnpm verify           # 校验每个包仍是合法 bundle
 ```
 
