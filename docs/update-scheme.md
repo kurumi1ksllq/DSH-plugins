@@ -9,7 +9,7 @@
 > | P0-2 被加载代码依赖 gitignore 生成物 | ✅ 已退役:0.4.0 起 `plugin/` 平铺回包根,`lib/` 即源码本体,不再有构建副本 | `ls packages/dsh-websearch-failover` |
 > | P0-3 运行 commit 不在任何 tag/分支上 | ✅ 已收口进 `main`,tag 齐全 | `git tag` |
 > | P1-5 / P1-8 / P1-9 / P1-10 | ✅ 已修(见 §2 表后的复核段) | `pnpm verify` + `ls .github/workflows/ci.yml` |
-> | P1-6 `pnpm-lock.yaml` importers 漂移 | ✅ 已修(2026-11-04;CI 同时加了「install 后 lockfile 不许变」的守卫) | `test/docs-contract.test.mjs` |
+> | P1-6 `pnpm-lock.yaml` importers 漂移 | ✅ 已修(新增 dsh-task-graph 后补一次 install 提交 lockfile;2026-11-04 修过旧漂移) | `test/docs-contract.test.mjs` |
 > | D1 统一权威 checkout | ✅ 已执行完成 | `docs/update-checkout.md` |
 > | 本仓库 bundle 数 | 与 `packages/` 实况一致(枚举见下表「profile 实际加载」行与 `ls packages`) | `ls packages` |
 > | profile 实际加载 | **6 个本仓库 bundle 被加载**:dev-flow / dsh-inventory / dsh-deep-ptc-mode / dsh-credential-vault / dsh-websearch-failover / dsh-skill-surface。**`dsh-task-dispatcher` 不在本机 profile 的 dependencies 与 bundles 里**(#314 实测,node_modules 无残留),仓库照常发布该 bundle | 读 `~/.dsh/profiles/web/package.json` |
@@ -18,7 +18,7 @@
 > 注意:文档正文里「8 个包」与 A/B 双 checkout 都是**当时的记录**,不是今天的操作依据。
 
 - 状态:**L1 已落地;L2 已落地(实验性,未接线);L0/D1 已于 2026-11-04 执行完成**(见文首校准块)。
-- 范围:`/root/DSH-plugins` 的 9 个 bundle(dev-flow / dsh-inventory / dsh-deep-ptc-mode / dsh-credential-vault / dsh-websearch-failover / dsh-task-dispatcher / dsh-skill-surface / @michengai/dsh-agency-agents-fork / dsh-ecc-skills;调查当天是 8 个,含此后已退役的 dsh-ctx-guard 与 #279 移除的 ecc-agent-presets) + profile 里 4 个 registry 插件,即「本机已装的每一个插件」。
+- 范围:`/root/DSH-plugins` 的 10 个 bundle(dev-flow / dsh-inventory / dsh-deep-ptc-mode / dsh-credential-vault / dsh-websearch-failover / dsh-task-dispatcher / dsh-task-graph / dsh-skill-surface / @michengai/dsh-agency-agents-fork / dsh-ecc-skills;调查当天是 8 个,含此后已退役的 dsh-ctx-guard 与 #279 移除的 ecc-agent-presets) + profile 里 4 个 registry 插件,即「本机已装的每一个插件」。
 - 调查日期:2026-11-02。运行时 DSH `0.2.1-rc.5`(Node v24.15.0),profile `web`(PID 817860)。
 - 硬约束:未经用户明确批准**不得重启 DSH**。本方案据此设计为「免重启优先,需要重启时停下来问」。
 
@@ -120,7 +120,7 @@ origin/main 上的 dsh-inventory 版本   0.1.0   ← 线上跑的是 0.2.0
 | --- | --- | --- |
 | P1-4 | `pnpm check:websearch` 默认查 A 的工作树,而线上 link 的是 B → **在 A 里永远绿** | 已不适用:0.4.0 起包根平铺、生成物与 `check:websearch` 命令退役;校验改用包内测试 |
 | P1-5 | profile 接线零校验(曾经的 `scripts/probe-profile.mjs` 已被删除) | 恢复只读 `check-profile.mjs` 并接进 `pnpm verify` |
-| P1-6 | `pnpm-lock.yaml` 的 importers 缺 `dsh-credential-vault`/`dsh-git-status`;`--frozen-lockfile` 实测仍会改写 lockfile(**2026-11-04 已修,见复核段**) | 补一次 install 提交 lockfile + CI 断言 install 不改 lockfile |
+| P1-6 | `pnpm-lock.yaml` 的 importers 缺 `dsh-credential-vault`/`dsh-git-status`(**2026-11-04 已修**);新增 `dsh-task-graph` 后 importer 再次漂移,**已修**(补一次 install 提交 lockfile) | 补一次 install 提交 lockfile + CI 断言 install 不改 lockfile |
 | P1-7 | 版本无纪律:全历史仅 1 次 bump;`plugin/` 0.2.0 与仓库根 `websearch-dsh-plugin` 0.3.0 是同一个东西的两个版本号 | 定「改代码必须 bump」+ 自动检查 |
 | P1-8 | `dsh-git-bash-tool` 无 test、无 scripts 块,`pnpm -r --if-present` 静默跳过 | 补最小 test + verify 断言每包必须有 `scripts.test` |
 | P1-9 | 当时 8 个包都没有 `engines.dsh`/DSH peer → 版本兼容检查**从不触发**,没有保护 | 补 `engines.dsh`;调查时运行时是 `0.2.1-rc.5`,2026-11-11 为 `0.2.2-rc.1` |
@@ -134,7 +134,7 @@ origin/main 上的 dsh-inventory 版本   0.1.0   ← 线上跑的是 0.2.0
 - ✅ **P1-8** 每个包都有 `scripts.test`(8/8),`pnpm -r --if-present` 不再静默跳过。
 - ✅ **P1-9** 全部 bundle 都声明了 `engines.dsh`(逐包清单由 `node scripts/check-bundle-versions.mjs` 输出兜底;#316 起含 fork 的 `>=0.2.2-rc.2 <0.3.0-0`)。
 - ✅ **P1-10** `ls .github/workflows/ci.yml` 存在(CI 只看文件在不在,`pnpm verify` 不覆盖这条);README 的插件数与安装片段由 `test/docs-contract.test.mjs` 钉住,再漂就红。
-- ✅ **P1-6 已修**(2026-11-04):importers 补齐 `dsh-credential-vault` / `dsh-git-status`、去掉已删除的 `packages/dsh-ctx-guard`;CI 加了一道 `git diff --exit-code -- pnpm-lock.yaml`,因为 `pnpm install --frozen-lockfile` 会 **exit 0 却改写** lockfile,单靠它守不住。
+- ✅ **P1-6 已修**(2026-11-04):importers 补齐 `dsh-credential-vault` / `dsh-git-status`、去掉已删除的 `packages/dsh-ctx-guard`;CI 加了一道 `git diff --exit-code -- pnpm-lock.yaml`,因为 `pnpm install --frozen-lockfile` 会 **exit 0 却改写** lockfile,单靠它守不住。**已修**(2026-12-03):新增 `dsh-task-graph` 后补一次 install 提交 lockfile,importer 与 `packages/` 一致。
 - ✅ **P1-4 已不适用**(2026-11-11 复核):0.4.0 起 `dsh-websearch-failover` 包根即源码本体,不再有 `plugin/lib` 生成物,原 `check:websearch` 命令已删除;生成物新鲜度这条故障模式随之消失。
 
 

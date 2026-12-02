@@ -1,0 +1,49 @@
+{
+  "name": "dsh-task-graph",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Parallel task-graph plugin: decompose a goal into a dependency-ordered unit plan (plan_task), drive it as a background workflow job with same-wave full concurrency and per-unit failure tolerance (run_plan), and read the durable plan file back (plan_status). The plan file under the session workspace's .plans/ is the cross-session contract; the host workflow engine supplies the concurrency slots.",
+  "engines": {
+    "node": ">=22",
+    "dsh": "^0.2.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./lib/plan-schema": "./lib/plan-schema.mjs",
+    "./lib/validator": "./lib/validator.mjs",
+    "./lib/graph": "./lib/graph.mjs",
+    "./lib/plan-store": "./lib/plan-store.mjs",
+    "./lib/driver-script": "./lib/driver-script.mjs",
+    "./lib/planner": "./lib/planner.mjs",
+    "./lib/discipline": "./lib/discipline.mjs",
+    "./lib/tools": "./lib/tools.mjs",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/*.mjs",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "toolNames": [
+      "plan_task",
+      "run_plan",
+      "plan_status"
+    ]
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*"
+  }
+}

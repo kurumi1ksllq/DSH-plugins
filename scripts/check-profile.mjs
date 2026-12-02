@@ -45,6 +45,7 @@ const SHIPPED = new Map([
   ['dev-flow', 'packages/dev-flow'],
   ['dsh-websearch-failover', 'packages/dsh-websearch-failover'],
   ['dsh-task-dispatcher', 'packages/dsh-task-dispatcher'],
+  ['dsh-task-graph', 'packages/dsh-task-graph'],
   ['dsh-skill-surface', 'packages/dsh-skill-surface'],
   ['@michengai/dsh-agency-agents-fork', 'packages/dsh-agency-agents-fork'],
 ])

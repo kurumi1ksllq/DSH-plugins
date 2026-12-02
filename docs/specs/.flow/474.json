@@ -1,0 +1,50 @@
+{
+  "issue": 474,
+  "grade": "standard",
+  "stage": "done",
+  "updatedAt": "2026-12-03T05:25:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "脚手架 bundle(package.json/cordis.patch.yml/index.js)",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "校验器 7 条规则 + plan schema",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "DAG store(拓扑/波次/原子写/状态机)",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "驱动器脚本生成 + 拆解器 persona",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "三个工具(plan_task/run_plan/plan_status)",
+      "state": "done"
+    },
+    {
+      "id": 6,
+      "title": "测试全绿 + 四件套 + 文档/计数同步",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": true
+  }
+}
