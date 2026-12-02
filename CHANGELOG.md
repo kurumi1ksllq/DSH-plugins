@@ -11,7 +11,24 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 80 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 81 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### @michengai/dsh-agency-agents-fork 1.4.2 — 三段提示词改 ctx.inject 惰性注册,纪律段声明专家优先级(#391)
+
+**修法**:`agency:discipline`/`agency:experts`/`agency:teams` 三段原为对 systemPrompt 的 `section()`
+裸调,systemPrompt 服务未就绪时会在 10 个工具注册完成后抛 `TypeError`,导致"工具在场、三段全无"——
+agent 永远看不到"该召唤专家、该拆解任务"的说明书,因而不会自动把问题分配给对应专家。三段改为先定义
+section 对象,再经 `ctx.inject(['systemPrompt'], scope => scope.effect(() =>
+scope.systemPrompt.section(...)))` 惰性注册,与 dispatcher/deep-ptc 的注入段同款,消除时序风险;
+`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步(本仓无 tsdown 构建链,按同语义手工补丁)。
+纪律段新增「专家与角色谁优先」条款:需要具体领域专才时优先 `summon_expert`,`delegate_role`
+仅在没有对应专家或明确要求通用角色视角时使用。
+
+**验证**:新增 `test/prompt-sections.test.mjs`(先红后绿,反向验证过:改坏 lib 任一 bullet 即红)
+——锁 src 与 lib 纪律段逐条一致、三段经 inject 注册的结构契约、纪律段含优先级条款与继承豁免分支;
+另做 mock 运行时验证(会话内,未落测——fork 依赖链不在本仓测试环境,lib import 缺宿主依赖):
+systemPrompt 在场时 10 工具 + 3 段全部注册、根会话正常渲染;服务未就绪时 apply 不再抛 `TypeError`、
+段落延迟注册。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
