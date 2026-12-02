@@ -1,5 +1,9 @@
 # 更新日志
 
+## [1.4.2] - 2026-12-02
+
+- **修复：三段提示词未生效（issue-391）**：`agency:discipline`/`agency:experts`/`agency:teams` 三段原为对 systemPrompt 的 `section()` 方法裸调，systemPrompt 服务未就绪时会在 10 个专家工具注册完成后抛 `TypeError`，导致"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而不会自动把问题分配给对应专家。三段改为先定义 section 对象，再经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 惰性注册，与 dispatcher/deep-ptc 的注入段同款，消除时序风险；`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。纪律段新增「专家与角色谁优先」条款：需要具体领域专才时优先 `summon_expert`（专家自带人格与分工），`delegate_role` 仅在没有对应专家或明确要求通用角色视角时使用；用户点名专家时立即召唤。新增 `test/prompt-sections.test.mjs` 锁定 src 与构建产物的注册方式与条款，先红后绿；mock 运行时验证两场景（服务在场/未就绪）均通过。
+
 ## [1.4.1] - 2026-11-29
 
 - **修复：客户端 bundle 加载失败（loaded without registering）**：fork 改名为 `@michengai/dsh-agency-agents-fork` 后，客户端 bundle 的 `__ModuleLoader__.load` 注册名、`plugins.bundle.config` 槽位 key、样式标签归属 id 以及 Typert 贡献的 package/invocation id 仍是上游旧名。宿主 client-modules 加载器按 boot graph 条目 id（即包名）校验注册结果，导致客户端半报错 `loaded without registering "@michengai/dsh-agency-agents-fork"`，页面提示「插件未能完成同步」。现在所有包名语义的标识统一为 fork 包名，并新增契约测试锁定「client bundle 注册名 = package.json#name」。业务路由标识保持不变（cordis 插件名 `agency-agents`、settings namespace、`/api/michengai/dsh-agency-agents/*` 路由）。

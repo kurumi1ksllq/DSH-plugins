@@ -1,0 +1,55 @@
+{
+  "issue": 391,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-02T06:16:23.718Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "契约测试（红）",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "src 三段包 inject",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "纪律段工具优先级条款",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "lib chunk 同步补丁",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "版本 1.4.2 + CHANGELOG",
+      "state": "done"
+    },
+    {
+      "id": 6,
+      "title": "全量四件套",
+      "state": "todo"
+    },
+    {
+      "id": 7,
+      "title": "PR + CI + 双轴 review",
+      "state": "todo"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
