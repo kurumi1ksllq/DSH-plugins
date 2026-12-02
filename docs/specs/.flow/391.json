@@ -1,55 +1,18 @@
 {
   "issue": 391,
   "grade": "standard",
-  "stage": "review",
-  "updatedAt": "2026-12-02T16:54:23+08:00",
+  "stage": "done",
+  "updatedAt": "2026-12-02T17:20:00+08:00",
   "tickets": [
-    {
-      "id": 1,
-      "title": "契约测试（红）",
-      "state": "done"
-    },
-    {
-      "id": 2,
-      "title": "src 三段包 inject",
-      "state": "done"
-    },
-    {
-      "id": 3,
-      "title": "纪律段工具优先级条款",
-      "state": "done"
-    },
-    {
-      "id": 4,
-      "title": "lib chunk 同步补丁",
-      "state": "done"
-    },
-    {
-      "id": 5,
-      "title": "版本 1.4.2 + CHANGELOG",
-      "state": "done"
-    },
-    {
-      "id": 6,
-      "title": "全量四件套",
-      "state": "done"
-    },
-    {
-      "id": 7,
-      "title": "PR + CI + 双轴 review",
-      "state": "done"
-    }
+    { "id": 1, "title": "契约测试（红）", "state": "done" },
+    { "id": 2, "title": "src 三段包 inject", "state": "done" },
+    { "id": 3, "title": "纪律段工具优先级条款", "state": "done" },
+    { "id": 4, "title": "lib chunk 同步补丁", "state": "done" },
+    { "id": 5, "title": "版本 1.4.2 + CHANGELOG", "state": "done" },
+    { "id": 6, "title": "全量四件套", "state": "done" },
+    { "id": 7, "title": "PR + CI + 双轴 review", "state": "done" }
   ],
-  "ci": {
-    "run": 0,
-    "max": 2,
-    "status": "green"
-  },
-  "review": {
-    "state": "done",
-    "axes": 2
-  },
-  "merge": {
-    "authorized": false
-  }
+  "ci": { "run": 0, "max": 2, "status": "green" },
+  "review": { "state": "done", "axes": 2 },
+  "merge": { "authorized": true }
 }
