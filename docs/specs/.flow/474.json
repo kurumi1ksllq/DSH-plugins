@@ -2,7 +2,7 @@
   "issue": 474,
   "grade": "standard",
   "stage": "review",
-  "updatedAt": "2026-12-03T03:35:00+08:00",
+  "updatedAt": "2026-12-03T04:50:00+08:00",
   "tickets": [
     { "id": 1, "title": "脚手架 bundle(package.json/cordis.patch.yml/index.js)", "state": "done" },
     { "id": 2, "title": "校验器 7 条规则 + plan schema", "state": "done" },

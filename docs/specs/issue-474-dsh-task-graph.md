@@ -63,3 +63,35 @@
   故以 **mock harness 端到端**代替真实引擎执行,覆盖工具公开行为与计划文件契约;
   真实引擎路径的脚本生成与事件契约由黄金样本 + 源码复核保证。此裁剪写入 commit 信息。
 - 双轴 review 照常执行(standard 档不裁)。
+
+## 变更点(review 裁决,2026-12-03,PR #477)
+
+双轴 review(轴1 对 spec / 轴2 对规范)报告后,由 agent 裁决,采纳项已修:
+
+1. **状态机补 running 迁移**(轴1#1):spec §边界 要求 `planned→dispatched→running→done|failed`,
+   原实现 `running` 是死状态。新增 `markRunning()`,`run_plan` 在引擎启动前把 dispatched 单元
+   翻为 running,完成四段状态机。
+2. **规则 7 端到端可达**(轴1#2):`PLAN_SCHEMA` 的 unit 加可选 `files` 数组,planner persona
+   明确要求标注 `files`,校验器规则 7 据此在 `plan_task→校验` 链路上可触发(原仅测试手塞 `files` 才生效)。
+3. **resume 参数生效**(轴1#3):驱动脚本按 `args.resume` 决定是否种子化已 done 结果;
+   `resume:false` 重跑 done 单元,`resume:true` 复用。`run_plan` 把 `resume` 传入引擎 args。
+4. **planId 路径穿越防护**(轴2#2):新增 `assertPlanId()`,白名单 `/^[a-z0-9][a-z0-9-]*$/`,
+   `run_plan`/`plan_status` 在拼路径前校验,拒绝 `..`、`/`、`\`、盘符等越界输入。
+5. **maxUnits 非法值兜底**(轴2#3):NaN/非正数回退默认值,避免 `units.length > NaN` 恒 false
+   静默关闭规则 6。
+6. **atomicWriteJson 临时文件测试补读目录断言**(轴2#4):真正验证不留 `.tmp-` 残留。
+7. **CHANGELOG 测试文件数 6→7**(轴2#5):实为 7 个测试文件。
+8. **prompt-injection-inventory 登记**(轴1#4):补 `dsh:task-graph-routing` 段行。
+9. **bundle 计数对齐当前 main**(轴2#1):main 已合并 dsh-ecc(#392)为第 9 个 bundle,
+   本 PR 合并后为第 10 个。README/AGENTS/CHANGELOG/根 package.json 计数改「十个」,
+   序数「第十个」改「第十一个」;`test/docs-contract.test.mjs` 的 CN_DIGITS/words 映射补 10/11。
+10. **ci.yml 行尾转 LF**(轴2 间接):rebase 后 `autocrlf` 还原为 CRLF,致 lockfile 守卫正则失配。
+
+**不采纳(留理由):**
+
+- **define-tool stand-in 类型透传**(轴2#7):原代码已用 `entry?.type ?? 'string'` 透传声明类型,
+  reviewer 误报;仅补注释说明,无行为变更。
+- **update-scheme 历史记录改写**(轴1#6/轴2#8):`docs-contract` 契约要求计数与 `packages/` 实况一致,
+  改写是契约强制,非超范围。保留「调查当天是 8 个」的历史句,现状计数按契约更新。
+- **engines.dsh 范围**(轴2#6):`^0.2.0` 与同仓 dispatcher/vault 等一致,`check-bundle-versions`
+  的 `EXPECTED_DSH_RANGE` 也钉 `^0.2.0`;fork 的 `>=0.2.2-rc.2 <0.3.0-0` 是其专属,不构成本包不一致。
