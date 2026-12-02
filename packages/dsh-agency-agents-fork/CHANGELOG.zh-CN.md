@@ -2,7 +2,7 @@
 
 ## [1.4.2] - 2026-12-02
 
-- **修复：三段提示词未生效（issue-391）**：`agency:discipline`/`agency:experts`/`agency:teams` 三段原为对 systemPrompt 的 `section()` 方法裸调，systemPrompt 服务未就绪时会在 10 个专家工具注册完成后抛 `TypeError`，导致"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而不会自动把问题分配给对应专家。三段改为先定义 section 对象，再经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 惰性注册，与 dispatcher/deep-ptc 的注入段同款，消除时序风险；`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。纪律段新增「专家与角色谁优先」条款：需要具体领域专才时优先 `summon_expert`（专家自带人格与分工），`delegate_role` 仅在没有对应专家或明确要求通用角色视角时使用；用户点名专家时立即召唤。新增 `test/prompt-sections.test.mjs` 锁定 src 与构建产物的注册方式与条款，先红后绿；mock 运行时验证两场景（服务在场/未就绪）均通过。
+- **修复：三段提示词未生效（issue-391）**：`agency:discipline`/`agency:experts`/`agency:teams` 三段原为对 systemPrompt 的 `section()` 方法裸调，systemPrompt 服务未就绪时会在 10 个专家工具注册完成后抛 `TypeError`，导致"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而不会自动把问题分配给对应专家。三段改为先定义 section 对象，再经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 惰性注册，与 dispatcher/deep-ptc 的注入段同款，消除时序风险；`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。纪律段新增「专家与角色谁优先」条款：需要具体领域专才时优先 `summon_expert`（专家自带人格与分工），`delegate_role` 仅在没有对应专家、需要继承当前会话完整工具组合（delegate_role 的子代理继承发起方的全部工具，专家是独立人格加专用工具组）、或任务明确要求通用角色视角时使用；用户点名专家时立即召唤。新增 `test/prompt-sections.test.mjs` 锁定 src 与构建产物的纪律段逐条一致、注册方式结构契约与条款（先红后绿，含反向验证）；mock 运行时验证（会话内，未落测——fork 依赖链不在本仓测试环境）：服务在场/未就绪两场景均通过。
 
 ## [1.4.1] - 2026-11-29
 

@@ -34,7 +34,7 @@
 
 ## 分级与裁剪
 
-- grade: **standard**（跨 src/lib/测试/版本 7 文件）。
+- grade: **standard**（fork 包内 5 文件 + 根 CHANGELOG + spec/.flow，共 9 文件）。
 - 不拆子代理：src 与 lib 补丁是同一逻辑改动的两面，字节级强耦合，拆分交接成本
   大于收益；review 仍按双轴并行执行（不裁）。
 
@@ -48,8 +48,24 @@
 6. 全量四件套（pnpm test / pnpm verify）
 7. PR + CI + 双轴 review
 
+## 变更点（实现期调整,自决留证）
+
+- 纪律条款的 delegate_role 豁免分支从初稿「仅在没有对应专家、或任务明确要求通用角色视角时使用」
+  扩为「仅在没有对应专家、需要继承当前会话完整工具组合(delegate_role 的子代理继承发起方的全部
+  工具,专家是独立人格加专用工具组)、或任务明确要求通用角色视角时使用」。理由:双轴 review 指出
+  初稿把「继承完整工具组合」这一能力缺口豁免漏掉了,与 spec 原文(§变更.2)冲突;按 review 采纳。
+- 「分档」条目在 src 侧加粗(`- **分档…**:`),lib 已同步同款加粗,并新增「逐条 bullet 文本一致」
+  契约断言防再漂移(双轴 review 发现的同步缺口,采纳)。
+- 契约测试形态:review 指出计数断言违反「禁测私有/调用次数」硬规则,重写为结构契约(不计数、
+  引号无关、chunk 名 glob);行为级 mock 测试因 fork 依赖链不在本仓测试环境(lib import 会缺
+  schemastery 等宿主依赖)而落不了地,改为会话内验证 + 本 spec 留证。
+
 ## 验收
 
-- 新测试红→绿；`pnpm test` / `pnpm verify` 全绿；
-- CI 绿、双轴 review 收尾；
-- 用户重启宿主后，问一句"设计个界面"，agent 应主动 `list_experts` 并召唤对应专家。
+- 新测试红→绿;`pnpm test` / `pnpm verify` 相对 main 基线**不引入新失败**
+  (基线,干净 main 实测:verify 8 个 mis-tagged、dispatcher 包 1 条失败、根文档契约 8 条失败
+  均为既有,与本 issue 无关);
+- CI 绿、双轴 review 收尾;
+- mock 运行时验证(会话内,未落测,依赖链受限见上):systemPrompt 在场 → 10 工具 + 3 段全部
+  注册、根会话正常渲染;服务未就绪 → apply 不抛 TypeError、段落延迟注册;
+- 用户重启宿主后,问一句"设计个界面",agent 应主动 `list_experts` 并召唤对应专家。

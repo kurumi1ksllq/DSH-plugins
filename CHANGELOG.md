@@ -24,9 +24,11 @@ scope.systemPrompt.section(...)))` 惰性注册,与 dispatcher/deep-ptc 的注�
 纪律段新增「专家与角色谁优先」条款:需要具体领域专才时优先 `summon_expert`,`delegate_role`
 仅在没有对应专家或明确要求通用角色视角时使用。
 
-**验证**:新增 `test/prompt-sections.test.mjs`(src 与 lib 均不得裸调 section、inject 注册各 3 处、
-纪律段含优先级条款,先红后绿);mock 运行时验证两场景——systemPrompt 在场时 10 工具 + 3 段全部注册、
-根会话正常渲染;服务未就绪时 apply 不再抛 `TypeError`、段落延迟注册。
+**验证**:新增 `test/prompt-sections.test.mjs`(先红后绿,反向验证过:改坏 lib 任一 bullet 即红)
+——锁 src 与 lib 纪律段逐条一致、三段经 inject 注册的结构契约、纪律段含优先级条款与继承豁免分支;
+另做 mock 运行时验证(会话内,未落测——fork 依赖链不在本仓测试环境,lib import 缺宿主依赖):
+systemPrompt 在场时 10 工具 + 3 段全部注册、根会话正常渲染;服务未就绪时 apply 不再抛 `TypeError`、
+段落延迟注册。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
