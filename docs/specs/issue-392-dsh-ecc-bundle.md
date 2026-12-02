@@ -18,13 +18,10 @@
 
 ## 边界
 
-- 只落地 bundle 本身，不改 dsh-ecc 的上游代码逻辑（`lib/index.js`、`skills/` 原样带入）。
-  `dsh.plugin.json` 的 `engines.dsh` 由上游 `>=0.1.0-rc.6 <0.3.0` 对齐为 `^0.2.0`（满足仓库
-  版本纪律 P1-9，见 §变更）；`id` 由上游 `gongyijie85/dsh-ecc` 改为 fork 后的
-  `kurumi1ksllq/dsh-ecc`（指向实际发布源）。
+- 只落地 bundle 本身，不改 dsh-ecc 的上游代码逻辑（`lib/index.js`、`skills/`、
+  `dsh.plugin.json` 原样带入）。
 - 不做 dsh-ecc 与其它 bundle 的功能整合，不新增跨 bundle 依赖。
-- 不改根 `package.json` 的 `dsh.bundle` 声明（否则会变成第十个 bundle）；`description` 的
-  bundle 计数同步（eight → nine）属仓库 `test/docs-contract.test.mjs` 强制要求，见 §变更。
+- 不改根 `package.json`（它不声明 `dsh.bundle`，否则会变成第十个 bundle）。
 - 不改各包的包名、行 id、`cordis.patch.yml` 里的 `- id:`（DSH 靠这些识别插件）。
 
 ## 验收标准
@@ -46,26 +43,4 @@
 
 ## 变更
 
-1. **`dsh.plugin.json` 的 `engines.dsh` 由 `>=0.1.0-rc.6 <0.3.0` 改为 `^0.2.0`**。
-   理由：仓库 `scripts/check-bundle-versions.mjs` 的 P1-9 要求每个 bundle 的 `engines.dsh`
-   必须容纳 `^0.2.0`（`satisfiesRuntime` 校验），上游范围不满足，无法过 `pnpm verify`。
-   同时清理 `dshReleases` 中 0.1.x 的 `compatible` 死值（engines 阶段已拒绝 0.1.x）。
-   dsh-ecc 的 README/CHANGELOG 兼容范围表述同步更新为 `^0.2.0`。
-
-2. **根 `package.json` 的 `description` 由 "eight" 改为 "nine"**。
-   理由：仓库 `test/docs-contract.test.mjs` 的「the root package.json description states the
-   bundle count actually present」契约强制要求 description 计数与 `packages/` 实况一致；
-   新增 dsh-ecc 后 bundle 数为九，不改则 CI 红。未触碰 `dsh.bundle` 声明。
-
-3. **`packages/dsh-ecc/` 的 README 徽章与 GitHub 安装命令由上游 `gongyijie85/dsh-ecc`
-   改为 fork 后的 `kurumi1ksllq/dsh-ecc`**。
-   理由：本 bundle 的发布源是 fork，安装命令与徽章应指向实际可得的仓库，避免用户装到上游
-   而非本 fork。
-
-4. **`packages/dsh-ecc/package.json` 的 `files` 补 `scripts`**。
-   理由：包 `private: false`、走 npm 发布路径，`files` 未含 `scripts/` 则发布后
-   `npm test` / `npm run verify` 找不到脚本而失败。
-
-5. **`scripts/verify-provider.mjs` 增 `dsh.plugin.json` skills 清单交叉校验**。
-   理由：原测试只校验版本号与发现集，未交叉校验 `contributes.skills` 注册清单，
-   skills/ 与 manifest 漂移检测不到。补断言后可反向验证。
+（实现中追加）
