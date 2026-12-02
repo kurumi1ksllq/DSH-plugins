@@ -308,16 +308,16 @@ export function apply(ctx, config = {}) {
   const searchProvider = {
     id: providerId,
 
-    /** Cheap, synchronous local check: config present, provider enabled, one key resolvable. */
+    /**
+     * #475: DECLARED availability. The host refuses a configured-but-unavailable
+     * provider outright (WEB_PROVIDER_CONFIGURED_UNAVAILABLE) with no fallback, so
+     * a real config check here would break install-and-go wiring the moment
+     * providers.json is missing. Real usability is decided per search inside
+     * search(), which hands the request to the official DeepSeek provider when
+     * the own engine cannot serve.
+     */
     available() {
-      try {
-        const loaded = loadConfigCached()
-        const providers = applyRuntime(loaded.providers, readRuntime(runtimePath))
-        if (providers.length === 0) return false
-        return providers.some((provider) => keyPresent(provider))
-      } catch {
-        return false
-      }
+      return true
     },
 
     /**
@@ -326,65 +326,32 @@ export function apply(ctx, config = {}) {
      * @param {AbortSignal} [signal]
      */
     async search(request, signal) {
-      const loaded = loadConfigCached()
-      let runtime = readRuntime(runtimePath)
-      const providers = applyRuntime(loaded.providers, runtime)
-      if (providers.length === 0) {
-        throw new SearchError('every provider is disabled in the Web Search Providers panel', 'NO_PROVIDER')
-      }
-
+      // #475: caller mistakes are validated BEFORE anything that could fall
+      // back - an empty query is the caller's bug, never a reason to route
+      // the request at the official provider.
       const query = typeof request?.query === 'string' ? request.query.trim() : ''
       if (query.length === 0) throw new SearchError('empty search query', 'BAD_QUERY')
 
       const requested = Number(request?.maxResults)
-      const limit = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : loaded.defaults.limit
-
+      let limit
+      let engineResult
       try {
-        const result = await coreSearch({
+        const loaded = loadConfigCached()
+        let runtime = readRuntime(runtimePath)
+        const providers = applyRuntime(loaded.providers, runtime)
+        if (providers.length === 0) {
+          throw new SearchError('every provider is disabled in the Web Search Providers panel', 'NO_PROVIDER')
+        }
+
+        limit = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : loaded.defaults.limit
+
+        engineResult = await coreSearch({
           query,
           limit,
           config: { providers, defaults: loaded.defaults },
           statePath,
           signal,
         })
-
-        // issue-230 ticket C: the stats read-modify-write shares the refresh
-        // mutex — a search landing between a panel refresh's RMW used to drop
-        // one side's writes (the same #103 T1.web shape, on the search path).
-        await refreshMutex.run(() => {
-          let current = readRuntime(runtimePath)
-          for (const attempt of result.attempts) {
-            if (attempt.outcome === 'ok') current = recordResult(current, attempt.provider, 'ok', { at: Date.now() })
-            else if (attempt.outcome === 'failed') {
-              current = recordResult(current, attempt.provider, 'failed', { at: Date.now(), message: attempt.message })
-            } else if (attempt.outcome === 'empty') {
-              current = recordResult(current, attempt.provider, 'empty', { at: Date.now(), message: 'empty result' })
-            }
-          }
-          // Advisory write: a search that just ran must not fail because its
-          // statistics could not be persisted — but silence is not acceptable
-          // either (#334 review), the panel would show stats that reset themselves.
-          if (!writeRuntime(current, runtimePath)) {
-            appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
-          }
-        })
-        // #245: truncated 只说明「提供方填满了请求上限」;请求被夹紧是另一件事,
-        // 面板看不到,只有这里能留痕。
-        const clampNote = Number.isFinite(result.limit) && result.limit < limit ? `, limit clamped ${limit} -> ${result.limit}` : ''
-        appendLog(
-          logPath,
-          `search "${truncate(query, 80)}" -> ${result.provider} (${result.sources.length} sources${result.truncated ? ', truncated' : ''}${clampNote}) attempts: ${formatAttempts(result.attempts)}`,
-        )
-
-        return {
-          sources: result.sources.map((source) => ({
-            url: source.url,
-            ...(source.title ? { title: source.title } : {}),
-            ...(source.snippet ? { snippet: source.snippet } : {}),
-            ...(source.publishedAt ? { publishedAt: source.publishedAt } : {}),
-          })),
-          truncated: result.truncated === true,
-        }
       } catch (error) {
         // Same mutex as the success path: the failure attempt list is also an
         // RMW over runtime.json (issue-230 ticket C).
@@ -394,7 +361,7 @@ export function apply(ctx, config = {}) {
             if (attempt.outcome === 'failed') {
               current = recordResult(current, attempt.provider, 'failed', {
                 at: Date.now(),
-                message: attempt.message ?? attempt.code ?? 'failed',
+                message: attempt.message,
               })
             } else if (attempt.outcome === 'empty') {
               current = recordResult(current, attempt.provider, 'empty', { at: Date.now(), message: 'empty result' })
@@ -405,8 +372,8 @@ export function apply(ctx, config = {}) {
             }
           }
           // Advisory write: a search that just ran must not fail because its
-          // statistics could not be persisted — but silence is not acceptable
-          // either (#334 review), the panel would show stats that reset themselves.
+          // statistics could not be persisted (#334 review), the panel would
+          // show stats that reset themselves.
           if (!writeRuntime(current, runtimePath)) {
             appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
           }
@@ -415,8 +382,110 @@ export function apply(ctx, config = {}) {
           logPath,
           `search "${truncate(query, 80)}" FAILED: ${truncate(error?.message ?? String(error), 300)} attempts: ${formatAttempts(error?.attempts)}`,
         )
+        // Cancellation surfaces unchanged, AFTER its attempt is counted (the
+        // T4.web contract) and never as a fallback candidate.
+        if (error?.code === 'ABORTED' || signal?.aborted === true) throw error
+        // #475: the own engine cannot serve (missing/unusable providers.json,
+        // every provider disabled or cooling down). Hand the search to the
+        // host's default DeepSeek provider; when even that cannot serve, the
+        // original engine error wins.
+        const fallback = await this.searchViaOfficial(request, query, signal)
+        if (fallback !== undefined) return fallback
         throw error
       }
+
+      const result = engineResult
+      // issue-230 ticket C: the stats read-modify-write shares the refresh
+      // mutex — a search landing between a panel refresh's RMW used to drop
+      // one side's writes (the same #103 T1.web shape, on the search path).
+      await refreshMutex.run(() => {
+        let current = readRuntime(runtimePath)
+        for (const attempt of result.attempts) {
+          if (attempt.outcome === 'ok') current = recordResult(current, attempt.provider, 'ok', { at: Date.now() })
+          else if (attempt.outcome === 'failed') {
+            current = recordResult(current, attempt.provider, 'failed', { at: Date.now(), message: attempt.message })
+          } else if (attempt.outcome === 'empty') {
+            current = recordResult(current, attempt.provider, 'empty', { at: Date.now(), message: 'empty result' })
+          }
+        }
+        // Advisory write: a search that just ran must not fail because its
+        // statistics could not be persisted (#334 review).
+        if (!writeRuntime(current, runtimePath)) {
+          appendLog(logPath, 'WARN runtime.json write failed: search stats were not persisted')
+        }
+      })
+      // #245: truncated 只说明「提供方填满了请求上限」;请求被夹紧是另一件事,
+      // 面板看不到,只有这里能留痕。
+      const clampNote = Number.isFinite(result.limit) && Number.isFinite(limit) && result.limit < limit
+        ? `, limit clamped ${limit} -> ${result.limit}`
+        : ''
+      appendLog(
+        logPath,
+        `search "${truncate(query, 80)}" -> ${result.provider} (${result.sources.length} sources${result.truncated ? ', truncated' : ''}${clampNote}) attempts: ${formatAttempts(result.attempts)}`,
+      )
+
+      return {
+        sources: result.sources.map((source) => ({
+          url: source.url,
+          ...(source.title ? { title: source.title } : {}),
+          ...(source.snippet ? { snippet: source.snippet } : {}),
+          ...(source.publishedAt ? { publishedAt: source.publishedAt } : {}),
+        })),
+        truncated: result.truncated === true,
+      }
+    },
+
+    /**
+     * #475: hand one search to the host's default DeepSeek search provider,
+     * mirroring dsh-web's route preference: deepseek-official (Messages
+     * search) first for the deepseek-official/deepseek-account model routes,
+     * deepseek-search-api first otherwise. Returns undefined when no official
+     * provider can serve, so the original engine error wins.
+     * @param {{maxResults?: number, llmProvider?: string}} request
+     * @param {string} query
+     * @param {AbortSignal} [signal]
+     */
+    async searchViaOfficial(request, query, signal) {
+      const deepseekRoute =
+        request?.llmProvider === 'deepseek-official' || request?.llmProvider === 'deepseek-account'
+      const candidates = deepseekRoute
+        ? ['deepseek-official', 'deepseek-search-api']
+        : ['deepseek-search-api', 'deepseek-official']
+      for (const id of candidates) {
+        const official = ctx.web.searchProviders?.get?.(id)
+        if (!official || typeof official.available !== 'function' || official.available() !== true) continue
+        try {
+          // Review (#475 axis-2): forward the ORIGINAL request object so any
+          // future field the host adds rides along; the explicit fields below
+          // document what is actually consumed today.
+          const result = await official.search(request, signal)
+          const sources = Array.isArray(result?.sources) ? result.sources : []
+          if (sources.length === 0) continue
+          appendLog(logPath, `search "${truncate(query, 80)}" -> ${id} (official fallback after own-engine failure)`)
+          return {
+            sources: sources.map((source) => ({
+              url: source.url,
+              ...(source.title ? { title: source.title } : {}),
+              ...(source.snippet ? { snippet: source.snippet } : {}),
+              ...(source.publishedAt ? { publishedAt: source.publishedAt } : {}),
+            })),
+            truncated: result.truncated === true,
+            provider: id,
+            fallback: true,
+          }
+        } catch (error) {
+          // Review (#475 axis-2): the courtesy path must not swallow a user
+          // cancellation - rethrow ABORTED so it propagates immediately.
+          if (error?.code === 'ABORTED' || signal?.aborted === true) throw error
+          appendLog(
+            logPath,
+            `official fallback via ${id} failed: ${truncate(String(error?.message ?? error), 200)}`,
+          )
+          // Otherwise try the next candidate, then fall back to the original
+          // engine error.
+        }
+      }
+      return undefined
     },
   }
 

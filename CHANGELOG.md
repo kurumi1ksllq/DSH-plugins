@@ -28,19 +28,13 @@ test-only changes are exempt.
 **验证**:`pnpm verify` 全绿(bundle 结构、engines.dsh、test script、版本纪律);`pnpm test`
 全绿(含 dsh-ecc 的 274 技能发现与 `get()` 冒烟测试)。
 
-### dsh-websearch-failover 0.8.0 — 装上即生效:bundle 自带 web_search 接线 + 官方兜底(#475)
+### dsh-websearch-failover 0.8.0 — 装上即生效：bundle 自带 web_search 接线 + 官方兜底（#475）
 
-**问题**:0.7.x 只做「注册提供方」，`web.searchProvider` 选中配置要用户手写进 profile 的
-cordis.patch.yml。只装不配时插件全程空转——agent 的 web_search 一直走官方默认提供方，
-用户以为插件坏了。
+**问题**：0.7.x 只注册提供方，`web.searchProvider` 选中配置要用户手写进 profile 的 cordis.patch.yml——只装不配时插件全程空转（本机 runtime.json `stats:{}` 佐证），agent 的 web_search 一直走官方默认提供方。
 
-**修法**:cordis.patch.yml 追加 `- id: web` 覆盖（`searchProvider: websearch-failover` +
-原样补写 `fetchProvider: http`），装上即生效、卸载即还原；`available()` 翻转为声明式可用，
-`search()` 自家引擎失败（缺 providers.json / 没 key / 全停用 / 全冷却）时按宿主同款路由
-偏好转交官方提供方（结果带 `fallback: true`），官方也不可用时冒泡原 ALL_FAILED 指引。
+**修复**：bundle 自己的 cordis.patch.yml 追加 `- id: web` 覆盖行（`searchProvider: websearch-failover` + 原样补写 `fetchProvider: http`），装上=生效、卸载=还原；profile patch 层在 bundle 之上，显式配置仍可压过。兜底：`available()` 翻转为声明式可用（宿主对已配置但不可用的提供方直接报错、没有退路），`search()` 在自家引擎失败（缺 providers.json、没 key、全停用、全冷却）时按宿主同款路由偏好转交官方 DeepSeek 提供方并标 `fallback: true`；取消（ABORTED）与调用方错误（BAD_QUERY）照常冒泡。
 
-**验证**:包内测试 58 条全绿（含 issue-475-auto-activate 9 项 + issue-475-fallback-abort
-回归 1 项）；`verify-packages` 全绿、`check-profile` ok、CI test SUCCESS。
+**验证**：`pnpm --filter dsh-websearch-failover test` 全绿（新增 test/issue-475-auto-activate.test.mjs：接线契约 + 兜底行为，删掉 yml 接线行即红）；`node scripts/verify-packages.mjs` 全绿（bundle 计数 8）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.2 — 三段提示词改 ctx.inject 惰性注册,纪律段声明专家优先级(#391)
 

@@ -26,26 +26,18 @@ DSH 自带的 `ctx.web` 只解析**一个**搜索提供方（`@deepseek-ai/dsh-w
 
 ## 2. 安装
 
-本包是 [DSH-plugins](../../README.md) 仓库的 bundle 之一(完整清单见根 README)。0.4.0 起包根就是 bundle 本体（不再有 `plugin/` 子目录，也没有需要构建的副本）；按根 README 的「装上」接线：
+本包是 [DSH-plugins](../../README.md) 仓库的 bundle 之一（完整清单见根 README）。按根 README 的「装上」接线：
 
 1. profile 的 `dependencies` 写 `"dsh-websearch-failover": "link:<仓库绝对路径>/packages/dsh-websearch-failover"`；
-2. 同一份 `package.json` 的 `dsh.profile.bundles` 加 `"dsh-websearch-failover"`——只加依赖不会加载；
-3. 在 `<profile>/cordis.patch.yml` 追加（`fetchProvider: http` 必须一起写，profile patch 会整块替换该行 `config`）：
+2. 同一份 `package.json` 的 `dsh.profile.bundles` 加 `"dsh-websearch-failover"`——只加依赖不会加载。
 
-```yaml
-- id: web
-  config:
-    searchProvider: websearch-failover
-    fetchProvider: http
-- insert:
-    - id: websearch-failover
-      name: 'dsh-websearch-failover'
-```
+**#475 起「装上即生效」**：bundle 自带 `web` 行覆盖（`searchProvider: websearch-failover`，并原样保留 `fetchProvider: http`），装上即接管 `web_search`，不再需要手写 profile patch；卸载或停用 bundle 时这层覆盖自动消失，宿主回到按模型路由选官方搜索的默认行为，搜索不会坏。profile 的 `cordis.patch.yml` 在 bundle patch 之上生效——想换别的提供方时，显式写一条 `web` 行（`searchProvider` 与 `fetchProvider` 一起写）即可压过本插件。
+
+**官方兜底**：`providers.json` 缺失、没配 key、或所有提供方停用/冷却时，搜索自动转交官方 DeepSeek 搜索（按模型路由偏好，与宿主默认一致），返回结果带 `fallback: true`——没配好插件不会让搜索挂掉。取消（ABORTED）与调用方错误（BAD_QUERY）照常抛出，不被兜底吞掉。
 
 首次接线需要一次 DSH 冷启动才会读新的 `package.json`——**重启必须先拿到用户明确批准**（见仓库根 `AGENTS.md`）。
 
-**生效方式**：profile 开着 HMR —— **host 半区**（provider 注册、HTTP API、运行时状态）原地换文件后热生效，不需要重启 DSH；UI 区块由 `dsh-inventory` 的「工具管理」页渲染（分段标签「Web 搜索提供方」或总览里的同名分区），改完刷新一次页面即可。
-
+**生效方式**：profile 开着 HMR——**host 半区**（provider 注册、HTTP API、运行时状态）原地换文件后热生效，不需要重启 DSH；UI 区块由 `dsh-inventory` 的「工具管理」页渲染（分段标签「Web 搜索提供方」或总览里的同名分区），改完刷新一次页面即可。
 ## 3. 配置：`providers.json`
 
 默认位置（按顺序找第一个存在的）：`$WEBSEARCH_FAILOVER_CONFIG` → `$DSH_HOME/websearch-failover/providers.json` → `~/.dsh/websearch-failover/providers.json`。

@@ -313,7 +313,7 @@ await ok('POST /refresh records a balance for a provider with a balance API', as
   }
 })
 
-await ok('a missing config makes available() false instead of throwing', async () => {
+await ok('a missing config keeps declared availability; without an official provider to fall back to, the engine error still surfaces (#475)', async () => {
   const plugin2 = await loadPlugin('b')
   const second = makeCtx()
   await plugin2.apply(second.ctx, {
@@ -322,7 +322,7 @@ await ok('a missing config makes available() false instead of throwing', async (
     statePath: path.join(tempRoot, 'state2.json'),
     logPath: path.join(tempRoot, 'plugin2.log'),
   })
-  assert.equal(second.providers[0].available(), false)
+  assert.equal(second.providers[0].available(), true, 'availability is declared (#475); usability is decided per search')
   await assert.rejects(() => second.providers[0].search({ query: 'x', maxResults: 1 }), /config|providers/i)
 })
 

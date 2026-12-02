@@ -1,9 +1,9 @@
 {
   "name": "dsh-websearch-failover",
-  "version": "0.7.16",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
-  "description": "DSH bundle: ordered multi-provider web_search failover with quota-aware cooldown, plus a left-sidebar provider manager that shows every provider's balance in its own billing unit and when that quota resets",
+  "description": "DSH bundle: ordered multi-provider web_search failover with quota-aware cooldown, plus a left-sidebar provider manager that shows every provider's balance in its own billing unit and when that quota resets Install-and-go (#475): the bundle selects itself for web_search on install and falls back to the official DeepSeek search provider when it is not configured.",
   "engines": {
     "node": ">=22",
     "dsh": "^0.2.0"
