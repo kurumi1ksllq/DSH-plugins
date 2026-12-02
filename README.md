@@ -22,6 +22,7 @@
 | [`packages/dsh-websearch-failover`](packages/dsh-websearch-failover) | `dsh-websearch-failover` | `web_search` 有序多提供方失败转移，提供方管理器在 dsh-inventory 的工具管理页 |
 | [`packages/dsh-deep-ptc-mode`](packages/dsh-deep-ptc-mode) | `dsh-deep-ptc-mode` | 深度 PTC 会话模式（preset 插件）：执行环境选择（含 Git Bash 替换）、失速治理双引擎（结论锚点/软切拦截） |
 | [`packages/dsh-task-dispatcher`](packages/dsh-task-dispatcher) | `dsh-task-dispatcher` | 委派纪律 + 角色表注入（主 agent 与 teammate 同效），用 `role_search` 找角色、`delegate_role` 派出带专才人格且工具齐全的子 agent |
+| [`packages/dsh-task-graph`](packages/dsh-task-graph) | `dsh-task-graph` | 并行任务拆分：`plan_task` 把目标拆成带依赖波次的单元计划，`run_plan` 按波次满并发执行并回写结果，`plan_status` 读计划文件报状态；计划文件是跨会话契约 |
 | [`packages/dsh-skill-surface`](packages/dsh-skill-surface) | `dsh-skill-surface` | 只把官方 skill 发现器(provider)补挂到宿主平面;加载器由本包自带且仅对没有官方 skill 的 agent 可见,并支持委派时 `skills: a,b` 点名注入 |
 | [`packages/dsh-agency-agents-fork`](packages/dsh-agency-agents-fork) | `@michengai/dsh-agency-agents-fork` | Agency Agents 本地化 fork（上游 MichengAI/dsh-agency-agents，Apache-2.0）：331 名可召唤专家，允许专家继续下派（maxDepth 3）+ 全局拆解纪律段；「专家」设置页在本包 |
 | [`packages/dsh-ecc`](packages/dsh-ecc) | `dsh-ecc-skills` | ECC 技能提供 bundle（上游 gongyijie85/dsh-ecc，MIT）：把 274 个 ECC 单文件技能移植为 DSH skill provider，挂到宿主 `ctx.skills` registry 的 HOST 层，每个 agent preset 的 scope chain 都会合并这些技能 |
@@ -49,6 +50,7 @@ cd ~/DSH-plugins && pnpm install
   "dev-flow": "link:/path/to/DSH-plugins/packages/dev-flow",
   "dsh-deep-ptc-mode": "link:/path/to/DSH-plugins/packages/dsh-deep-ptc-mode",
   "dsh-task-dispatcher": "link:/path/to/DSH-plugins/packages/dsh-task-dispatcher",
+  "dsh-task-graph": "link:/path/to/DSH-plugins/packages/dsh-task-graph",
   "dsh-skill-surface": "link:/path/to/DSH-plugins/packages/dsh-skill-surface",
   "@michengai/dsh-agency-agents-fork": "link:/path/to/DSH-plugins/packages/dsh-agency-agents-fork",
   "dsh-ecc-skills": "link:/path/to/DSH-plugins/packages/dsh-ecc"
@@ -69,6 +71,7 @@ cd ~/DSH-plugins && pnpm install
       "dev-flow",
       "dsh-deep-ptc-mode",
       "dsh-task-dispatcher",
+      "dsh-task-graph",
       "dsh-skill-surface",
       "@michengai/dsh-agency-agents-fork",
       "dsh-ecc-skills"

@@ -86,6 +86,7 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 | `packages/dsh-websearch-failover` | `web_search` 有序多提供方失败转移 |
 | `packages/dsh-deep-ptc-mode` | 深度 PTC 会话模式 + 失速治理双引擎（含 Git Bash 替换） |
 | `packages/dsh-task-dispatcher` | 任务调度器:委派纪律 + 子 agent 路由表 runtime-context 注入(Lead/teammate 同效) |
+| `packages/dsh-task-graph` | 并行任务拆分:plan_task 拆目标成依赖波次计划、run_plan 满并发执行并回写、plan_status 读计划文件;计划文件是跨会话契约 |
 | `packages/dsh-skill-surface` | 只把官方 skill 发现器(provider)补挂到宿主平面;加载器由本包自带且仅对没有官方 skill 的 agent 可见,并支持委派时 `skills: a,b` 点名注入 |
 | `packages/dsh-agency-agents-fork` | Agency Agents 本地化 fork(上游 MichengAI/dsh-agency-agents):331 名专家 + 允许下派(maxDepth 3)+ 拆解纪律段;devDeps 裁剪,lib 为上游构建产物,冒烟测试守护 |
 | `docs/specs/` | 每个 issue 的 spec（开工前落盘，agent 自定，用户可复核） |

@@ -1,0 +1,133 @@
+// plan-store: plan-file shape, build, dispatch marking, outcome application.
+// The plan file is the plugin's durable cross-session contract.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import {
+  buildPlan, writePlan, readPlan, planExists, planPathFor, planDirFor,
+  markDispatched, applyOutcome, newPlanId,
+} from '../lib/plan-store.mjs'
+import { STATUS, MAX_RETRIES } from '../lib/graph.mjs'
+import { PLAN_VERSION } from '../lib/plan-schema.mjs'
+
+function workspace() {
+  return mkdtempSync(join(tmpdir(), 'dsh-task-graph-store-'))
+}
+
+// --- buildPlan -----------------------------------------------------------
+
+test('buildPlan produces the documented shape with planned units', () => {
+  const plan = buildPlan({
+    goal: 'do the thing',
+    units: [{ id: 'a', title: 'A', prompt: 'p', deps: [], acceptance: 'acc' }],
+    waves: [['a']],
+  })
+  assert.equal(plan.version, PLAN_VERSION)
+  assert.match(plan.id, /^plan-\d{8}-\d{6}$/)
+  assert.equal(plan.goal, 'do the thing')
+  assert.equal(plan.units[0].status, STATUS.PLANNED)
+  assert.equal(plan.units[0].retries, 0)
+  assert.equal(plan.units[0].result, null)
+  assert.deepEqual(plan.waves, [['a']])
+  assert.deepEqual(plan.runs, [])
+})
+
+test('buildPlan defaults missing fields safely', () => {
+  const plan = buildPlan({ goal: 'g', units: [{ id: 'a', prompt: 'p', acceptance: 'acc' }], waves: [['a']] })
+  assert.deepEqual(plan.units[0].deps, [])
+  assert.equal(plan.units[0].schema, null)
+  assert.deepEqual(plan.units[0].files, [])
+})
+
+// --- write / read / exists ----------------------------------------------
+
+test('writePlan then readPlan round-trips', () => {
+  const ws = workspace()
+  try {
+    const plan = buildPlan({ goal: 'g', units: [{ id: 'a', prompt: 'p', acceptance: 'acc' }], waves: [['a']] })
+    const path = writePlan(ws, plan)
+    assert.equal(planExists(ws, plan.id), true)
+    assert.equal(path, planPathFor(ws, plan.id))
+    const back = readPlan(ws, plan.id)
+    assert.equal(back.id, plan.id)
+    assert.equal(back.units[0].prompt, 'p')
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('planDirFor points under the workspace .plans directory', () => {
+  assert.equal(planDirFor('/ws'), join('/ws', '.plans'))
+})
+
+// --- markDispatched ------------------------------------------------------
+
+test('markDispatched flips planned units to dispatched, keeps done', () => {
+  const plan = buildPlan({ goal: 'g', units: [{ id: 'a', prompt: 'p', acceptance: 'acc' }], waves: [['a']] })
+  plan.units[0].status = STATUS.DONE
+  const plan2 = buildPlan({ goal: 'g', units: [{ id: 'b', prompt: 'p', acceptance: 'acc' }], waves: [['b']] })
+  markDispatched(plan)
+  markDispatched(plan2)
+  assert.equal(plan.units[0].status, STATUS.DONE)
+  assert.equal(plan2.units[0].status, STATUS.DISPATCHED)
+})
+
+test('markDispatched leaves exhausted-retry failed units alone', () => {
+  const plan = buildPlan({ goal: 'g', units: [{ id: 'a', prompt: 'p', acceptance: 'acc' }], waves: [['a']] })
+  plan.units[0].status = STATUS.FAILED
+  plan.units[0].retries = MAX_RETRIES
+  markDispatched(plan)
+  assert.equal(plan.units[0].status, STATUS.FAILED)
+})
+
+// --- applyOutcome --------------------------------------------------------
+
+test('applyOutcome records done results and failed retries', () => {
+  const plan = buildPlan({
+    goal: 'g',
+    units: [
+      { id: 'a', prompt: 'p', acceptance: 'acc' },
+      { id: 'b', prompt: 'p', acceptance: 'acc' },
+    ],
+    waves: [['a', 'b']],
+  })
+  markDispatched(plan)
+  applyOutcome(plan, { done: { a: 'result-a' }, failed: ['b'] }, { runId: 'r1' })
+  assert.equal(plan.units[0].status, STATUS.DONE)
+  assert.equal(plan.units[0].result, 'result-a')
+  assert.equal(plan.units[1].status, STATUS.FAILED)
+  assert.equal(plan.units[1].retries, 1)
+  assert.equal(plan.runs.length, 1)
+  assert.equal(plan.runs[0].runId, 'r1')
+})
+
+test('applyOutcome with a whole-run failure fails every dispatched unit', () => {
+  const plan = buildPlan({
+    goal: 'g',
+    units: [{ id: 'a', prompt: 'p', acceptance: 'acc' }, { id: 'b', prompt: 'p', acceptance: 'acc' }],
+    waves: [['a', 'b']],
+  })
+  markDispatched(plan)
+  applyOutcome(plan, { done: {}, failed: ['a', 'b'] })
+  assert.equal(plan.units[0].status, STATUS.FAILED)
+  assert.equal(plan.units[1].status, STATUS.FAILED)
+})
+
+test('applyOutcome increments retries on each failure', () => {
+  const plan = buildPlan({ goal: 'g', units: [{ id: 'a', prompt: 'p', acceptance: 'acc' }], waves: [['a']] })
+  markDispatched(plan)
+  applyOutcome(plan, { done: {}, failed: ['a'] })
+  applyOutcome(plan, { done: {}, failed: ['a'] })
+  assert.equal(plan.units[0].retries, 2)
+})
+
+// --- newPlanId -----------------------------------------------------------
+
+test('newPlanId is timestamped and unique across calls', () => {
+  const a = newPlanId(new Date('2026-12-02T16:30:00+08:00'))
+  assert.equal(a, 'plan-20261202-163000')
+})

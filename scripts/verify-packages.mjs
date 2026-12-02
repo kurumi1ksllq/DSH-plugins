@@ -46,6 +46,7 @@ const EXPECTED = [
   ['dev-flow', 'dev-flow'],
   ['dsh-websearch-failover', 'dsh-websearch-failover'],
   ['dsh-task-dispatcher', 'dsh-task-dispatcher'],
+  ['dsh-task-graph', 'dsh-task-graph'],
   ['dsh-skill-surface', 'dsh-skill-surface'],
   ['@michengai/dsh-agency-agents-fork', 'dsh-agency-agents-fork'],
 ]
