@@ -1,11 +1,26 @@
 # Bundle patch layer for dsh-websearch-failover.
 #
-# It only inserts this package's host row, which registers the
-# `websearch-failover` provider into ctx.web and mounts the sidebar API.
-# It deliberately does NOT touch the `web` row: selecting the provider
-# (`web.searchProvider: websearch-failover`) belongs to the profile patch
-# layer, where scripts/install.mjs writes one marked, removable block. That
-# keeps the bundle reusable by any profile and rollback-able byte for byte.
+# Two entries:
+#
+# 1. This package's host row, which registers the `websearch-failover`
+#    provider into ctx.web and mounts the sidebar API.
+# 2. (#475, install-and-go) the `web` row override that selects this bundle
+#    for web_search. The host composes every bundle patch over the base and
+#    under the user's profile patch, so installing the bundle turns the
+#    wiring on and removing/disabling it reverts the web row to the host
+#    default (route-based official search) - no manual profile edit, ever.
+#    The user's profile cordis.patch.yml sits above this layer and still
+#    wins: an explicit `searchProvider` there overrides this default.
+#    fetchProvider is restated (http, the base default) because a patch
+#    replaces the targeted row's whole config.
 - insert:
     - id: websearch-failover
       name: 'dsh-websearch-failover'
+
+# Install-and-go wiring (#475): web_search runs through this bundle by
+# default; removing the bundle removes this layer with it.
+- id: web
+  name: '@deepseek-ai/dsh-web'
+  config:
+    searchProvider: websearch-failover
+    fetchProvider: http

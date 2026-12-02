@@ -1,0 +1,12 @@
+{
+  "issue": 475,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-02T18:57:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "接线进 bundle patch + 兜底 fallback + 测试", "state": "todo" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "unknown" },
+  "review": { "state": "not-started" },
+  "merge": { "authorized": false }
+}
