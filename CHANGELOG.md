@@ -11,7 +11,15 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 81 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 82 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-websearch-failover 0.8.0 — 装上即生效：bundle 自带 web_search 接线 + 官方兜底（#475）
+
+**问题**：0.7.x 只注册提供方，`web.searchProvider` 选中配置要用户手写进 profile 的 cordis.patch.yml——只装不配时插件全程空转（本机 runtime.json `stats:{}` 佐证），agent 的 web_search 一直走官方默认提供方。
+
+**修复**：bundle 自己的 cordis.patch.yml 追加 `- id: web` 覆盖行（`searchProvider: websearch-failover` + 原样补写 `fetchProvider: http`），装上=生效、卸载=还原；profile patch 层在 bundle 之上，显式配置仍可压过。兜底：`available()` 翻转为声明式可用（宿主对已配置但不可用的提供方直接报错、没有退路），`search()` 在自家引擎失败（缺 providers.json、没 key、全停用、全冷却）时按宿主同款路由偏好转交官方 DeepSeek 提供方并标 `fallback: true`；取消（ABORTED）与调用方错误（BAD_QUERY）照常冒泡。
+
+**验证**：`pnpm --filter dsh-websearch-failover test` 全绿（新增 test/issue-475-auto-activate.test.mjs：接线契约 + 兜底行为，删掉 yml 接线行即红）；`node scripts/verify-packages.mjs` 全绿（bundle 计数 8）。
 
 ### @michengai/dsh-agency-agents-fork 1.4.2 — 三段提示词改 ctx.inject 惰性注册,纪律段声明专家优先级(#391)
 
