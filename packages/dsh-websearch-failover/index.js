@@ -455,10 +455,10 @@ export function apply(ctx, config = {}) {
         const official = ctx.web.searchProviders?.get?.(id)
         if (!official || typeof official.available !== 'function' || official.available() !== true) continue
         try {
-          const result = await official.search(
-            { query, maxResults: request?.maxResults, llmProvider: request?.llmProvider },
-            signal,
-          )
+          // Review (#475 axis-2): forward the ORIGINAL request object so any
+          // future field the host adds rides along; the explicit fields below
+          // document what is actually consumed today.
+          const result = await official.search(request, signal)
           const sources = Array.isArray(result?.sources) ? result.sources : []
           if (sources.length === 0) continue
           appendLog(logPath, `search "${truncate(query, 80)}" -> ${id} (official fallback after own-engine failure)`)
@@ -473,9 +473,16 @@ export function apply(ctx, config = {}) {
             provider: id,
             fallback: true,
           }
-        } catch {
-          // Courtesy path: an official-provider failure tries the next
-          // candidate, then falls back to the original engine error.
+        } catch (error) {
+          // Review (#475 axis-2): the courtesy path must not swallow a user
+          // cancellation - rethrow ABORTED so it propagates immediately.
+          if (error?.code === 'ABORTED' || signal?.aborted === true) throw error
+          appendLog(
+            logPath,
+            `official fallback via ${id} failed: ${truncate(String(error?.message ?? error), 200)}`,
+          )
+          // Otherwise try the next candidate, then fall back to the original
+          // engine error.
         }
       }
       return undefined
