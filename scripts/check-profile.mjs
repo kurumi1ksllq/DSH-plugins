@@ -39,6 +39,7 @@ const REPO = resolve(HERE, '..')
 /** Bundles this repository ships, as `<name>` -> checkout-relative directory. */
 const SHIPPED = new Map([
   ['dsh-credential-vault', 'packages/dsh-credential-vault'],
+  ['dsh-ecc-skills', 'packages/dsh-ecc'],
   ['dsh-inventory', 'packages/dsh-inventory'],
   ['dsh-deep-ptc-mode', 'packages/dsh-deep-ptc-mode'],
   ['dev-flow', 'packages/dev-flow'],
