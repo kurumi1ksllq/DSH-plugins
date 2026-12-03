@@ -2,11 +2,16 @@
   "issue": 475,
   "grade": "standard",
   "stage": "done",
-  "updatedAt": "2026-12-02T20:14:00+08:00",
+  "updatedAt": "2026-12-04T03:40:00+08:00",
   "tickets": [
     {
       "id": 1,
       "title": "接线进 bundle patch + 兜底 fallback + 测试",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "#476 遗留：兜底兼容约束登记 + 失败分支测试 + spec 漂移修正",
       "state": "done"
     }
   ],
@@ -16,7 +21,8 @@
     "status": "green"
   },
   "review": {
-    "state": "done"
+    "state": "done",
+    "axes": 2
   },
   "merge": {
     "authorized": true

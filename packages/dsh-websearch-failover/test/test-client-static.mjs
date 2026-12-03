@@ -336,6 +336,12 @@ test('locale JSON files are flat, identical, and cover the required keys', () =>
     const keys = Object.keys(map);
     assert.ok(keys.length > 0, `locale/${name}.json is empty`);
     for (const key of keys) {
+      if (key === 'meta') {
+        // display metadata object for the Plugin Manager, not a panel string
+        assert.equal(typeof map[key], 'object', `locale/${name}.json meta must be an object`)
+        assert.ok(map[key].title && map[key].description, `locale/${name}.json meta needs title and description`)
+        continue
+      }
       assert.equal(typeof map[key], 'string', `locale/${name}.json key "${key}" must map to a string`);
       assert.ok(map[key].length > 0, `locale/${name}.json key "${key}" is empty`);
       assert.ok(!key.includes(' '), `locale/${name}.json key "${key}" contains a space`);
@@ -362,9 +368,11 @@ test('locale JSON files match the strings registered by the bundle', () => {
   const zh = readJson(ZH);
   const en = readJson(EN);
 
-  assert.deepEqual(Object.keys(ledger.localeStrings.zh).sort(), Object.keys(zh).sort());
-  assert.deepEqual(Object.keys(ledger.localeStrings.en).sort(), Object.keys(en).sort());
-  for (const key of Object.keys(zh)) {
+  const zhKeys = Object.keys(zh).filter((k) => k !== 'meta')
+  const enKeys = Object.keys(en).filter((k) => k !== 'meta')
+  assert.deepEqual(Object.keys(ledger.localeStrings.zh).sort(), zhKeys.sort());
+  assert.deepEqual(Object.keys(ledger.localeStrings.en).sort(), enKeys.sort());
+  for (const key of zhKeys) {
     assert.equal(ledger.localeStrings.zh[key], zh[key], `zh string drifted for key "${key}"`);
     assert.equal(ledger.localeStrings.en[key], en[key], `en string drifted for key "${key}"`);
   }

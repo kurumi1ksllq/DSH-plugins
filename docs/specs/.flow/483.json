@@ -1,0 +1,30 @@
+{
+  "issue": 483,
+  "grade": "trivial",
+  "stage": "pr",
+  "updatedAt": "2026-12-04T03:45:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "补齐 dsh-websearch-failover locale 元数据",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "补齐 dsh-deep-ptc-mode / dsh-ecc locale/icon 元数据",
+      "state": "todo"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
