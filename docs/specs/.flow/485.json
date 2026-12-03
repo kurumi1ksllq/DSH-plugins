@@ -1,0 +1,25 @@
+{
+  "issue": 485,
+  "grade": "trivial",
+  "stage": "done",
+  "updatedAt": "2026-12-04T06:20:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "归一 CRLF 行尾消除测试假红",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": true
+  }
+}

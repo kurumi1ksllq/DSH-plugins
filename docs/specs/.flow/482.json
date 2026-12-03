@@ -1,0 +1,25 @@
+{
+  "issue": 482,
+  "grade": "trivial",
+  "stage": "done",
+  "updatedAt": "2026-12-04T06:20:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "重载 DSH 验证 dsh-ecc error 消失",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": true
+  }
+}
