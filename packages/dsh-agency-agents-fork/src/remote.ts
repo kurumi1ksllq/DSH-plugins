@@ -97,23 +97,11 @@ export default class AgencyAgentsRemote extends TypertRemoteService {
     return this.library().deleteCustom(slug, expectedRevision)
   }
 
-  /** 返回配置中记录的启用项以兼容旧调用方；实际可召唤项请读取 getCatalog().enabled。 */
+  /** 返回实际可召唤的启用项，与 getCatalog().enabled 定义一致（空配置=全部启用）。 */
   @Remote('getEnabled')
-  getEnabled(): { enabled: string[]; revision: number } {
-    const settings = this.ctx.settings as {
-      get?: (namespace: typeof AGENCY_SETTINGS_NAMESPACE) => unknown
-      describe: () => ReadonlyArray<{ ns: typeof AGENCY_SETTINGS_NAMESPACE; revision: number; value?: { enabled?: unknown } }>
-    }
-    const descriptor = settings.describe().find((candidate) => candidate.ns === AGENCY_SETTINGS_NAMESPACE)
-    if (descriptor === undefined) throw new Error(formatHost('zh', 'error.settingsMissing'))
-    const stored = typeof settings.get === 'function'
-      ? settings.get(AGENCY_SETTINGS_NAMESPACE) as { enabled?: unknown } | undefined
-      : descriptor.value
-    const enabled = stored?.enabled
-    return {
-      enabled: Array.isArray(enabled) ? enabled.filter((slug): slug is string => typeof slug === 'string') : [],
-      revision: descriptor.revision,
-    }
+  async getEnabled(): Promise<{ enabled: string[]; revision: number }> {
+    const catalog = await this.library().catalog()
+    return { enabled: catalog.enabled, revision: catalog.revision }
   }
 
   /** 整体替换启用的专家 slug 列表。 */
