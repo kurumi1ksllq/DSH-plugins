@@ -21,7 +21,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import { resolveDefineTool } from './lib/define-tool.js'
 import { createVaultStore } from './lib/vault-store.js' // STARTUP-MARKER
 import { appendAudit, readAudit } from './lib/audit.js'
@@ -48,6 +49,32 @@ export function defaultVaultDir() {
 }
 
 /**
+ * Load the vault's export token, generating and persisting one on first run.
+ *
+ * The token gates `POST /export` (the one bulk-plaintext path). It is stored
+ * next to the master key with 0600 perms. A read failure falls back to a fresh
+ * in-memory token so a corrupt file never locks the panel out of export.
+ * @param {string} dir vault directory
+ * @returns {string} the export token
+ */
+function loadOrCreateExportToken(dir) {
+  const file = join(dir, 'export-token')
+  try {
+    const existing = readFileSync(file, 'utf8').trim()
+    if (existing.length >= 16) return existing
+  } catch {
+    // first run or unreadable file: generate below
+  }
+  const token = randomBytes(32).toString('base64url')
+  try {
+    writeFileSync(file, token, { mode: 0o600 })
+  } catch {
+    // persist failure is non-fatal: the token still works for this process
+  }
+  return token
+}
+
+/**
  * Cordis plugin entry.
  * @param {import('@deepseek-ai/cordis').Context} ctx
  * @param {{vaultDir?: string, grantTtlMs?: number}} [config]
@@ -59,6 +86,7 @@ export function apply(ctx, config = {}) {
     ? options.vaultDir
     : defaultVaultDir()
   const store = createVaultStore(dir)
+  const exportToken = loadOrCreateExportToken(dir)
 
   ctx.systemPrompt.section(hintSection(store))
   // Short pointer on the context channel: it reaches the runtime-context
@@ -413,11 +441,12 @@ if (!isValidName(credName) && !store.has(credName)) {
 
   // kind 'exact' per route: the web app's listener serves exact routes; the
   // prefix kind registered from a hot-reloaded subtree never became reachable.
-  const apiHandler = createApiHandler({ store, dir })
+  const apiHandler = createApiHandler({ store, dir, exportToken })
   for (const [routePath, method] of [
     [`${API_BASE}/list`, 'GET'],
     [`${API_BASE}/entry`, 'GET'],
     [`${API_BASE}/audit`, 'GET'],
+    [`${API_BASE}/export-token`, 'GET'],
     [`${API_BASE}/set`, 'POST'],
     [`${API_BASE}/delete`, 'POST'],
     [`${API_BASE}/rotate`, 'POST'],
