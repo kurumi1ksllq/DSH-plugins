@@ -1,7 +1,7 @@
 {
   "name": "dsh-ecc-skills",
   "description": "ECC (227k-star operator system) skills for DeepSeek Harness — progressive port of 274 curated single-file skills (agentic engineering, evaluation, testing, patterns, vertical domains, docs). Adapted from affaan-m/ECC (MIT)",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": false,
   "type": "module",
   "engines": {
@@ -10,6 +10,8 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -20,7 +22,9 @@
     "README.md",
     "README.en.md",
     "LICENSE",
-    "scripts"
+    "scripts",
+    "locale/*.json",
+    "icon.svg"
   ],
   "license": "MIT",
   "peerDependencies": {
