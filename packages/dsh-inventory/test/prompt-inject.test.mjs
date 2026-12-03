@@ -383,12 +383,25 @@ test('corrupt or invalid state files fall back to the default text', async () =>
 
 test('a state file with a valid text is loaded at startup', async () => {
   await withTempProfile(async (dir) => {
-    const stored = { text: 'persisted text', updatedAt: 12345 }
+    const storedText = `persisted text carrying ${plugin.DEFAULT_TOKEN}`
+    const stored = { text: storedText, updatedAt: 12345 }
     writeFileSync(join(dir, STATE_FILE), JSON.stringify(stored), 'utf8')
     const { route, sections } = bootHost()
-    assert.equal(sections[0].text(), 'persisted text')
+    assert.equal(sections[0].text(), storedText)
     const response = await callRoute(route.handler)
     assert.deepEqual(response.json, stored)
+  })
+})
+
+test('a state file whose text lost the verification token falls back to DEFAULT_TEXT (issue-487)', async () => {
+  await withTempProfile(async (dir) => {
+    // dsh-context's promptPrefix overwrote the prompt-inject text: it carries
+    // no prompt-inject token, so it must not be injected as a duplicate segment.
+    const stored = { text: '## dsh-context prompt prefix\nsome other section text', updatedAt: 12345 }
+    writeFileSync(join(dir, STATE_FILE), JSON.stringify(stored), 'utf8')
+    const { sections } = bootHost()
+    assert.equal(sections[0].text(), plugin.DEFAULT_TEXT)
+    assert.match(sections[0].text(), new RegExp(plugin.DEFAULT_TOKEN))
   })
 })
 

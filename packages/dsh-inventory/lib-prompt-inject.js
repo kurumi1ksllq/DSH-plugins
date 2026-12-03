@@ -83,6 +83,12 @@ function loadPersistedState(file) {
   if (!parsed || typeof parsed !== 'object') return null
   if (typeof parsed.text !== 'string') return null
   if (parsed.text.length === 0 || parsed.text.length > MAX_TEXT_LENGTH) return null
+  // issue-487: the section's defining feature is its verification token. A
+  // persisted text that lost the token was overwritten by another section's
+  // text (observed: dsh-context's promptPrefix), which would inject a duplicate
+  // segment and hide the token. Treat it as corrupt and fall back to
+  // DEFAULT_TEXT rather than injecting the foreign text.
+  if (!parsed.text.includes(DEFAULT_TOKEN)) return null
 
   return {
     text: parsed.text,
