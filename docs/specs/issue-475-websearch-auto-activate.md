@@ -25,7 +25,7 @@
    - `search()` 在自家引擎抛错且错误**不属于请求中断（ABORTED）或查询为空（BAD_QUERY）**时，按宿主同款路由偏好转交官方提供方
      （DeepSeek 模型路由 → `deepseek-official`；其它路由/未知名 → `deepseek-search-api`），并返回官方结果 + `fallback: true`。
    - 官方也不可用时，冒泡原始错误（保留现有 ALL_FAILED 指引文案）。
-   - 新增 `topUsableOwnProvider()` 私有辅助（不可导出、不可测内部状态，只能通过公开 `search` 行为验证）。
+   - 新增 `searchViaOfficial()` 方法（不可导出内部状态，只能通过公开 `search` 行为验证）。
 
 ## 边界
 
@@ -43,6 +43,10 @@
 2. `pnpm test`（含新增 `test/issue-475-auto-activate.test.mjs`）全绿。
 3. `pnpm verify` 全绿（bundle 结构、版本纪律）。
 4. 新测试能反向验证：把 yml 的 `searchProvider` 行删掉 → 测试变红；把 `available()` 改回真值检查 → 测试变红。
+
+## 兼容性约束
+
+`searchViaOfficial` 通过 `ctx.web.searchProviders?.get?.(id)` 读取宿主 `dsh-web` `WebRuntime` 的 `searchProviders` 注册表。该字段在宿主源码中以 TypeScript `private` 声明（编译后为普通属性，当前可读）。宿主升级若将其改为真私有或改名，optional chaining 会让兜底**静默失效**（回落原始 ALL_FAILED，行为不劣化但无测试能发现）。登记此约束：升级宿主时需复核该字段可读性，或迁到公开面（如 `listProviders`）。
 
 ## 裁剪
 

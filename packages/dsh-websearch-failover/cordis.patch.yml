@@ -24,3 +24,17 @@
   config:
     searchProvider: websearch-failover
     fetchProvider: http
+
+# Re-enable the web_search tool row (#482): dsh-web-app disables `tool-web`,
+# but websearch-failover wires the search provider on the `web` row above. The
+# `web_search` tool is carried by `tool-web` (it calls ctx.web.search()); with
+# it disabled the model has no tool to reach the wired provider, so the config
+# takes effect but the tool is not callable. Re-enable it here. The config is
+# restated because a patch replaces the targeted row's whole config (same
+# reason `fetchProvider` is restated on the `web` row).
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: true
+    searchTimeoutMs: 60000
+  disabled: false

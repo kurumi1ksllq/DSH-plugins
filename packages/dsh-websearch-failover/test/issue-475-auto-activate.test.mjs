@@ -177,7 +177,7 @@ test('with config restored, the normal failover path wins and no fallback fires'
   const result = await provider.search({ query: 'normal path', maxResults: 4 })
   assert.equal(result.fallback, undefined, 'the normal path must not be flagged as a fallback')
   assert.equal(result.sources[0].url, 'https://t.example/1')
-  assert.deepEqual(calls.filter((url) => url.includes('example')), [], 'own providers never touch official endpoints')
+  assert.ok(calls.some((url) => url.includes('api.tavily.com')), 'the normal path must call the own provider, not an official endpoint')
 })
 
 test('all own providers cooling down still answers via the official provider', async () => {
@@ -189,6 +189,46 @@ test('all own providers cooling down still answers via the official provider', a
   const result = await provider.search({ query: 'cooling down', maxResults: 4 })
   assert.equal(result.fallback, true)
   assert.equal(result.provider, 'deepseek-search-api')
+})
+
+test('official providers all unavailable bubbles the original engine error (#476)', async () => {
+  fs.rmSync(configPath, { force: true }) // own engine throws CONFIG_EMPTY
+  const saved = []
+  for (const [, official] of ctx.web.searchProviders) {
+    saved.push({ official, available: official.available })
+    official.available = () => false
+  }
+  calls.length = 0
+  try {
+    await assert.rejects(
+      () => provider.search({ query: 'no official', maxResults: 4 }),
+      (error) => error?.code === 'CONFIG_MISSING',
+      'when no official provider can serve, the original engine error must bubble',
+    )
+  } finally {
+    for (const { official, available } of saved) official.available = available
+  }
+})
+
+test('an official provider that throws falls through to the next candidate (#476)', async () => {
+  fs.rmSync(configPath, { force: true }) // own engine throws CONFIG_EMPTY
+  const saved = []
+  for (const [, official] of ctx.web.searchProviders) {
+    saved.push({ official, search: official.search })
+  }
+  // Non-deepseek route: candidates are deepseek-search-api first, then
+  // deepseek-official. Make the first throw; the second must still serve.
+  ctx.web.searchProviders.get('deepseek-search-api').search = async () => {
+    throw new Error('official api exploded')
+  }
+  calls.length = 0
+  try {
+    const result = await provider.search({ query: 'throw then fallback', maxResults: 4 })
+    assert.equal(result.fallback, true)
+    assert.equal(result.provider, 'deepseek-official', 'the throw must fall through to the next candidate')
+  } finally {
+    for (const { official, search } of saved) official.search = search
+  }
 })
 
 // ---------------------------------------------------------------- helpers

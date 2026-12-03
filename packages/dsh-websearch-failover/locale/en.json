@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Web search failover",
+    "description": "Ordered multi-provider web_search with quota-aware cooldown and a provider manager showing each provider's balance and quota reset."
+  },
   "panel": "Web search providers",
   "title": "Web search providers",
   "hint": "Balances are drawn proportionally from each provider API; when an API reports no balance, a neutral hint is shown.",
