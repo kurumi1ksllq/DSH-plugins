@@ -1,0 +1,25 @@
+{
+  "issue": 478,
+  "grade": "standard",
+  "stage": "pr",
+  "updatedAt": "2026-12-04T04:05:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "修正 agency 提示词启用漂移与 Remote 定义",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
