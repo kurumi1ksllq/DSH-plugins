@@ -126,6 +126,14 @@ describe('the contract text', () => {
     assert.match(text, /库里没有可用凭据/)
   })
 
+  it('conditions the credential reference so a disabled vault does not invoke a missing tool (issue-481)', () => {
+    // The contract must not hard-require the credential tool: when
+    // dsh-credential-vault is disabled, the flow must not point the model at a
+    // tool that is not registered. The reference has to be conditional.
+    assert.match(text, /若 credential 工具可用/, 'credential 引用必须条件化:工具可用才查保险库')
+    assert.match(text, /credential 工具不可用/, '必须写明 credential 工具不可用时的降级路径')
+  })
+
   it('takes the technical decisions away from the user', () => {
     for (const decision of ['分级', '裁剪', 'CI', 'review']) {
       assert.match(text, new RegExp(decision), `the contract must say who decides: ${decision}`)
