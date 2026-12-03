@@ -49,7 +49,7 @@ test('the routing section names all three tools and the countable trigger', asyn
   assert.match(text, /run_plan/)
   assert.match(text, /plan_status/)
   assert.match(text, /≥3/, 'the routing trigger is the countable threshold')
-  assert.equal(ROUTING_SECTION_ORDER, 21000, 'sits after the exec-discipline block at 20000')
+  assert.equal(ROUTING_SECTION_ORDER, 21080, 'sits after the exec-discipline block at 20000, clear of the dispatcher 21000')
 })
 
 test('the plan schema uses only the host whitelist subset', async () => {

@@ -1,0 +1,25 @@
+{
+  "issue": 477,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-04T01:55:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "迁移 task-graph routing order 避开 21000",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

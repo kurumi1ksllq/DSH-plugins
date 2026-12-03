@@ -1,7 +1,7 @@
 // dsh-task-graph -- host entry.
 //
 // Two contributions, both through the weakest mechanism that suffices:
-//   1. a systemPrompt routing section (order 21000, after the exec-discipline
+//   1. a systemPrompt routing section (order 21080, after the exec-discipline
 //      block at 20000) that points countable multi-unit tasks at the task-graph
 //      tools and leaves single-point tasks on the existing delegation channel.
 //   2. three model-facing tools registered on the HOST plane (the bundle's patch

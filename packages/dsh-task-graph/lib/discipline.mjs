@@ -1,13 +1,14 @@
 // dsh-task-graph -- the systemPrompt routing section.
 //
-// A single section (order 21000, after the exec-discipline block at 20000)
+// A single section (order 21080, after the exec-discipline block at 20000,
+// clear of the dispatcher's 21000 / dev-flow's 21050 / skill-surface's 21100)
 // that points countable multi-unit tasks at the task graph and leaves single
 // point tasks on the existing delegation channel. It does not duplicate the
 // dispatcher's discipline text -- only the routing pointer (docs/plan-task-graph.md §7.5).
 
 /** Section name and placement. */
 export const ROUTING_SECTION_NAME = 'dsh:task-graph-routing'
-export const ROUTING_SECTION_ORDER = 21000
+export const ROUTING_SECTION_ORDER = 21080
 
 /** The routing rule text. */
 export function renderRoutingSection() {
