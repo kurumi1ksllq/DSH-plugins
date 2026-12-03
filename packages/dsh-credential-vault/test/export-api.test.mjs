@@ -45,14 +45,17 @@ async function setup(dir) {
     map[route.path] = route.handler
     return map
   }, {})
-  return { store, handler }
+  const token = readFileSync(join(dir, 'export-token'), 'utf8').trim()
+  return { store, handler, token }
 }
 
-async function post(handler, path, body) {
+async function post(handler, path, body, token) {
+  const headers = { host: 'h:1', origin: 'http://h:1', 'sec-fetch-site': 'same-origin' }
+  if (token !== undefined) headers['x-vault-token'] = token
   const req = {
     method: 'POST',
     url: path,
-    headers: { host: 'h:1', origin: 'http://h:1', 'sec-fetch-site': 'same-origin' },
+    headers,
     async *[Symbol.asyncIterator]() {
       yield Buffer.from(JSON.stringify(body))
     },
@@ -86,10 +89,10 @@ async function get(handler, path) {
 test('#51 export returns an encrypted envelope whose plaintext is only in the file', async () => {
   const dir = tempDir()
   try {
-    const { store, handler } = await setup(dir)
+    const { store, handler, token } = await setup(dir)
     store.set('github token', { kind: 'token', secret: 'ghp_topsecret', service: 'github', aliases: ['gh'] })
 
-    const response = await post(handler, '/credential-vault/api/export', { passphrase: PASS })
+    const response = await post(handler, '/credential-vault/api/export', { passphrase: PASS }, token)
     assert.equal(response.status, 200)
     assert.equal(response.payload.ok, true)
     assert.match(response.payload.filename, /\.dsvault$/)
@@ -112,10 +115,10 @@ test('#51 export returns an encrypted envelope whose plaintext is only in the fi
 test('#51 importing the same file twice skips everything the second time', async () => {
   const dir = tempDir()
   try {
-    const { store, handler } = await setup(dir)
+    const { store, handler, token } = await setup(dir)
     store.set('github token', { kind: 'token', secret: 'v1' })
 
-    const exported = await post(handler, '/credential-vault/api/export', { passphrase: PASS })
+    const exported = await post(handler, '/credential-vault/api/export', { passphrase: PASS }, token)
     const content = exported.payload.content
 
     const fresh = tempDir()
@@ -140,10 +143,10 @@ test('#51 importing the same file twice skips everything the second time', async
 test('#51 same name different id is a conflict and the local secret survives', async () => {
   const dir = tempDir()
   try {
-    const { store, handler } = await setup(dir)
+    const { store, handler, token } = await setup(dir)
     store.set('prod ssh', { kind: 'password', secret: 'LOCAL-SECRET' })
 
-    const exported = await post(handler, '/credential-vault/api/export', { passphrase: PASS })
+    const exported = await post(handler, '/credential-vault/api/export', { passphrase: PASS }, token)
     const content = exported.payload.content
 
     const fresh = tempDir()
@@ -170,10 +173,10 @@ test('#51 same name different id is a conflict and the local secret survives', a
 test('#51 export/import are audited with sessionId and no secrets', async () => {
   const dir = tempDir()
   try {
-    const { store, handler } = await setup(dir)
+    const { store, handler, token } = await setup(dir)
     store.set('github token', { kind: 'token', secret: 'ghp_auditcheck' })
 
-    await post(handler, '/credential-vault/api/export', { passphrase: PASS })
+    await post(handler, '/credential-vault/api/export', { passphrase: PASS }, token)
     const records = readAudit(dir, 20).filter((record) => record.action === 'export' || record.action === 'import')
     assert.ok(records.length >= 1)
     assert.equal(JSON.stringify(records).includes('ghp_auditcheck'), false)
@@ -186,8 +189,8 @@ test('#51 export/import are audited with sessionId and no secrets', async () => 
 test('#51 import refuses a bad passphrase and a tampered content with one error', async () => {
   const dir = tempDir()
   try {
-    const { handler } = await setup(dir)
-    const exported = await post(handler, '/credential-vault/api/export', { passphrase: PASS })
+    const { handler, token } = await setup(dir)
+    const exported = await post(handler, '/credential-vault/api/export', { passphrase: PASS }, token)
     const content = exported.payload.content
 
     const wrong = await post(handler, '/credential-vault/api/import', { passphrase: 'wrong passphrase 99', content })
@@ -214,10 +217,43 @@ test('#51 import refuses a bad passphrase and a tampered content with one error'
 test('#51 oversized import content is refused', async () => {
   const dir = tempDir()
   try {
-    const { handler } = await setup(dir)
+    const { handler, token } = await setup(dir)
     const huge = 'x'.repeat(8 * 1024 * 1024 + 1024)
     const response = await post(handler, '/credential-vault/api/import', { passphrase: PASS, content: huge })
     assert.equal(response.status, 413)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#489 export without a vault token is rejected 403', async () => {
+  const dir = tempDir()
+  try {
+    const { store, handler, token } = await setup(dir)
+    store.set('github token', { kind: 'token', secret: 'ghp_topsecret' })
+    // No token header: the bulk-plaintext path must refuse.
+    const response = await post(handler, '/credential-vault/api/export', { passphrase: PASS })
+    assert.equal(response.status, 403)
+    assert.equal(response.payload.error, 'unauthorized')
+    // A wrong token is refused too.
+    const wrong = await post(handler, '/credential-vault/api/export', { passphrase: PASS }, 'not-the-token')
+    assert.equal(wrong.status, 403)
+    // The correct token is accepted.
+    const ok = await post(handler, '/credential-vault/api/export', { passphrase: PASS }, token)
+    assert.equal(ok.status, 200)
+    assert.equal(ok.payload.ok, true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#489 the export-token endpoint hands the panel the token it must present', async () => {
+  const dir = tempDir()
+  try {
+    const { handler, token } = await setup(dir)
+    const response = await get(handler, '/credential-vault/api/export-token')
+    assert.equal(response.status, 200)
+    assert.equal(response.payload.token, token)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

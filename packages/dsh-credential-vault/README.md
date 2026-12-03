@@ -74,8 +74,11 @@ DeepSeek Harness 凭据保险库插件：把服务器登录密码、GitHub token
 | `/credential-vault/api/set` | POST | 新增/更新（明文只进不出；接受 `service` / `aliases`） |
 | `/credential-vault/api/delete` | POST | 删除一条 |
 | `/credential-vault/api/rotate` | POST | 轮换主密钥 |
+| `/credential-vault/api/export` | POST | 整库导出（加密信封；需 `x-vault-token`） |
+| `/credential-vault/api/export-token` | GET | 取导出令牌（供调用 /export 时回传） |
+| `/credential-vault/api/import` | POST | 导入并合并 |
 
-所有 POST 都做同源校验（`sec-fetch-site` / `Origin` / `Host`），跨站请求 403。
+所有 POST 都做同源校验（`sec-fetch-site` / `Origin` / `Host`），跨站请求 403。`POST /export` 是整库明文的唯一出口，除同源校验外还要求 `x-vault-token` 头：令牌由插件生成并存入 vault 目录，面板经 `GET /export-token` 取回后在导出请求里回传，缺失或不匹配一律 403（issue #489）。
 
 ## 0.4.0 的对外契约变更
 

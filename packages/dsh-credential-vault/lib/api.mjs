@@ -21,6 +21,31 @@ export const IMPORT_MAX_BODY_BYTES = 8 * 1024 * 1024 + 64 * 1024
 /** Business cap on the decrypted-import content string. */
 const MAX_IMPORT_CONTENT_BYTES = 8 * 1024 * 1024
 
+/**
+ * Header carrying the vault export token on `POST /export`.
+ *
+ * The export is the one bulk-plaintext path in the API: it hands the whole
+ * vault (encrypted under a caller-chosen passphrase) to whoever reaches the
+ * endpoint. Origin alone is not enough -- any same-origin script can forge the
+ * request. The token is a second factor: a cross-site request cannot set a
+ * custom header without a CORS preflight (and none is configured), and an
+ * arbitrary same-origin script must first obtain the token from the
+ * same-origin `GET /export-token` endpoint.
+ */
+export const EXPORT_TOKEN_HEADER = 'x-vault-token'
+
+/**
+ * Whether a request presents the vault's export token.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {string} token the vault's export token (empty = not configured)
+ * @returns {boolean}
+ */
+export function hasExportToken(req, token) {
+  if (typeof token !== 'string' || token.length === 0) return true
+  const header = req?.headers?.[EXPORT_TOKEN_HEADER]
+  return typeof header === 'string' && header.length > 0 && header === token
+}
+
 /** Fixed text for an unexpected store failure; never the raw error message. */
 const STORE_FAILED_MESSAGE = 'the credential store rejected the request'
 
@@ -191,6 +216,7 @@ function importPayload(store, dir, body) {
  */
 export function createApiHandler(service) {
   const { store, dir } = service
+  const exportToken = typeof service.exportToken === 'string' ? service.exportToken : ''
   const maxBodyBytes = Number.isFinite(service.maxBodyBytes) ? service.maxBodyBytes : MAX_BODY_BYTES
 
   const routes = {
@@ -280,7 +306,20 @@ export function createApiHandler(service) {
     },
     [`${API_BASE}/export`]: {
       methods: ['POST'],
-      run: ({ body }) => exportPayload(store, dir, body),
+      run: ({ body, req }) => {
+        if (!hasExportToken(req, exportToken)) {
+          appendAudit(dir, {
+            name: null, outcome: 'rejected', source: 'api', action: 'export',
+            reason: 'unauthorized: missing or invalid vault token',
+          })
+          throw new ApiError(403, 'unauthorized', 'export requires a valid vault token')
+        }
+        return exportPayload(store, dir, body)
+      },
+    },
+    [`${API_BASE}/export-token`]: {
+      methods: ['GET'],
+      run: () => ({ ok: true, token: exportToken }),
     },
     [`${API_BASE}/import`]: {
       methods: ['POST'],
