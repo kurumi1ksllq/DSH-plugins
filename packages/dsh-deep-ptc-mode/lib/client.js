@@ -310,12 +310,14 @@ window.__ModuleLoader__.load({
       var spec = props.spec
       var value = props.value
       var onChange = props.onChange
+      var disabled = props.disabled === true
       var type = spec.type || 'text'
 
       if (type === 'boolean') {
         return h('input', {
           type: 'checkbox',
           checked: value === true,
+          disabled: disabled,
           style: checkboxStyle(),
           onChange: function (e) { onChange(e.target.checked) }
         })
@@ -327,6 +329,7 @@ window.__ModuleLoader__.load({
           value: value === undefined || value === null ? '' : String(value),
           min: spec.min,
           max: spec.max,
+          disabled: disabled,
           style: numberInputStyle(),
           onChange: function (e) {
             var raw = e.target.value
@@ -361,6 +364,7 @@ window.__ModuleLoader__.load({
               'select',
               {
                 value: value === undefined || value === null ? '' : String(value),
+                disabled: disabled,
                 style: isExperimental ? Object.assign(selectStyle(), { borderColor: THEME.danger }) : selectStyle(),
                 onChange: function (e) { onChange(e.target.value) }
               },
@@ -401,6 +405,7 @@ window.__ModuleLoader__.load({
                   key: 'c',
                   type: 'checkbox',
                   checked: selected.indexOf(val) >= 0,
+                  disabled: disabled,
                   style: checkboxStyle(),
                   onChange: function (e) {
                     var next = asArray(value)
@@ -423,6 +428,7 @@ window.__ModuleLoader__.load({
       return h('input', {
         type: 'text',
         value: value === undefined || value === null ? '' : String(value),
+        disabled: disabled,
         style: textInputStyle(),
         onChange: function (e) { onChange(e.target.value) }
       })
@@ -460,6 +466,7 @@ window.__ModuleLoader__.load({
       var savingState = React.useState(false)
       var saving = savingState[0]
       var setSaving = savingState[1]
+      var savingRef = React.useRef(false)
 
       var noticeState = React.useState('')
       var notice = noticeState[0]
@@ -470,6 +477,7 @@ window.__ModuleLoader__.load({
       var setErrorMessage = errorState[1]
 
       function load() {
+        if (saving) return
         fetch(SETTINGS_API)
           .then(function (res) { return res.json() })
           .then(function (body) {
@@ -491,12 +499,15 @@ window.__ModuleLoader__.load({
       React.useEffect(load, [])
 
       function persist() {
+        if (savingRef.current) return
+        savingRef.current = true
+        var submittedDraft = draft
         setSaving(true)
         setNotice('')
         fetch(SETTINGS_API, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ settings: draft })
+          body: JSON.stringify({ settings: submittedDraft })
         })
           .then(function (res) { return res.json() })
           .then(function (body) {
@@ -505,7 +516,9 @@ window.__ModuleLoader__.load({
               return
             }
             setErrorMessage('')
-            setDraft(Object.assign({}, body.settings))
+            if (JSON.stringify(draft) === JSON.stringify(submittedDraft)) {
+              setDraft(Object.assign({}, body.settings))
+            }
             setPayload(function (prev) {
               return Object.assign({}, prev, { settings: body.settings })
             })
@@ -516,7 +529,10 @@ window.__ModuleLoader__.load({
           .catch(function (err) {
             setErrorMessage(shell.saveFailed + (err && err.message ? err.message : String(err)))
           })
-          .then(function () { setSaving(false) })
+          .then(function () {
+            savingRef.current = false
+            setSaving(false)
+          })
       }
 
       if (loading) {
@@ -575,7 +591,9 @@ window.__ModuleLoader__.load({
               h(Control, {
                 spec: spec,
                 value: draft[spec.key],
+                disabled: saving,
                 onChange: function (v) {
+                  if (saving) return
                   setDraft(function (prev) {
                     var next = Object.assign({}, prev)
                     next[spec.key] = v
@@ -733,6 +751,7 @@ window.__ModuleLoader__.load({
               {
                 key: 'r',
                 style: secondaryButtonStyle(),
+                disabled: saving,
                 onClick: function () {
                   load()
                   setNotice('')

@@ -1,6 +1,6 @@
 # 深度 PTC 模式
 
-[English](README.md) · MIT · 当前版本：**1.19.25**
+[English](README.md) · MIT · 当前版本：**1.19.26**
 
 [1.7.3 时期实测汇总 / Test summary](TEST_REPORT.md) —— 历史快照，当前版本见下方「当前版本 1.19.1」
 **让插件协作，让当前官方 PTC 工具兜底，让任务始终可沟通。**
@@ -153,7 +153,7 @@ WSL 命令使用 Linux/POSIX 语法；文件工具和 `workdir` 仍用 Windows �
 本地目录或构建产物可通过插件管理器安装：
 
 ```js
-plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.25" })
+plugin_manager({ action: "install_bundle", target: "dsh-deep-ptc-mode@1.19.26" })
 // 也可从本地目录或安装包安装：
 plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-deep-ptc-mode" })
 // 或 target: "C:\\path\\to\\dsh-deep-ptc-mode-1.16.0.tgz"

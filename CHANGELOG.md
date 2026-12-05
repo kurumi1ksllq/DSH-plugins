@@ -11,7 +11,21 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 77 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 78 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-deep-ptc-mode 1.19.26 — 保存期间锁定失速治理控件(#364)
+
+**问题**：点「保存并即时生效」后，请求在途期间所有控件仍可编辑，且「重新读取」也能并发触发；
+成功响应用 `Object.assign({}, body.settings)` 整份替换草稿，把这段时间输入的值静默覆盖，
+`dirty` 随后因覆盖而归零，用户看不出最后几笔未提交。
+
+**修法**：`Control` 接收 `disabled`，boolean/number/select/multi-select/text 五类输入统一施加；
+`renderRow` 与「重新读取」在 `saving` 时禁用。改用 `savingRef` 作同步守卫，控件 change 与 `load()`
+不再改草稿、也不再发起并发读取；`persist()` 提交当前草稿快照，成功响应仅在草稿未被改动时替换，
+避免响应无静默覆盖在途编辑。
+
+**验证**：新增 `test/issue-364-saving-lock.test.mjs` 3 条(先红后绿：保存期间五类控件与两个按钮禁用、
+重读被忽略、失败后草稿保留并解锁)；包内测试与根 docs-contract 通过。
 
 ### dsh-websearch-failover 0.7.10 — runtime.json 写失败不再报成功(#334)
 
