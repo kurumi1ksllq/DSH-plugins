@@ -1,0 +1,33 @@
+{
+  "issue": 498,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-04T12:45:00.000Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "run.js Windows EINVAL 回退 cmd.exe 包装",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "gh-repo-arg.test.mjs 桩跨平台化 + withPath delimiter",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "pr-checks.test.mjs 桩跨平台化 + withPath delimiter",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "issue-276-followup.test.mjs 跨平台写文件",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "四件套验证（test + verify）",
+      "state": "done"
+    }
+  ]
+}

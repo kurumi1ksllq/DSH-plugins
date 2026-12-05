@@ -7,6 +7,8 @@
  */
 
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 
 const DEFAULT_TIMEOUT_MS = 10_000
 /**
@@ -37,14 +39,45 @@ export const DEFAULT_MAX_BUFFER = 4 * 1024 * 1024
  * @returns {Promise<{stdout: string, capped: boolean}|null|undefined>} the
  *   capture, null on an allowed failure, undefined on a fatal one.
  */
+/**
+ * On Windows, resolve `file` on PATH and return its extension, or null if not
+ * found / not on Windows. `.cmd`/`.bat` files cannot be spawned with
+ * `shell: false` (the child fails silently), so callers use `cmd.exe` as the
+ * launcher for those. Native `.exe`/`.com` spawn directly.
+ */
+function resolveExecutableExt(file) {
+  if (process.platform !== 'win32') return null
+  const dirs = (process.env.PATH || '').split(delimiter)
+  const exts = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(delimiter)
+  for (const dir of dirs) {
+    if (!dir) continue
+    for (const ext of exts) {
+      if (existsSync(join(dir, file + ext))) return ext
+    }
+    if (existsSync(join(dir, file))) return ''
+  }
+  return null
+}
+
 function runCapture(file, args, opts = {}) {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxBuffer = Number.isInteger(opts.maxBuffer) && opts.maxBuffer > 0 ? opts.maxBuffer : DEFAULT_MAX_BUFFER
   const cwd = typeof opts.cwd === 'string' && opts.cwd.length > 0 ? opts.cwd : undefined
   return new Promise((resolve) => {
+    // Windows: `.cmd`/`.bat` executables on PATH cannot be spawned with
+    // `shell: false` — the child fails silently (exit 1, no output). Resolve
+    // the executable on PATH first; if it is `.cmd`/`.bat`, launch via
+    // `cmd.exe`. Real `gh.exe`/`git.exe` resolve to native extensions and
+    // spawn directly, so product behaviour is unchanged. `cmd.exe` is still
+    // spawned with `shell: false` and args passed as an array (no shell
+    // string interpolation), preserving the no-shell-injection property.
+    const ext = resolveExecutableExt(file)
+    const useCmdLauncher = ext === '.BAT' || ext === '.CMD'
     let child
     try {
-      child = spawn(file, args, { cwd, shell: false, windowsHide: true })
+      child = useCmdLauncher
+        ? spawn('cmd.exe', ['/d', '/c', file, ...args], { cwd, shell: false, windowsHide: true })
+        : spawn(file, args, { cwd, shell: false, windowsHide: true })
     } catch {
       resolve(null)
       return

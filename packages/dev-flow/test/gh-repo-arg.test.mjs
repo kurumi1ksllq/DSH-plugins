@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 import {
@@ -20,6 +20,9 @@ import {
 import { getSnapshot, invalidateSnapshot } from '../lib-git-status/snapshot.js'
 
 const GIT = process.env.GIT_IN_PATH ?? 'git'
+// A cwd that exists on both Windows and Unix; the stub ignores it, but spawn
+// requires the directory to exist. `/tmp` is not a Windows path.
+const TMP = tmpdir()
 
 /**
  * A stub `gh` that reproduces a mirror-configured machine.
@@ -39,40 +42,55 @@ const GIT = process.env.GIT_IN_PATH ?? 'git'
  * the stub answers them unconditionally — otherwise `ghStatus()` would report
  * "gh not installed" and the forge queries would never be reached at all.
  */
+/**
+ * The stub `gh` logic, written as a Node script so it runs identically on
+ * Windows and Unix. Data and file paths are passed via a config file whose
+ * path is exported as `GH_STUB_CONFIG`.
+ */
+const GH_STUB_SCRIPT = [
+  "import { appendFileSync, readFileSync } from 'node:fs'",
+  "const cfg = JSON.parse(readFileSync(process.env.GH_STUB_CONFIG, 'utf8'))",
+  "const argv = process.argv.slice(2)",
+  "const joined = argv.join(' ')",
+  "if (cfg.argvFile) appendFileSync(cfg.argvFile, joined + '\\n')",
+  "if (cfg.checksArgvFile && argv[0] === 'pr' && argv[1] === 'checks') appendFileSync(cfg.checksArgvFile, joined + '\\n')",
+  "if (argv[0] === '--version') { process.stdout.write('gh version 2.62.0\\n'); process.exit(0) }",
+  "if (argv[0] === 'auth' && argv[1] === 'status') { process.stdout.write('Logged in to github.com\\n'); process.exit(0) }",
+  "if (!joined.includes('--repo me/repo')) { process.stderr.write('none of the git remotes configured for this repository point to a known GitHub host.\\n'); process.exit(4) }",
+  "if (argv[0] === 'issue' && argv[1] === 'list') { process.stdout.write(JSON.stringify(cfg.issues)); process.exit(0) }",
+  "if (argv[0] === 'pr' && argv[1] === 'list') { process.stdout.write(JSON.stringify(joined.includes('--state merged') ? cfg.merged : cfg.prs)); process.exit(0) }",
+  "if (argv[0] === 'pr' && argv[1] === 'checks') { process.stdout.write(JSON.stringify(cfg.checks)); process.exit(0) }",
+  "process.stdout.write('[]'); process.exit(0)",
+  "",
+].join('\n')
+
 function stubGh({ argvFile, checksArgvFile, issues = [], prs = [], merged = [], checks = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gh-repo-arg-'))
-  const record = argvFile === undefined ? '' : `printf '%s\\n' "$*" >> '${argvFile}'\n`
-  // Separate log for `pr checks`, so a test can count how many CI queries one
-  // snapshot spawns without filtering every other call out of one file.
-  const checksRecord = checksArgvFile === undefined
-    ? ''
-    : `case "$1 $2" in "pr checks") printf '%s\\n' "$*" >> '${checksArgvFile}' ;; esac\n`
-  const script = [
-    '#!/bin/sh',
-    record,
-    checksRecord,
-    'if [ "$1" = "--version" ]; then echo "gh version 2.62.0"; exit 0; fi',
-    'if [ "$1 $2" = "auth status" ]; then echo "Logged in to github.com"; exit 0; fi',
-    'case "$*" in',
-    '  *"--repo me/repo"*) ;;',
-    '  *) echo "none of the git remotes configured for this repository point to a known GitHub host." >&2; exit 4 ;;',
-    'esac',
-    'case "$1 $2" in',
-    `  "issue list") printf '%s' '${JSON.stringify(issues)}' ;;`,
-    `  "pr list") case "$*" in *"--state merged"*) printf '%s' '${JSON.stringify(merged)}' ;; *) printf '%s' '${JSON.stringify(prs)}' ;; esac ;;`,
-    `  "pr checks") printf '%s' '${JSON.stringify(checks)}' ;;`,
-    `  *) printf '%s' '[]' ;;`,
-    'esac',
-    '',
-  ].join('\n')
-  writeFileSync(join(dir, 'gh'), script)
-  chmodSync(join(dir, 'gh'), 0o755)
+  const stubPath = join(dir, 'gh-stub.mjs')
+  writeFileSync(stubPath, GH_STUB_SCRIPT)
+  const configPath = join(dir, 'gh-config.json')
+  writeFileSync(configPath, JSON.stringify({
+    issues, prs, merged, checks,
+    argvFile: argvFile ?? null,
+    checksArgvFile: checksArgvFile ?? null,
+  }))
+  // Windows cannot spawn `.cmd`/`.bat` with `shell: false`, so the launcher is
+  // `gh.cmd`; Unix uses a `#!/bin/sh` launcher. Both delegate to the Node stub.
+  if (process.platform === 'win32') {
+    writeFileSync(join(dir, 'gh.cmd'),
+      `@echo off\r\nset "GH_STUB_CONFIG=${configPath}"\r\nnode "${stubPath}" %*\r\n`)
+  } else {
+    const launcher = join(dir, 'gh')
+    writeFileSync(launcher,
+      `#!/bin/sh\nGH_STUB_CONFIG="${configPath}" exec node "${stubPath}" "$@"\n`)
+    chmodSync(launcher, 0o755)
+  }
   return dir
 }
 
 async function withPath(dir, fn) {
   const previous = process.env.PATH
-  process.env.PATH = `${dir}:${previous}`
+  process.env.PATH = `${dir}${delimiter}${previous}`
   try {
     return await fn()
   } finally {
@@ -103,7 +121,7 @@ const issuePayload = [
 
 test('openIssues names the repository, so a mirror-rewritten remote cannot break it', async () => {
   const dir = stubGh({ issues: issuePayload })
-  const got = await withPath(dir, () => openIssues('/tmp', 'me/repo'))
+  const got = await withPath(dir, () => openIssues(TMP, 'me/repo'))
   assert.equal(got?.[0]?.number, 7)
 })
 
@@ -112,19 +130,19 @@ test('openIssues names the repository, so a mirror-rewritten remote cannot break
 // here is silently green for the wrong reason.
 test('fixture: the stub rejects a query with no --repo, so the cases above can fail', async () => {
   const dir = stubGh({ issues: issuePayload })
-  assert.equal(await withPath(dir, () => openIssues('/tmp')), null)
+  assert.equal(await withPath(dir, () => openIssues(TMP)), null)
 })
 
 test('openPullRequests and prChecks name the repository too', async () => {
   const dir = stubGh({ prs: [{ number: 3, headRefName: 'issue-1-first' }], checks: [{ state: 'SUCCESS' }] })
-  assert.equal((await withPath(dir, () => openPullRequests('/tmp', 'me/repo')))?.[0]?.number, 3)
-  assert.equal(await withPath(dir, () => prChecks('/tmp', 3, 'me/repo')), 'green')
+  assert.equal((await withPath(dir, () => openPullRequests(TMP, 'me/repo')))?.[0]?.number, 3)
+  assert.equal(await withPath(dir, () => prChecks(TMP, 3, 'me/repo')), 'green')
 })
 
 test('recentlyMergedPullRequests asks for more than the newest 20 merges', async () => {
   const argvFile = join(mkdtempSync(join(tmpdir(), 'gh-argv-')), 'argv.txt')
   const dir = stubGh({ argvFile, merged: [{ number: 9, headRefName: 'issue-1-first' }] })
-  const got = await withPath(dir, () => recentlyMergedPullRequests('/tmp', 'me/repo'))
+  const got = await withPath(dir, () => recentlyMergedPullRequests(TMP, 'me/repo'))
   assert.equal(got?.[0]?.number, 9)
   // The window is what made finished tasks look unfinished: the repo has 86
   // merged PRs, so a window of 20 left older branches without merge evidence.
@@ -252,8 +270,8 @@ test('#243 the open PR and issue queries ask for far more than the old 30', asyn
     issues: issuePayload,
     prs: [{ number: 3, headRefName: 'issue-1-first' }],
   })
-  await withPath(dir, () => openPullRequests('/tmp', 'me/repo'))
-  await withPath(dir, () => openIssues('/tmp', 'me/repo'))
+  await withPath(dir, () => openPullRequests(TMP, 'me/repo'))
+  await withPath(dir, () => openIssues(TMP, 'me/repo'))
   const openCalls = readFileSync(argvFile, 'utf8').split('\n').filter((line) => line.includes('--state open'))
   assert.equal(openCalls.length, 2, 'both open lists must have run')
   for (const call of openCalls) {

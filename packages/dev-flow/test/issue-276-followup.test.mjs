@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -33,7 +33,7 @@ test('超过 maxChanges 时 staged/unstaged 仍按真实数统计(#276 R3 F3)', 
   const { dir, git } = repo()
   for (let i = 0; i < 8; i += 1) {
     const f = join(dir, `f${i}.txt`)
-    execSync(`printf 'x' > '${f}'`)
+    writeFileSync(f, 'x')
     git('add', `f${i}.txt`)
   }
   const status = await statusOf(dir, { maxChanges: 3 })
