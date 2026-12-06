@@ -1,8 +1,8 @@
 {
   "issue": 499,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-07T00:45:00+08:00",
+  "stage": "ci",
+  "updatedAt": "2026-12-07T00:54:00+08:00",
   "tickets": [
     { "id": 1, "title": "SyncPanel 玻璃面板样式实现", "state": "done" }
   ],
