@@ -188,6 +188,22 @@
         // theme and looks dirty on the light one.
         boxShadow: '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 8%, transparent), 0 12px 28px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 10%, transparent)',
       },
+      // issue 499: liquid glass panel (ui-kit design language).
+      // Same geometry as S.card, but the surface is translucent and frosted:
+      // backdrop-filter blurs and saturates whatever is behind the panel, and
+      // the background is a low-alpha tint of the card colour. The border stays
+      // so the glass edge reads against any backdrop. Radius aligns to the
+      // ui-kit token (16px).
+      glassCard: {
+        borderRadius: '16px',
+        background: 'color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) 65%, transparent)',
+        border: `1px solid color-mix(in srgb, var(--dsw-alias-border-l2, rgba(0,0,0,0.12)) 60%, transparent)`,
+        backdropFilter: 'blur(20px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+        overflow: 'hidden',
+        flexShrink: 0,
+        boxShadow: '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent), 0 12px 28px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 8%, transparent)',
+      },
       stats: {
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))',
@@ -605,6 +621,23 @@
 @keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .inv-chev { display: inline-flex; }
 
+/* Liquid glass panels (issue 499) -----------------------------------------
+   The inline glassCard style already sets backdrop-filter and the tinted
+   background. This class adds the spring-physics entrance and the
+   prefers-reduced-transparency fallback so the frosted surface degrades to
+   a solid card when the OS asks for it. */
+.inv-glass-panel {
+  transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .inv-glass-panel {
+    background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
 /* Skeleton -------------------------------------------------------------- */
 .inv-skeleton {
   background-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
@@ -640,7 +673,7 @@
 @media (prefers-reduced-motion: reduce) {
   .inv-row, .inv-switch, .inv-switch > span, .inv-seg-btn, .inv-chip, .inv-primary,
   .inv-link, .inv-ctrl, .inv-hide, .inv-rail-item, .inv-search-wrap, .inv-textarea,
-  .inv-chev, .inv-provider-fill, .inv-nav-title { transition-duration: 0ms !important; }
+  .inv-chev, .inv-provider-fill, .inv-nav-title, .inv-glass-panel { transition-duration: 0ms !important; }
   .inv-chip:active:enabled, .inv-primary:active:enabled, .inv-link:active:enabled,
   .inv-ctrl:active:enabled, .inv-switch:active:enabled > span { transform: none !important; }
   .inv-section-body { animation: none; }

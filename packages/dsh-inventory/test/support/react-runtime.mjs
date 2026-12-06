@@ -21,6 +21,7 @@ export function makeReactRuntime() {
         state: { values: [], cursor: 0 },
         effect: { deps: [], cursor: 0 },
         callback: { entries: [], cursor: 0 },
+        ref: { values: [], cursor: 0 },
       })
     }
     return namespaces.get(component)
@@ -74,6 +75,13 @@ export function makeReactRuntime() {
       slots.callback.entries[index] = { fn, deps }
       return fn
     },
+    useRef(initial) {
+      const slots = slotsOf(current)
+      const index = slots.ref.cursor
+      slots.ref.cursor += 1
+      if (!(index in slots.ref.values)) slots.ref.values[index] = { current: initial }
+      return slots.ref.values[index]
+    },
   }
   // Enter a component's namespace for one render pass and reset its cursors;
   // hooks called during the body target that namespace (restored on exit).
@@ -83,6 +91,7 @@ export function makeReactRuntime() {
     slots.state.cursor = 0
     slots.effect.cursor = 0
     slots.callback.cursor = 0
+    slots.ref.cursor = 0
     current = component
     try {
       return body()

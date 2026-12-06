@@ -2295,3 +2295,43 @@ test('provider detail shows the aborted-attempt counter (#340)', async () => {
     'a missing aborts field renders as 0',
   )
 })
+
+// issue 499: the sync panel (仓库管理页面) renders as ui-kit liquid glass panels.
+//
+// The three cards in SyncPanel (config, diff, actions) must carry the glass
+// panel class, and the functional elements (config form, action buttons) must
+// still render. The glass treatment is a visual layer — no routing, API or
+// state logic changes.
+
+test('sync panel renders liquid glass panels with functional elements intact', async () => {
+  const { tree } = await bootPanel(SNAPSHOT, { version: 'sync-glass' })
+
+  // Navigate to the sync view via the rail.
+  const rail = findNode(tree(), (node) => node.props?.['aria-label'] === '工具管理导航')
+  assert.ok(rail, 'nav rail missing')
+  const syncItem = findNode(rail, (node) => node.type === 'button' && node.props?.['aria-label'] === '同步')
+  assert.ok(syncItem, 'sync rail item missing')
+  syncItem.props.onClick()
+
+  const current = tree()
+  // The sync panel heading is present.
+  assert.match(textOf(current), /跨机同步/, 'sync view heading must render')
+
+  // Every card in the sync panel carries the glass panel class.
+  const glassCards = []
+  eachNode(current, (node) => {
+    if (node.type === 'div' && node.props?.className && String(node.props.className).includes('inv-glass-panel')) {
+      glassCards.push(node)
+    }
+  })
+  assert.ok(glassCards.length >= 3, `expected at least 3 glass cards, got ${glassCards.length}`)
+
+  // The config card still renders its form fields (mode select + repo input).
+  assert.match(textOf(current), /同步方式/, 'config form label must render')
+  assert.match(textOf(current), /清单仓库/, 'repo field label must render')
+
+  // The actions card still renders its buttons.
+  assert.match(textOf(current), /保存配置/, 'save button must render')
+  assert.match(textOf(current), /安装选中/, 'install button must render')
+  assert.match(textOf(current), /发布本机清单/, 'publish button must render')
+})
