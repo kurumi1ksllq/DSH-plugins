@@ -1,6 +1,6 @@
 {
   "name": "dsh-task-graph",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Parallel task-graph plugin: decompose a goal into a dependency-ordered unit plan (plan_task), drive it as a background workflow job with same-wave full concurrency and per-unit failure tolerance (run_plan), and read the durable plan file back (plan_status). The plan file under the session workspace's .plans/ is the cross-session contract; the host workflow engine supplies the concurrency slots.",

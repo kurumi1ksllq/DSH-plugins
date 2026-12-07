@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 84 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 97 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-ecc-skills 0.6.3 — 登记为 DSH-plugins 第九个 bundle(#392)
 
@@ -1016,6 +1016,78 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 **关键修复**:内嵌块护栏原本正则匹配样式表源码，**改坏调用点仍全绿**；现改为渲染断言（导航到提示词视图查 `inv-inset` 块）。实测：把 `90-prompt.js` 复原成 `...S.card` + `inv-card` → 测试红（`got 0`），恢复后绿。
 
 **验证**:client 52/52、ui-detail 9/9 全绿；全量 11 条失败与基线完全一致（Windows 环境性）。
+
+### @michengai/dsh-agency-agents-fork 1.4.3 — maxDepth 死路径修复 + 启用漂移统一
+
+**补记**:该版本发布时漏写本段，内容据提交 `988b6cb` 回填。提交主题自称 `(#490 #480)`，但对应规格文件其实是 `issue-478-agency-enabled-drift.md` 与 `issue-479-agency-maxdepth-dead-path.md`，而 #480 是 dev-flow 的凭据依赖——此处按事实记，不照抄主题里的号。
+
+**修复**:默认配置下原生 Agent Team 模式的 `maxDepth` 死路径打通；专家与团队的启用状态在两处配置间的漂移收敛到单一来源。
+
+### dsh-credential-vault 0.6.20 — POST /export 增加 bearer token 鉴权(#489)
+
+**补记**:该版本发布时漏写本段，内容据提交 `f682380` 回填。
+
+**修复**:导出接口原先无鉴权，能访问面板的进程即可把整库凭据导出；现要求自定义头 `x-vault-token`（跨站请求无法自带自定义头，且没有 CORS 预检）。**未完全消除风险**：令牌由同源 `GET /export-token` 直接发放，同源脚本多一次 GET 即可取到；未配置令牌时 `hasExportToken` 按设计放行（`lib/api.mjs:44`）。本条只记 0.6.20 实际做了什么，不宣称鉴权完备。
+
+### dsh-deep-ptc-mode 1.19.29 — 补齐 locale/icon 显示元数据(#484)
+
+**补记**:该版本发布时漏写本段，内容据提交 `c6a8d40` 回填。
+
+**改动**:补齐宿主插件页所需的 locale 与 icon 声明，使该 bundle 在插件列表里正常显示名称与图标。
+
+### dsh-ecc-skills 0.6.4 — 补齐 locale/icon 显示元数据(#484)
+
+**补记**:该版本发布时漏写本段，内容据提交 `c6a8d40` 回填。
+
+**改动**:与 deep-ptc 同批补齐 locale/icon 声明；`dsh.plugin.json` 的版本同步（0.6.3→0.6.4）在 tag 之后才落地，故另发 0.6.5 收口，见下条。
+
+### dsh-inventory 0.15.36 — prompt-inject state 缺令牌时回落 DEFAULT_TEXT(#488)
+
+**补记**:该版本发布时漏写本段，内容据提交 `5c34eb8` 回填。
+
+**修复**:提示词注入状态缺少令牌时不再留空，回落到内置 `DEFAULT_TEXT`，消除因状态被覆盖导致的重复注入。
+
+### dsh-websearch-failover 0.8.1 — tool-web 重启用 + 打包声明补齐
+
+**补记**:该版本发布时漏写本段，内容据提交 `e139069` 回填；相关规格为 `issue-481-websearch-tool-web-disabled.md`、`issue-483-bundle-metadata-gaps.md`、`issue-484-websearch-packaging-gaps.md`（仓库里没有 #485 的规格文件，初稿误引，已删）。
+
+**修复**:tool-web 重新启用；补全打包声明漏项；兜底路径加约束；补 locale 元数据。
+
+### dsh-ecc-skills 0.6.5 — 清单版本与 package.json 对齐(#502)
+
+**问题**:`dsh-ecc-skills@0.6.4` 的 tag 打在 `dsh.plugin.json` 仍写着 0.6.3 的提交上，随后 `dc1b8ef` 才把清单同步过来——于是「tag 名 = 该提交里声明的版本」这条自洽性被破坏，版本纪律的回溯基线失去锚点。
+
+**修法**:`package.json` 与 `dsh.plugin.json` 一起推进到 0.6.5（`verify-provider.mjs` 硬校验两者相等）。
+
+**验证**:`node packages/dsh-ecc/scripts/verify-provider.mjs` 通过；`scripts/check-bundle-versions.mjs` 对该包不再报「基线不升版」。
+
+### dsh-task-graph 0.1.1 — routing section order 21000→21080 避开撞号(#502)
+
+**问题**:路由注入段的 order 取 21000，与 dispatcher 的 21000 撞号，与 dev-flow 的 21050 / skill-surface 的 21100 也挤在一个窄区间里，段的相对顺序依赖宿主对同号项的处置。
+
+**修法**:`ROUTING_SECTION_ORDER` 改为 21080，注释里写明四个段的占用位置；`index.js` 头部注释同步。
+
+**依据**:路由段的改动来自 `d4c67bc`；#502 只负责升版与记录。
+
+**验证**:`packages/dsh-task-graph` 全套测试通过；`scripts/check-bundle-versions.mjs` 不再报基线未升版。
+
+### dev-flow 0.9.1 — credential 引用降级为条件性 + Windows 下 gh 启动修正(#502)
+
+**修法一（契约）**:`FLOW.md` 与 `lib/contract.mjs` 里的前置自检从「先查凭据保险库」改为「**若 credential 工具可用**，先查凭据保险库」——契约不再假设 vault 插件一定在场；没装 vault 的环境里，原文会把 agent 指向一个不存在的工具。
+
+**修法二（Windows）**:`lib-git-status/run.js` 在 PATH 上把 `gh` 解析为 `.cmd`/`.bat` 时改用 `cmd.exe /d /c` 启动，原生 `.exe` 照旧直接 spawn；此前 Windows 上这类包装器会静默失败。**已知代价（不是安全改进）**：`shell: false` 只约束 Node，`cmd.exe` 仍会重新解析命令行——参数里的 `&`/`|`/`>` 会被当成分隔符（实测 `cmd.exe /d /c echo a&ver` 会执行 `ver`），而 `gh.js` 的 slug 闸只挡 `/` 与空白。这条路径目前**不是**注入安全的，已另立 #504 跟踪；本条不含任何安全承诺。
+
+**依据**:契约改动来自 `64cd7bb`（#480）；Windows 下 `gh` 启动与测试脚手架来自 `025994c`（提交主题属 inventory #499，dev-flow 的改动同批带入，对应 #498）。#502 只负责发版与记录。
+
+**验证**:`packages/dev-flow` 全套 268 条通过（0 失败，5 条因无宿主运行时跳过）；`scripts/check-bundle-versions.mjs` 不再报基线未升版。
+
+### dsh-deep-ptc-mode 1.19.30 — README 版本字样与包版本重新对齐(#502)
+
+**问题**:两个 README 的版本行与 `plugin_manager` 安装片段停在 1.19.28，正文的「当前版本」段又停在 1.19.1（落后 8 个 minor），包已是 1.19.29——安装片段指向一个**已发布但落后**的版本（1.19.28 有 tag，不是不存在的版本），`docs-contract` 的版本契约恒红。
+
+**修法**:`README.md` / `README.zh.md` 的版本行、安装片段与正文「当前版本」段（中文 3 处、英文 2 处）统一改为 1.19.30，并一并把包版本从 1.19.29 推进到 1.19.30（README 在 `files` 里，改了就要升版）。#502 只负责发版与记录。
+
+**验证**:`test/docs-contract.test.mjs` 的「the deep-ptc READMEs state the version the package actually has」转绿；`scripts/check-bundle-versions.mjs` 对该包不再报基线未升版。
 
 ## History
 
