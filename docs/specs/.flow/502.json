@@ -1,14 +1,14 @@
 {
   "issue": 502,
   "grade": "standard",
-  "stage": "review",
-  "updatedAt": "2026-12-07T12:46:00+08:00",
+  "stage": "merge",
+  "updatedAt": "2026-12-07T12:52:00+08:00",
   "tickets": [
     { "id": 1, "title": "check-bundle-versions 去 ls 依赖 + POSIX 路径归一", "state": "done" },
     { "id": 2, "title": "四包升版 + ecc 清单同步 + 10 条 CHANGELOG 条目", "state": "done" },
-    { "id": 3, "title": "deep-ptc README 版本 + .flow/392 枚举", "state": "done" }
+    { "id": 3, "title": "deep-ptc README 版本 + .flow/392 状态恢复", "state": "done" }
   ],
   "ci": { "run": 0, "max": 2, "status": "green" },
-  "review": { "state": "running", "axes": 2 },
+  "review": { "state": "done", "axes": 2 },
   "merge": { "authorized": false }
 }
