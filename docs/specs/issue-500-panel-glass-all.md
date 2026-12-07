@@ -30,7 +30,7 @@
    - 顶部内高光（`inset 0 1px 0`）+ 四周内描边
    - 明显的外阴影（厚度感）
    - 极淡的纵向渐变（2%→6%，制造玻璃曲率）
-   - `backdrop-filter: blur + saturate` 保留（背后有内容时自动生效）
+   - **不使用 `backdrop-filter`**：纯色背景上零收益；`saturate(180%)` 会把卡内按钮/徽章推成过饱和的发光边，额外合成层还会在半透明子元素边缘产生光晕（#500 复查实测）
 2. **把 `S.card` 本身升级为玻璃**：所有用 `S.card` 的界面自动统一，无需逐页改 JSX
 3. `S.glassCard` 与 `S.card` 指向同一套玻璃样式（保持既有调用点兼容）
 
@@ -44,7 +44,7 @@
 
 ## 验收标准
 
-1. `S.card` 与 `S.glassCard` 都带：`backdropFilter`（含 blur + saturate）、纵向 `linear-gradient` 背景、含 `inset` 的内高光与 `1px` 描边、明显外阴影。
+1. `S.card` 与 `S.glassCard` 都带：纵向 `linear-gradient` 背景、含 `inset` 的内高光与 `1px` 描边、明显外阴影、16px 圆角；**不得带 `backdrop-filter`**（回归防线：加回来测试即红）。
 2. 描边透明度 ≥ 12%（#499 是 6%，太淡看不见）；阴影透明度 ≥ 12%（#499 是 8%）。
 3. 圆角 16px（ui-kit 面板块 token）。
 4. 全部 6 个界面的卡片都走同一套样式（`S.card` 被它们共用，改一处全生效）。
@@ -64,6 +64,8 @@
 **变更点 1 — 新增 `S.insetCard` 平面内嵌面（理由）**：实现中发现 `90-prompt.js` 的编辑器卡与 `80-websearch.js` 的统计网格都写的是 `{ ...S.card, background: C.fill, border: 'none' }`。`S.card` 变玻璃后，这两处会变成「实色填充 + 玻璃内高光 + 玻璃阴影」，视觉上是脏污块，且属于卡片套卡片。因此抽出 `S.insetCard`（继承卡片几何，显式清掉 `boxShadow`/`backdropFilter`），两处改用它。这与「整个面板玻璃」不冲突：玻璃是外层分组卡，内嵌编辑区/统计块保持平面是分层需要。
 
 **变更点 2 — 修正 `workspace detail` 既有测试（理由）**：该测试用 `borderRadius === '14px'` 硬编码识别卡片，圆角改为 16px 后失效。改用 `inv-card` 类这一语义标记，避免再次因视觉 token 调整而误红。
+
+**变更点 3 — 移除 `backdrop-filter`（用户实测反馈）**：用户在预览中看到"每个按钮边缘偶有很丑的发光效果"。定位到卡片的 `backdrop-filter: blur(24px) saturate(180%)`：`saturate` 把卡内按钮与徽章推成过饱和边缘，`backdrop-filter` 的额外合成层还会在半透明子元素边缘产生光晕；而它在纯色背景上本就模糊不出任何东西（这正是 #499 失效的主因）。移除后玻璃感由渐变/描边/内高光/阴影承担，视觉不变而伪影消失。测试同步改为断言「不得使用 backdrop-filter」，防止回归。
 
 ## 审查裁决（双轴 review）
 
