@@ -49,6 +49,9 @@ const NON_FOCUSABLE = new Set([
   'inv-provider-fill',
   'inv-nav-title',
   'inv-glass-panel',
+  // #501: the flat inset block nested in a glass card is a container, not a
+  // control; the textarea/rows inside it carry their own focus states.
+  'inv-inset',
   // The search shell is not focusable; the input inside it draws the ring.
   'inv-search-wrap',
 ])

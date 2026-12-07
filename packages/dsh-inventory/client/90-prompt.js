@@ -68,7 +68,7 @@
         h('span', { style: { ...T.caption, color: C.secondary } }, t('promptDescription')),
         h(
           'div',
-          { className: 'inv-card', style: { ...S.insetCard, padding: '10px 12px' } },
+          { className: 'inv-inset', style: { ...S.insetCard, padding: '10px 12px' } },
           h('textarea', {
             className: 'inv-textarea',
             style: {

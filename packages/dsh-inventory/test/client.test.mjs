@@ -509,11 +509,24 @@ function assertGlassSurface(card) {
   // back turns this red.
   assert.equal(style.backdropFilter, undefined, 'glass must not use backdrop-filter (it glows child edges and blurs nothing here)')
   assert.equal(style.WebkitBackdropFilter, undefined, 'glass must not use -webkit-backdrop-filter')
+
   const background = String(style.background ?? '')
   assert.match(background, /linear-gradient/, 'glass must carry a vertical gradient so the surface reads on a flat background')
-  assert.match(String(style.border ?? ''), /1px/, 'glass must have a 1px border')
+  // The numbers matter: the gradient has to run 2% -> 6% (a curvature, not a
+  // flat tint) or the pane stops looking like glass.
+  assert.match(background, /2%/, 'the gradient top stop must stay at 2%')
+  assert.match(background, /6%/, 'the gradient bottom stop must stay at 6%')
+
+  const border = String(style.border ?? '')
+  assert.match(border, /1px/, 'glass must have a 1px border')
+  // 13% is the visibility floor: below ~12% the trim disappears on a flat page.
+  assert.match(border, /13%/, 'the glass border must stay at 13% of the label colour')
+
   const shadow = String(style.boxShadow ?? '')
   assert.match(shadow, /inset/, 'glass must have an inset highlight (the top edge of the pane)')
+  assert.match(shadow, /13%/, 'the drop shadow must stay at 13% (>= the 12% visibility floor)')
+  assert.match(shadow, /40px/, 'the drop shadow must stay wide (40px blur) so it reads as a lifted pane')
+
   assert.match(style.borderRadius ?? '', /16px/, 'glass must use the ui-kit surface radius (16px)')
 }
 
@@ -2427,15 +2440,44 @@ test('every card in the panel overview uses the same glass surface', async () =>
   }
 })
 
-// issue 500: blocks nested *inside* a glass card (prompt editor, provider stat
+// issue 501: blocks nested *inside* a glass card (prompt editor, provider stat
 // grid) must drop every glass trait — a solid fill carrying the glass inset
 // highlight and drop shadow reads as a dirty smudge, and glass-on-glass is an
-// anti-pattern. This guards the inset surface definition itself.
-test('inset blocks inside a glass card drop the glass traits', () => {
-  const source = readFileSync(new URL('../client/20-styles.js', import.meta.url), 'utf8')
-  const at = source.indexOf('S.insetCard =')
-  assert.ok(at >= 0, 'S.insetCard must exist (the flat surface for blocks nested in a glass card)')
-  const block = source.slice(at, at + 420)
-  assert.match(block, /boxShadow:\s*'none'/, 'an inset block must drop the glass drop shadow')
-  assert.match(block, /backdropFilter:\s*'none'/, 'an inset block must drop the backdrop filter')
+// anti-pattern.
+//
+// The old version of this test regex-matched the stylesheet source, which could
+// not fail: the bug was in the two *call sites*, and the S.insetCard definition
+// stayed intact when they regressed. This drives the real view instead.
+test('inset blocks inside a glass card drop the glass traits', async () => {
+  const { tree } = await bootPanel(SNAPSHOT, {
+    version: 'inset-surface',
+    get: (url) => {
+      if (String(url).startsWith('/prompt-inject/state')) return { ok: true, status: 200, json: () => ({ text: 'hello' }) }
+      return null
+    },
+  })
+
+  const rail = findNode(tree(), (node) => node.props?.['aria-label'] === '工具管理导航')
+  assert.ok(rail, 'nav rail missing')
+  const promptItem = findNode(rail, (node) => node.type === 'button' && node.props?.['aria-label'] === '提示词注入')
+  assert.ok(promptItem, 'prompt rail item missing')
+  promptItem.props.onClick()
+  await tick()
+  await tick()
+
+  const insets = []
+  eachNode(tree(), (node) => {
+    if (node.type === 'div' && String(node.props?.className ?? '').includes('inv-inset')) insets.push(node)
+  })
+  // If a call site regresses to `...S.card`, this block loses its `inv-inset`
+  // marker and the count drops to 0 — the test goes red instead of silently
+  // passing.
+  assert.ok(insets.length >= 1, `the prompt view must render its inset editor block, got ${insets.length}`)
+  for (const block of insets) {
+    const style = block.props?.style ?? {}
+    assert.equal(style.boxShadow, 'none', 'an inset block must not carry the glass drop shadow')
+    assert.equal(style.border, 'none', 'an inset block must not carry the glass border')
+    assert.doesNotMatch(String(style.background ?? ''), /linear-gradient/, 'an inset block must not carry the glass gradient')
+    assert.equal(style.backdropFilter, undefined, 'an inset block must not carry a backdrop filter')
+  }
 })

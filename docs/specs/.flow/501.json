@@ -1,0 +1,25 @@
+{
+  "issue": 501,
+  "grade": "standard",
+  "stage": "merge",
+  "updatedAt": "2026-12-07T12:45:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "#500 审查发现收尾（别名/死属性/死 token/标记分离/测试改造/文档修正）",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "red"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": true
+  }
+}
