@@ -183,30 +183,34 @@
         padding: 0,
       },
       card: {
-        borderRadius: '14px',
-        background: C.card,
-        border: `1px solid ${C.hairline}`,
-        overflow: 'hidden',
-        flexShrink: 0,
-        // Label-tinted shadows instead of pure black: black vanishes on the dark
-        // theme and looks dirty on the light one.
-        boxShadow: '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 8%, transparent), 0 12px 28px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 10%, transparent)',
-      },
-      // issue 499: liquid glass panel (ui-kit design language).
-      // Same geometry as S.card, but the surface is translucent and frosted:
-      // backdrop-filter blurs and saturates whatever is behind the panel, and
-      // the background is a low-alpha tint of the card colour. The border stays
-      // so the glass edge reads against any backdrop. Radius aligns to the
-      // ui-kit token (16px).
-      glassCard: {
+        // issue 499/500: the liquid-glass surface (ui-kit design language).
+        //
+        // On a flat panel background `backdrop-filter: blur` shows nothing —
+        // there is no content behind the card to blur. So the surface has to
+        // read from its own edges and thickness:
+        //   · a faint vertical gradient (2% -> 6%) gives the pane a curvature
+        //   · a 13%-of-label border is clearly visible in both light and dark
+        //     themes (the label colour inverts with the theme)
+        //   · an inset top highlight is the lit top edge of the pane
+        //   · a second inset ring simulates the glass thickness at the sides
+        //   · a wide soft drop shadow lifts the pane off the page
+        // `blur` stays as the bonus that kicks in when content scrolls behind.
+        //
+        // Everything that renders a card uses this one style, so所有界面
+        // (总览 / 工作区 / 同步 / 搜索提供方 / 提示词 / 凭据保险库) inherit it.
         borderRadius: '16px',
-        background: 'color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) 65%, transparent)',
-        border: `1px solid color-mix(in srgb, var(--dsw-alias-border-l2, rgba(0,0,0,0.12)) 60%, transparent)`,
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+        background: 'linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 2%, var(--dsw-alias-bg-base, #fff)) 0%, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, var(--dsw-alias-bg-base, #fff)) 100%)',
+        border: '1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
+        backdropFilter: 'blur(24px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
         overflow: 'hidden',
         flexShrink: 0,
-        boxShadow: '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent), 0 12px 28px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 8%, transparent)',
+        boxShadow: [
+          'inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 90%, transparent)',
+          'inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 40%, transparent)',
+          '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 7%, transparent)',
+          '0 16px 40px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
+        ].join(', '),
       },
       stats: {
         display: 'grid',
@@ -508,6 +512,11 @@
       },
       groupDir: { ...T.mono, color: C.secondary, wordBreak: 'break-all' },
     }
+
+    // #499/#500: `glassCard` is the same surface as `card`. The sync panel was
+    // the first view to opt in explicitly; keeping the alias means its call
+    // sites and tests stay valid while the whole panel now shares one surface.
+    S.glassCard = S.card
 
     /**
      * Pseudo-states and motion. Inline styles cannot express :hover,
