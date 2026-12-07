@@ -192,7 +192,7 @@
 
       const configCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.glassCard, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
         configured
           ? null
           : h('div', { style: S.rowSub }, t('syncNotConfigured')),
@@ -285,7 +285,7 @@
 
       const diffCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: S.glassCard },
+        { className: 'inv-card inv-glass-panel', style: S.card },
         h(
           'div',
           { style: S.row },
@@ -323,7 +323,7 @@
 
       const actionsCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.glassCard, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
         h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
           h(
             'button',

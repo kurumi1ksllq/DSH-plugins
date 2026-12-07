@@ -728,7 +728,8 @@ window.__ModuleLoader__.load({
       text: 'var(--dsw-alias-label-primary, #1f2328)',
       secondary: 'var(--dsw-alias-label-secondary, #6b7280)',
       hairline: 'var(--dsw-alias-border-l2, rgba(0,0,0,0.12))',
-      card: 'var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03))',
+      // No `card` token: since #500 the card surface is a gradient built from
+      // `text` over `base` (see S.card), so a flat card colour no longer exists.
       base: 'var(--dsw-alias-bg-base, #fff)',
       accent: 'var(--dsw-alias-button-info-fill, #4176e6)',
       danger: 'var(--dsw-alias-state-error-primary, #d14343)',
@@ -936,35 +937,31 @@ window.__ModuleLoader__.load({
       card: {
         // issue 499/500: the liquid-glass surface (ui-kit design language).
         //
-        // On a flat panel background `backdrop-filter: blur` shows nothing —
-        // there is no content behind the card to blur. So the surface has to
-        // read from its own edges and thickness:
+        // On a flat panel background backdrop-filter shows nothing — there is
+        // no content behind the card to blur. So the surface has to read from
+        // its own edges and thickness:
         //   · a faint vertical gradient (2% -> 6%) gives the pane a curvature
         //   · a 13%-of-label border is clearly visible in both light and dark
         //     themes (the label colour inverts with the theme)
         //   · an inset top highlight is the lit top edge of the pane
         //   · a second inset ring simulates the glass thickness at the sides
         //   · a wide soft drop shadow lifts the pane off the page
-        // `blur` stays as the bonus that kicks in when content scrolls behind.
+        // `blur` is deliberately absent (see #501): it blurs nothing here and
+        // its saturate() made every control inside the card glow.
         //
-        // Everything that renders a card uses this one style, so所有界面
-        // (总览 / 工作区 / 同步 / 搜索提供方 / 提示词 / 凭据保险库) inherit it.
+        // Everything that renders a card uses this one style, so all views
+        // (overview / workspaces / sync / providers / prompt / vault) inherit it.
+        // Colours go through the C map so there is exactly one source of truth.
         borderRadius: '16px',
-        background: 'linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 2%, var(--dsw-alias-bg-base, #fff)) 0%, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, var(--dsw-alias-bg-base, #fff)) 100%)',
-        border: '1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
-        // No backdrop-filter on purpose (#500). On a flat panel background it
-        // has nothing to blur, and `saturate(180%)` pushed every button and
-        // badge inside the card into oversaturated colours; the extra
-        // compositing layer also produced a faint halo on half-transparent
-        // child edges. The pane reads as glass from its own gradient, border,
-        // inset highlight and shadow — none of which need a backdrop.
+        background: `linear-gradient(180deg, color-mix(in srgb, ${C.text} 2%, ${C.base}) 0%, color-mix(in srgb, ${C.text} 6%, ${C.base}) 100%)`,
+        border: `1px solid color-mix(in srgb, ${C.text} 13%, transparent)`,
         overflow: 'hidden',
         flexShrink: 0,
         boxShadow: [
-          'inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 90%, transparent)',
-          'inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 40%, transparent)',
-          '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 7%, transparent)',
-          '0 16px 40px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
+          `inset 0 1px 0 color-mix(in srgb, ${C.base} 90%, transparent)`,
+          `inset 0 0 0 1px color-mix(in srgb, ${C.base} 40%, transparent)`,
+          `0 1px 2px color-mix(in srgb, ${C.text} 7%, transparent)`,
+          `0 16px 40px color-mix(in srgb, ${C.text} 13%, transparent)`,
         ].join(', '),
       },
       stats: {
@@ -1268,22 +1265,21 @@ window.__ModuleLoader__.load({
       groupDir: { ...T.mono, color: C.secondary, wordBreak: 'break-all' },
     }
 
-    // #499/#500: `glassCard` is the same surface as `card`. The sync panel was
-    // the first view to opt in explicitly; keeping the alias means its call
-    // sites and tests stay valid while the whole panel now shares one surface.
-    S.glassCard = S.card
+    // #501: the `glassCard` alias is gone — after #500 every card IS the glass
+    // surface, so a second name only made two tokens that mutate as one object.
+    // The sync panel now uses S.card directly.
 
-    // #500: a flat, inset block that sits *inside* a glass card (the prompt
+    // #501: a flat, inset block that sits *inside* a glass card (the prompt
     // editor and the provider stat grid). It keeps the card geometry but drops
-    // every glass trait — a solid fill with the glass inset highlight and drop
-    // shadow would read as a dirty smudge. No glass-on-glass nesting.
+    // every glass trait — a solid fill carrying the glass inset highlight and
+    // drop shadow reads as a dirty smudge. No glass-on-glass nesting.
+    // It also carries `inv-inset` instead of `inv-card`, so `inv-card` means
+    // exactly "glass card" and a test can tell the two apart.
     S.insetCard = {
       ...S.card,
       background: C.fill,
       border: 'none',
       boxShadow: 'none',
-      backdropFilter: 'none',
-      WebkitBackdropFilter: 'none',
     }
 
     /**
@@ -1413,16 +1409,14 @@ window.__ModuleLoader__.load({
    highlight, drop shadow). There is deliberately no backdrop-filter — on a
    flat panel background it blurs nothing, and saturate() plus the extra
    compositing layer made buttons and badges glow along their edges.
-   This class only carries the spring transition. */
+   This class only carries the spring transition.
+   #501: the prefers-reduced-transparency fallback was removed. Nothing is
+   translucent any more (the card fill is a gradient of the label colour over
+   the page base), and it only ever applied to the three sync cards, so it
+   changed one page and no other for no accessibility gain. */
 .inv-glass-panel {
   transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
               background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .inv-glass-panel {
-    /* Accessibility: drop the translucency and show a plain surface. */
-    background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) !important;
-  }
 }
 
 /* Skeleton -------------------------------------------------------------- */
@@ -2420,7 +2414,7 @@ window.__ModuleLoader__.load({
 
       const configCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.glassCard, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
         configured
           ? null
           : h('div', { style: S.rowSub }, t('syncNotConfigured')),
@@ -2513,7 +2507,7 @@ window.__ModuleLoader__.load({
 
       const diffCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: S.glassCard },
+        { className: 'inv-card inv-glass-panel', style: S.card },
         h(
           'div',
           { style: S.row },
@@ -2551,7 +2545,7 @@ window.__ModuleLoader__.load({
 
       const actionsCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.glassCard, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
         h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
           h(
             'button',
@@ -3855,7 +3849,7 @@ window.__ModuleLoader__.load({
           ProviderField({ label: t('providerKey'), value: selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing') }),
           h(
             'div',
-            { className: 'inv-card', style: { ...S.insetCard, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '2px' } },
+            { className: 'inv-inset', style: { ...S.insetCard, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '2px' } },
             statCell('calls', t('providerCalls'), String(providerNum(stats.calls) ?? 0)),
             statCell('successes', t('providerSuccesses'), String(providerNum(stats.successes) ?? 0)),
             statCell('failures', t('providerFailures'), String(providerNum(stats.failures) ?? 0)),
@@ -3993,7 +3987,7 @@ window.__ModuleLoader__.load({
         h('span', { style: { ...T.caption, color: C.secondary } }, t('promptDescription')),
         h(
           'div',
-          { className: 'inv-card', style: { ...S.insetCard, padding: '10px 12px' } },
+          { className: 'inv-inset', style: { ...S.insetCard, padding: '10px 12px' } },
           h('textarea', {
             className: 'inv-textarea',
             style: {

@@ -714,7 +714,8 @@ window.__ModuleLoader__.load({
       text: 'var(--dsw-alias-label-primary, #1f2328)',
       secondary: 'var(--dsw-alias-label-secondary, #6b7280)',
       hairline: 'var(--dsw-alias-border-l2, rgba(0,0,0,0.12))',
-      card: 'var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03))',
+      // No `card` token: since #500 the card surface is a gradient built from
+      // `text` over `base` (see S.card), so a flat card colour no longer exists.
       base: 'var(--dsw-alias-bg-base, #fff)',
       accent: 'var(--dsw-alias-button-info-fill, #4176e6)',
       danger: 'var(--dsw-alias-state-error-primary, #d14343)',
