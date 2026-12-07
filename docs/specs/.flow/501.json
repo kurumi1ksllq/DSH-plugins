@@ -1,12 +1,25 @@
 {
   "issue": 501,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-07T12:35:00+08:00",
+  "stage": "ci",
+  "updatedAt": "2026-12-07T12:40:00+08:00",
   "tickets": [
-    { "id": 1, "title": "#500 审查发现收尾（别名/死属性/死 token/标记分离/测试改造/文档修正）", "state": "done" }
+    {
+      "id": 1,
+      "title": "#500 审查发现收尾（别名/死属性/死 token/标记分离/测试改造/文档修正）",
+      "state": "done"
+    }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
 }
