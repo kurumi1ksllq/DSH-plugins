@@ -492,6 +492,32 @@ function switchesIn(tree) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /**
+ * issue 500: a glass surface must be *visible* on a flat background.
+ *
+ * `backdrop-filter: blur` alone does nothing when what is behind the panel is
+ * a solid colour — #499 shipped exactly that and the user saw no change. The
+ * perceivable glass therefore has to come from the surface itself: a clear
+ * border, a top inner highlight, a real drop shadow and a faint vertical
+ * gradient. These assertions are what make "broke the glass" turn this red.
+ */
+function assertGlassSurface(card) {
+  const style = card.props?.style ?? {}
+  // #500 follow-up: the glass must NOT lean on backdrop-filter. On a flat panel
+  // background it blurs nothing, while `saturate(180%)` pushed the buttons and
+  // badges inside the card into glowy oversaturated edges. The pane has to read
+  // from its own surface only, so its absence is asserted here — putting it
+  // back turns this red.
+  assert.equal(style.backdropFilter, undefined, 'glass must not use backdrop-filter (it glows child edges and blurs nothing here)')
+  assert.equal(style.WebkitBackdropFilter, undefined, 'glass must not use -webkit-backdrop-filter')
+  const background = String(style.background ?? '')
+  assert.match(background, /linear-gradient/, 'glass must carry a vertical gradient so the surface reads on a flat background')
+  assert.match(String(style.border ?? ''), /1px/, 'glass must have a 1px border')
+  const shadow = String(style.boxShadow ?? '')
+  assert.match(shadow, /inset/, 'glass must have an inset highlight (the top edge of the pane)')
+  assert.match(style.borderRadius ?? '', /16px/, 'glass must use the ui-kit surface radius (16px)')
+}
+
+/**
  * Two-level navigation: the 工作区 tab lists workspaces as cards (no rows, no
  * switches), a card opens the detail page, and the back link returns to the
  * list. Folding is gone — the list is short because it only holds titles.
@@ -700,7 +726,11 @@ test('workspace detail keeps rows on hairlines and the panel scrollable', async 
   const cards = []
   eachNode(current, (node) => {
     const style = node.props?.style
-    if (style?.borderRadius === '14px' && typeof style?.border === 'string') cards.push(node)
+    // Cards are marked by the `inv-card` class (issue #500 moved the radius to
+    // the ui-kit 16px surface token, so the old 14px literal is gone; the class
+    // is the stable, semantic marker of "this is a grouped card").
+    const marked = String(node.props?.className ?? '').includes('inv-card')
+    if (marked && typeof style?.border === 'string') cards.push(node)
   })
   assert.ok(cards.length >= 2, 'detail page must render both grouped cards')
   for (const card of cards) {
@@ -2361,11 +2391,7 @@ test('sync panel renders liquid glass panels with functional elements intact', a
   })
   assert.equal(glassCards.length, 3, `expected exactly 3 glass cards, got ${glassCards.length}`)
   for (const card of glassCards) {
-    const style = card.props?.style ?? {}
-    assert.match(String(style.backdropFilter ?? ''), /blur/, 'glass card must have backdrop-filter blur')
-    assert.match(String(style.backdropFilter ?? ''), /saturate/, 'glass card must have backdrop-filter saturate')
-    assert.match(String(style.background ?? ''), /transparent/, 'glass card background must be translucent')
-    assert.match(String(style.border ?? ''), /1px/, 'glass card must have a hairline border')
+    assertGlassSurface(card)
   }
 
   // The config card still renders its form fields (mode select + repo input).
@@ -2381,4 +2407,35 @@ test('sync panel renders liquid glass panels with functional elements intact', a
   assert.match(textOf(current), /保存配置/, 'save button must render')
   assert.match(textOf(current), /安装选中/, 'install button must render')
   assert.match(textOf(current), /发布本机清单/, 'publish button must render')
+})
+
+// issue 500: the glass surface is the panel's *card* style, so every view that
+// renders a card gets it for free. This test proves the overview shares the
+// same surface as the sync page — the "whole panel unified" requirement.
+test('every card in the panel overview uses the same glass surface', async () => {
+  const { tree } = await bootPanel(SNAPSHOT, { version: 'glass-all' })
+  const current = tree()
+
+  // The overview is the default view; its sections render cards with `inv-card`.
+  const cards = []
+  eachNode(current, (node) => {
+    if (node.type === 'div' && String(node.props?.className ?? '').includes('inv-card')) cards.push(node)
+  })
+  assert.ok(cards.length >= 2, `the overview must render at least 2 cards, got ${cards.length}`)
+  for (const card of cards) {
+    assertGlassSurface(card)
+  }
+})
+
+// issue 500: blocks nested *inside* a glass card (prompt editor, provider stat
+// grid) must drop every glass trait — a solid fill carrying the glass inset
+// highlight and drop shadow reads as a dirty smudge, and glass-on-glass is an
+// anti-pattern. This guards the inset surface definition itself.
+test('inset blocks inside a glass card drop the glass traits', () => {
+  const source = readFileSync(new URL('../client/20-styles.js', import.meta.url), 'utf8')
+  const at = source.indexOf('S.insetCard =')
+  assert.ok(at >= 0, 'S.insetCard must exist (the flat surface for blocks nested in a glass card)')
+  const block = source.slice(at, at + 420)
+  assert.match(block, /boxShadow:\s*'none'/, 'an inset block must drop the glass drop shadow')
+  assert.match(block, /backdropFilter:\s*'none'/, 'an inset block must drop the backdrop filter')
 })

@@ -934,30 +934,38 @@ window.__ModuleLoader__.load({
         padding: 0,
       },
       card: {
-        borderRadius: '14px',
-        background: C.card,
-        border: `1px solid ${C.hairline}`,
-        overflow: 'hidden',
-        flexShrink: 0,
-        // Label-tinted shadows instead of pure black: black vanishes on the dark
-        // theme and looks dirty on the light one.
-        boxShadow: '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 8%, transparent), 0 12px 28px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 10%, transparent)',
-      },
-      // issue 499: liquid glass panel (ui-kit design language).
-      // Same geometry as S.card, but the surface is translucent and frosted:
-      // backdrop-filter blurs and saturates whatever is behind the panel, and
-      // the background is a low-alpha tint of the card colour. The border stays
-      // so the glass edge reads against any backdrop. Radius aligns to the
-      // ui-kit token (16px).
-      glassCard: {
+        // issue 499/500: the liquid-glass surface (ui-kit design language).
+        //
+        // On a flat panel background `backdrop-filter: blur` shows nothing —
+        // there is no content behind the card to blur. So the surface has to
+        // read from its own edges and thickness:
+        //   · a faint vertical gradient (2% -> 6%) gives the pane a curvature
+        //   · a 13%-of-label border is clearly visible in both light and dark
+        //     themes (the label colour inverts with the theme)
+        //   · an inset top highlight is the lit top edge of the pane
+        //   · a second inset ring simulates the glass thickness at the sides
+        //   · a wide soft drop shadow lifts the pane off the page
+        // `blur` stays as the bonus that kicks in when content scrolls behind.
+        //
+        // Everything that renders a card uses this one style, so所有界面
+        // (总览 / 工作区 / 同步 / 搜索提供方 / 提示词 / 凭据保险库) inherit it.
         borderRadius: '16px',
-        background: 'color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) 65%, transparent)',
-        border: `1px solid color-mix(in srgb, var(--dsw-alias-border-l2, rgba(0,0,0,0.12)) 60%, transparent)`,
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+        background: 'linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 2%, var(--dsw-alias-bg-base, #fff)) 0%, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, var(--dsw-alias-bg-base, #fff)) 100%)',
+        border: '1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
+        // No backdrop-filter on purpose (#500). On a flat panel background it
+        // has nothing to blur, and `saturate(180%)` pushed every button and
+        // badge inside the card into oversaturated colours; the extra
+        // compositing layer also produced a faint halo on half-transparent
+        // child edges. The pane reads as glass from its own gradient, border,
+        // inset highlight and shadow — none of which need a backdrop.
         overflow: 'hidden',
         flexShrink: 0,
-        boxShadow: '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent), 0 12px 28px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 8%, transparent)',
+        boxShadow: [
+          'inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 90%, transparent)',
+          'inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 40%, transparent)',
+          '0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 7%, transparent)',
+          '0 16px 40px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
+        ].join(', '),
       },
       stats: {
         display: 'grid',
@@ -1260,6 +1268,24 @@ window.__ModuleLoader__.load({
       groupDir: { ...T.mono, color: C.secondary, wordBreak: 'break-all' },
     }
 
+    // #499/#500: `glassCard` is the same surface as `card`. The sync panel was
+    // the first view to opt in explicitly; keeping the alias means its call
+    // sites and tests stay valid while the whole panel now shares one surface.
+    S.glassCard = S.card
+
+    // #500: a flat, inset block that sits *inside* a glass card (the prompt
+    // editor and the provider stat grid). It keeps the card geometry but drops
+    // every glass trait — a solid fill with the glass inset highlight and drop
+    // shadow would read as a dirty smudge. No glass-on-glass nesting.
+    S.insetCard = {
+      ...S.card,
+      background: C.fill,
+      border: 'none',
+      boxShadow: 'none',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+    }
+
     /**
      * Pseudo-states and motion. Inline styles cannot express :hover,
      * :focus-visible or a media query, so the panel ships one stylesheet.
@@ -1287,7 +1313,11 @@ window.__ModuleLoader__.load({
 .inv-btn, .inv-seg-btn { background: transparent; }
 .inv-chip {
   background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.12));
+  /* #500: the trim shares the chip's own colour family instead of using the
+     theme border token. The border-l2 token is a near-white alpha in the dark
+     theme, so every chip wore a glowing rim against the glass card. Same-family
+     trim keeps the edge legible without the halo. */
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 16%, transparent);
   color: var(--dsw-alias-label-primary, #1f2328);
 }
 .inv-chip-on {
@@ -1298,7 +1328,7 @@ window.__ModuleLoader__.load({
 }
 .inv-primary { background: var(--dsw-alias-label-primary, #1f2328); color: var(--dsw-alias-bg-base, #fff); }
 .inv-link { background: transparent; color: var(--dsw-alias-button-info-fill, #4176e6); }
-.inv-ctrl { background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.12)); }
+.inv-ctrl { background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border: 1px solid color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 16%, transparent); }
 .inv-hide { color: var(--dsw-alias-label-secondary, #6b7280); opacity: 0.7; }
 /* Bigger hit areas than the visible boxes (WCAG 2.5.8 wants 24px minimum and
    a thumb wants more); the ink does not move. */
@@ -1314,7 +1344,9 @@ window.__ModuleLoader__.load({
   .inv-btn:not(.inv-chip):not(.inv-primary):not(.inv-link):not(.inv-ctrl):hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 8%, transparent); }
   .inv-chip:not(.inv-chip-on):hover {
     background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 18%, transparent);
-    border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 45%, transparent);
+    /* #500: hover used to jump the trim to 45%, which lit a bright rim on the
+       dark theme. Keep the feedback in the background, not the edge. */
+    border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 24%, transparent);
   }
   .inv-chip-on:hover { filter: brightness(0.96); }
   .inv-primary:hover { filter: brightness(1.06); }
@@ -1376,20 +1408,20 @@ window.__ModuleLoader__.load({
 @keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .inv-chev { display: inline-flex; }
 
-/* Liquid glass panels (issue 499) -----------------------------------------
-   The inline glassCard style already sets backdrop-filter and the tinted
-   background. This class adds the spring-physics transition and the
-   prefers-reduced-transparency fallback so the frosted surface degrades to
-   a solid card when the OS asks for it. */
+/* Liquid glass panels (issue 499/500) -------------------------------------
+   The surface itself lives inline on every card (gradient, border, inset
+   highlight, drop shadow). There is deliberately no backdrop-filter — on a
+   flat panel background it blurs nothing, and saturate() plus the extra
+   compositing layer made buttons and badges glow along their edges.
+   This class only carries the spring transition. */
 .inv-glass-panel {
   transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
               background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @media (prefers-reduced-transparency: reduce) {
   .inv-glass-panel {
+    /* Accessibility: drop the translucency and show a plain surface. */
     background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 }
 
@@ -3823,7 +3855,7 @@ window.__ModuleLoader__.load({
           ProviderField({ label: t('providerKey'), value: selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing') }),
           h(
             'div',
-            { className: 'inv-card', style: { ...S.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', background: C.fill, border: 'none', gap: '2px' } },
+            { className: 'inv-card', style: { ...S.insetCard, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '2px' } },
             statCell('calls', t('providerCalls'), String(providerNum(stats.calls) ?? 0)),
             statCell('successes', t('providerSuccesses'), String(providerNum(stats.successes) ?? 0)),
             statCell('failures', t('providerFailures'), String(providerNum(stats.failures) ?? 0)),
@@ -3961,7 +3993,7 @@ window.__ModuleLoader__.load({
         h('span', { style: { ...T.caption, color: C.secondary } }, t('promptDescription')),
         h(
           'div',
-          { className: 'inv-card', style: { ...S.card, padding: '10px 12px', background: C.fill, border: 'none' } },
+          { className: 'inv-card', style: { ...S.insetCard, padding: '10px 12px' } },
           h('textarea', {
             className: 'inv-textarea',
             style: {

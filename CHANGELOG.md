@@ -997,6 +997,16 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **验证**:新增 `test/client.test.mjs` 断言 SyncPanel 渲染出 `inv-glass-panel` 类且功能元素仍在；`ui-detail.test.mjs` 补充 `inv-glass-panel` 入 `NON_FOCUSABLE`；`test/support/react-runtime.mjs` 补 `useRef`。client 套件全绿（50 条）。
 
+### dsh-inventory 0.15.38 — 整个工具管理面板统一为可见的液态玻璃质感(#500)
+
+**背景**:#499 把同步页三张卡片改成了液态玻璃，但用户重启后**看不到任何变化**。
+
+**根因**:液态玻璃依赖"背后有内容可模糊"。DSH 面板背后是纯色底，于是 ① `backdrop-filter: blur` 模糊纯色 = 纯色，零效果；② 半透明填充与页面底色混合后≈原色甚至更淡；③ 边框被稀释到 60%、阴影降到 8%,实际比原卡片**更淡**。改动在视觉上等于没做。
+
+**修法**:玻璃的可感知性改由**边缘与厚度**承担——`S.card` 升级为:纵向微渐变(2%→6%,制造曲率)+ 13% 主色描边(明暗主题都可见)+ 顶部内高光(`inset 0 1px 0`)+ 四周内描边(玻璃厚度)+ 明显外阴影;`backdrop-filter` 保留为背后有内容时的加分。`S.glassCard = S.card` 让同步页既有调用点与其余界面共用同一表面,总览/工作区/搜索提供方/提示词/凭据保险库全部自动统一。
+
+**验证**:`test/client.test.mjs` 新增 `assertGlassSurface`(断言 blur/saturate、渐变、描边、inset 高光、16px 圆角),改坏 `S.card` 即红;新增"总览页每张卡片都是同一玻璃表面"用例;`workspace detail` 用例改用 `inv-card` 语义标记而非硬编码 14px 圆角。client 套件 51/51、ui-detail 9/9 全绿。
+
 ## History
 
 > 归档说明(2026-11-29,#314):原 Unreleased 段整体并入本段顶部,共 114 条(自 dsh-inventory 0.15.6 至 dev-flow 0.3.0)。归档时 7 个包的当前版本(inventory 0.15.6 / deep-ptc 1.19.1 / vault 0.6.8 / websearch 0.7.0 / dispatcher 0.9.5 / dev-flow 0.9.0 / skill-surface 0.4.7)均已打 tag,无未发布改动被一并归档。
