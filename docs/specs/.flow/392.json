@@ -2,13 +2,13 @@
   "issue": 392,
   "grade": "standard",
   "stage": "pr",
-  "updatedAt": "2026-12-02T17:35:00+08:00",
+  "updatedAt": "2026-12-07T12:35:00+08:00",
   "tickets": [
     { "id": 1, "title": "落地 packages/dsh-ecc  bundle 文件", "state": "done" },
     { "id": 2, "title": "登记 verify-packages / check-profile", "state": "done" },
     { "id": 3, "title": "更新根 README 与 CHANGELOG", "state": "done" },
     { "id": 4, "title": "写 dsh-ecc 测试并跑四件套", "state": "done" },
-    { "id": 5, "title": "提交、开 PR、CI、双轴 review", "state": "in_progress" }
+    { "id": 5, "title": "提交、开 PR、CI、双轴 review", "state": "done" }
   ],
   "ci": { "run": 0, "max": 2, "status": "none" },
   "review": { "state": "not-started", "axes": 2 },

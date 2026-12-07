@@ -27,12 +27,18 @@
  * directory. A package whose tags are ALL mis-tagged is reported as a problem, not
  * silently skipped. Rule 3 is skipped wholesale outside a git checkout.
  *
+ * Portable by construction: no shelling out to `ls`, and every path handed to git
+ * is POSIX-shaped, so the Windows checkout reports what the Linux runner reports.
+ * Before that, `pnpm verify` died on `spawnSync ls ENOENT` on Windows, and when it
+ * did run it declared every bundle "mis-tagged" because the baseline tag lookup
+ * used a backslash path.
+ *
  * --root DIR checks a throwaway workspace instead of this repository, which is how
  * the rule-3 contract test avoids importing a private helper. Never writes.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -76,7 +82,10 @@ const tags = inGit ? (git(['tag', '--list']) ?? '').split('\n').filter(Boolean) 
 
 /** Every bundle in the workspace: `<dir>`, `<manifest>`. */
 function collectBundles() {
-  const dirs = execFileSync('ls', ['-1', join(ROOT, 'packages')], { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+  // readdirSync, never `ls`: a verify script that shells out to coreutils cannot
+  // run on the Windows checkout this repository is developed on (spawnSync
+  // ENOENT), so `pnpm verify` died before checking anything.
+  const dirs = readdirSync(join(ROOT, 'packages')).sort()
   const bundles = []
   for (const name of dirs) {
     const dir = join(ROOT, 'packages', name)
@@ -218,7 +227,10 @@ async function main() {
   const changelogText = existsSync(join(ROOT, 'CHANGELOG.md')) ? readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8') : null
 
   for (const { dir, manifest } of bundles) {
-    const rel = relative(ROOT, dir)
+    // `git show <tag>:<path>` and `git diff -- <path>` need POSIX separators.
+    // path.relative() answers `packages\dev-flow` on Windows, so every tag lookup
+    // failed there and each bundle was mis-reported as "every tag is mis-tagged".
+    const rel = relative(ROOT, dir).split(sep).join('/')
     const label = rel
     const name = manifest.name
 
