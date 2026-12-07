@@ -1269,6 +1269,19 @@ window.__ModuleLoader__.load({
     // sites and tests stay valid while the whole panel now shares one surface.
     S.glassCard = S.card
 
+    // #500: a flat, inset block that sits *inside* a glass card (the prompt
+    // editor and the provider stat grid). It keeps the card geometry but drops
+    // every glass trait — a solid fill with the glass inset highlight and drop
+    // shadow would read as a dirty smudge. No glass-on-glass nesting.
+    S.insetCard = {
+      ...S.card,
+      background: C.fill,
+      border: 'none',
+      boxShadow: 'none',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+    }
+
     /**
      * Pseudo-states and motion. Inline styles cannot express :hover,
      * :focus-visible or a media query, so the panel ships one stylesheet.
@@ -3832,7 +3845,7 @@ window.__ModuleLoader__.load({
           ProviderField({ label: t('providerKey'), value: selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing') }),
           h(
             'div',
-            { className: 'inv-card', style: { ...S.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', background: C.fill, border: 'none', gap: '2px' } },
+            { className: 'inv-card', style: { ...S.insetCard, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '2px' } },
             statCell('calls', t('providerCalls'), String(providerNum(stats.calls) ?? 0)),
             statCell('successes', t('providerSuccesses'), String(providerNum(stats.successes) ?? 0)),
             statCell('failures', t('providerFailures'), String(providerNum(stats.failures) ?? 0)),
@@ -3970,7 +3983,7 @@ window.__ModuleLoader__.load({
         h('span', { style: { ...T.caption, color: C.secondary } }, t('promptDescription')),
         h(
           'div',
-          { className: 'inv-card', style: { ...S.card, padding: '10px 12px', background: C.fill, border: 'none' } },
+          { className: 'inv-card', style: { ...S.insetCard, padding: '10px 12px' } },
           h('textarea', {
             className: 'inv-textarea',
             style: {

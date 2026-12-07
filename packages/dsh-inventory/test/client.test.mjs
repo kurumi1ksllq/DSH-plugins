@@ -2422,3 +2422,16 @@ test('every card in the panel overview uses the same glass surface', async () =>
     assertGlassSurface(card)
   }
 })
+
+// issue 500: blocks nested *inside* a glass card (prompt editor, provider stat
+// grid) must drop every glass trait — a solid fill carrying the glass inset
+// highlight and drop shadow reads as a dirty smudge, and glass-on-glass is an
+// anti-pattern. This guards the inset surface definition itself.
+test('inset blocks inside a glass card drop the glass traits', () => {
+  const source = readFileSync(new URL('../client/20-styles.js', import.meta.url), 'utf8')
+  const at = source.indexOf('S.insetCard =')
+  assert.ok(at >= 0, 'S.insetCard must exist (the flat surface for blocks nested in a glass card)')
+  const block = source.slice(at, at + 420)
+  assert.match(block, /boxShadow:\s*'none'/, 'an inset block must drop the glass drop shadow')
+  assert.match(block, /backdropFilter:\s*'none'/, 'an inset block must drop the backdrop filter')
+})

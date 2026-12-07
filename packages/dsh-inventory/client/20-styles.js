@@ -518,6 +518,19 @@
     // sites and tests stay valid while the whole panel now shares one surface.
     S.glassCard = S.card
 
+    // #500: a flat, inset block that sits *inside* a glass card (the prompt
+    // editor and the provider stat grid). It keeps the card geometry but drops
+    // every glass trait — a solid fill with the glass inset highlight and drop
+    // shadow would read as a dirty smudge. No glass-on-glass nesting.
+    S.insetCard = {
+      ...S.card,
+      background: C.fill,
+      border: 'none',
+      boxShadow: 'none',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
+    }
+
     /**
      * Pseudo-states and motion. Inline styles cannot express :hover,
      * :focus-visible or a media query, so the panel ships one stylesheet.
