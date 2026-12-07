@@ -562,7 +562,11 @@
 .inv-btn, .inv-seg-btn { background: transparent; }
 .inv-chip {
   background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.12));
+  /* #500: the trim shares the chip's own colour family instead of using the
+     theme border token. The border-l2 token is a near-white alpha in the dark
+     theme, so every chip wore a glowing rim against the glass card. Same-family
+     trim keeps the edge legible without the halo. */
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 16%, transparent);
   color: var(--dsw-alias-label-primary, #1f2328);
 }
 .inv-chip-on {
@@ -573,7 +577,7 @@
 }
 .inv-primary { background: var(--dsw-alias-label-primary, #1f2328); color: var(--dsw-alias-bg-base, #fff); }
 .inv-link { background: transparent; color: var(--dsw-alias-button-info-fill, #4176e6); }
-.inv-ctrl { background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.12)); }
+.inv-ctrl { background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border: 1px solid color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 16%, transparent); }
 .inv-hide { color: var(--dsw-alias-label-secondary, #6b7280); opacity: 0.7; }
 /* Bigger hit areas than the visible boxes (WCAG 2.5.8 wants 24px minimum and
    a thumb wants more); the ink does not move. */
@@ -589,7 +593,9 @@
   .inv-btn:not(.inv-chip):not(.inv-primary):not(.inv-link):not(.inv-ctrl):hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 8%, transparent); }
   .inv-chip:not(.inv-chip-on):hover {
     background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 18%, transparent);
-    border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 45%, transparent);
+    /* #500: hover used to jump the trim to 45%, which lit a bright rim on the
+       dark theme. Keep the feedback in the background, not the edge. */
+    border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 24%, transparent);
   }
   .inv-chip-on:hover { filter: brightness(0.96); }
   .inv-primary:hover { filter: brightness(1.06); }
