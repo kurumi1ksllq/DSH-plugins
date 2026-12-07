@@ -2,11 +2,11 @@
   "issue": 500,
   "grade": "standard",
   "stage": "merge",
-  "updatedAt": "2026-12-07T12:12:00+08:00",
+  "updatedAt": "2026-12-07T12:20:00+08:00",
   "tickets": [
     { "id": 1, "title": "重做玻璃 token（可见版）并让 S.card 全局生效", "state": "done" }
   ],
   "ci": { "run": 1, "max": 2, "status": "red" },
   "review": { "state": "done", "axes": 2 },
-  "merge": { "authorized": false }
+  "merge": { "authorized": true }
 }
