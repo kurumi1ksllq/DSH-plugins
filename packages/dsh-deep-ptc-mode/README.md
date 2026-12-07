@@ -24,9 +24,9 @@ An extension must publish into the `deep-ptc` scope and support the installed ho
 
 The official fallback retains the 1.6.1 derivation mechanism: the plugin reads the running host’s PTC declaration and checks for changes every five seconds; only changed declarations or this plugin’s settings rebuild the preset and follows its module names and configuration. The bundled snapshot is used only if loading, parsing or derivation fails, with a warning. Reload after an official upgrade and use a new preset revision; existing sessions are not forcibly switched. DSH support is declared as `>=0.2.2-rc.1 <0.3.0-0`; future host APIs still require verification.
 
-## Current release: 1.19.1
+## Current release: 1.19.30
 
-This repository carries the 1.19.1 line. The mechanism sections below were written at 1.7.3 and still describe the derivation, reachability and working-contract behaviour; the releases after it changed the governor packaging, execution environments, localisation and delegation wiring:
+This repository carries the 1.19.30 line. The mechanism sections below were written at 1.7.3 and still describe the derivation, reachability and working-contract behaviour; the releases after it changed the governor packaging, execution environments, localisation and delegation wiring:
 
 - **1.8.0** — absorbed `dsh-stall-governor` and `dsh-git-bash-tool`; Git Bash became a first-class execution environment.
 - **1.9.0** — the 5007-line governor was split into six modules (peer / core / anchor / settings / softcut / apply) with byte-identical declaration bodies.

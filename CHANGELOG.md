@@ -1017,9 +1017,9 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **验证**:client 52/52、ui-detail 9/9 全绿；全量 11 条失败与基线完全一致（Windows 环境性）。
 
-### @michengai/dsh-agency-agents-fork 1.4.3 — maxDepth 死路径修复 + 启用漂移统一(#490 #480)
+### @michengai/dsh-agency-agents-fork 1.4.3 — maxDepth 死路径修复 + 启用漂移统一
 
-**补记**:该版本发布时漏写本段，内容据提交 `988b6cb` 回填。
+**补记**:该版本发布时漏写本段，内容据提交 `988b6cb` 回填。提交主题自称 `(#490 #480)`，但对应规格文件其实是 `issue-478-agency-enabled-drift.md` 与 `issue-479-agency-maxdepth-dead-path.md`，而 #480 是 dev-flow 的凭据依赖——此处按事实记，不照抄主题里的号。
 
 **修复**:默认配置下原生 Agent Team 模式的 `maxDepth` 死路径打通；专家与团队的启用状态在两处配置间的漂移收敛到单一来源。
 
@@ -1027,7 +1027,7 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **补记**:该版本发布时漏写本段，内容据提交 `f682380` 回填。
 
-**修复**:导出接口原先无鉴权，能访问面板的进程即可把整库凭据导出；现要求 bearer token，缺失或错误一律拒绝。
+**修复**:导出接口原先无鉴权，能访问面板的进程即可把整库凭据导出；现要求自定义头 `x-vault-token`（跨站请求无法自带自定义头，且没有 CORS 预检）。**未完全消除风险**：令牌由同源 `GET /export-token` 直接发放，同源脚本多一次 GET 即可取到；未配置令牌时 `hasExportToken` 按设计放行（`lib/api.mjs:44`）。本条只记 0.6.20 实际做了什么，不宣称鉴权完备。
 
 ### dsh-deep-ptc-mode 1.19.29 — 补齐 locale/icon 显示元数据(#484)
 
@@ -1047,9 +1047,9 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **修复**:提示词注入状态缺少令牌时不再留空，回落到内置 `DEFAULT_TEXT`，消除因状态被覆盖导致的重复注入。
 
-### dsh-websearch-failover 0.8.1 — tool-web 重启用 + 打包声明补齐(#485 #484)
+### dsh-websearch-failover 0.8.1 — tool-web 重启用 + 打包声明补齐
 
-**补记**:该版本发布时漏写本段，内容据提交 `e139069` 回填。
+**补记**:该版本发布时漏写本段，内容据提交 `e139069` 回填；相关规格为 `issue-481-websearch-tool-web-disabled.md`、`issue-483-bundle-metadata-gaps.md`、`issue-484-websearch-packaging-gaps.md`（仓库里没有 #485 的规格文件，初稿误引，已删）。
 
 **修复**:tool-web 重新启用；补全打包声明漏项；兜底路径加约束；补 locale 元数据。
 
@@ -1067,21 +1067,25 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **修法**:`ROUTING_SECTION_ORDER` 改为 21080，注释里写明四个段的占用位置；`index.js` 头部注释同步。
 
+**依据**:路由段的改动来自 `d4c67bc`；#502 只负责升版与记录。
+
 **验证**:`packages/dsh-task-graph` 全套测试通过；`scripts/check-bundle-versions.mjs` 不再报基线未升版。
 
 ### dev-flow 0.9.1 — credential 引用降级为条件性 + Windows 下 gh 启动修正(#502)
 
 **修法一（契约）**:`FLOW.md` 与 `lib/contract.mjs` 里的前置自检从「先查凭据保险库」改为「**若 credential 工具可用**，先查凭据保险库」——契约不再假设 vault 插件一定在场；没装 vault 的环境里，原文会把 agent 指向一个不存在的工具。
 
-**修法二（Windows）**:`lib-git-status/run.js` 在 PATH 上把 `gh` 解析为 `.cmd`/`.bat` 时改用 `cmd.exe /d /c` 启动（仍是 `shell: false` + 数组参数，不引入 shell 注入面），原生 `.exe` 照旧直接 spawn；此前 Windows 上这类桩/包装器会静默失败。随该提交一并带入的测试脚手架改动也在同批。
+**修法二（Windows）**:`lib-git-status/run.js` 在 PATH 上把 `gh` 解析为 `.cmd`/`.bat` 时改用 `cmd.exe /d /c` 启动，原生 `.exe` 照旧直接 spawn；此前 Windows 上这类包装器会静默失败。**已知代价（不是安全改进）**：`shell: false` 只约束 Node，`cmd.exe` 仍会重新解析命令行——参数里的 `&`/`|`/`>` 会被当成分隔符（实测 `cmd.exe /d /c echo a&ver` 会执行 `ver`），而 `gh.js` 的 slug 闸只挡 `/` 与空白。这条路径目前**不是**注入安全的，已另立 #504 跟踪；本条不含任何安全承诺。
+
+**依据**:契约改动来自 `64cd7bb`（#480）；Windows 下 `gh` 启动与测试脚手架来自 `025994c`（提交主题属 inventory #499，dev-flow 的改动同批带入，对应 #498）。#502 只负责发版与记录。
 
 **验证**:`packages/dev-flow` 全套 268 条通过（0 失败，5 条因无宿主运行时跳过）；`scripts/check-bundle-versions.mjs` 不再报基线未升版。
 
 ### dsh-deep-ptc-mode 1.19.30 — README 版本字样与包版本重新对齐(#502)
 
-**问题**:两个 README 的版本行与 `plugin_manager` 安装片段停在 1.19.28，包已是 1.19.29——安装片段因此指向一个不存在的版本号，`docs-contract` 的版本契约恒红。
+**问题**:两个 README 的版本行与 `plugin_manager` 安装片段停在 1.19.28，正文的「当前版本」段又停在 1.19.1（落后 8 个 minor），包已是 1.19.29——安装片段指向一个**已发布但落后**的版本（1.19.28 有 tag，不是不存在的版本），`docs-contract` 的版本契约恒红。
 
-**修法**:`README.md` / `README.zh.md` 的版本行与安装片段改为 1.19.30，并一并把包版本从 1.19.29 推进到 1.19.30（README 在 `files` 里，改了就要升版）。
+**修法**:`README.md` / `README.zh.md` 的版本行、安装片段与正文「当前版本」段（中文 3 处、英文 2 处）统一改为 1.19.30，并一并把包版本从 1.19.29 推进到 1.19.30（README 在 `files` 里，改了就要升版）。#502 只负责发版与记录。
 
 **验证**:`test/docs-contract.test.mjs` 的「the deep-ptc READMEs state the version the package actually has」转绿；`scripts/check-bundle-versions.mjs` 对该包不再报基线未升版。
 
