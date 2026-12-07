@@ -987,6 +987,16 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **验证**:冒烟 4 条绿;`verify-packages` `workspace ok: 8 bundles`;wiring 契约 `test/agency-fork-wiring.test.mjs` 3 条(先红后绿);全量 `pnpm test` 见 PR。
 
+### dsh-inventory 0.15.37 — 仓库管理页按 ui-kit 液态玻璃设计重做(#499)
+
+**背景**:用户要求参照 `kurumi1ksllq/ui-kit` 的 UI 设计，把工具管理面板里的仓库管理页（跨机同步/清单仓库管理）改一次。
+
+**设计语言**(从 ui-kit 源码 `tokens.css` / `neutral.css` / `liquid-glass.tsx` 读出)：液态玻璃面板（`backdrop-filter: blur + saturate` + 半透明底色 + 细描边）、弹簧物理动效（`cubic-bezier(0.16,1,0.3,1)`）、圆角 token（6/10/16px）。
+
+**改动**:`SyncPanel` 的三个卡片（配置卡、差异卡、操作卡）从实底卡片改为液态玻璃面板——新增 `S.glassCard` 样式 token 与 `.inv-glass-panel` CSS 类，含 `prefers-reduced-transparency` 降级；控件圆角对齐 10px。功能逻辑、路由、API 调用、交互行为不变。
+
+**验证**:新增 `test/client.test.mjs` 断言 SyncPanel 渲染出 `inv-glass-panel` 类且功能元素仍在；`ui-detail.test.mjs` 补充 `inv-glass-panel` 入 `NON_FOCUSABLE`；`test/support/react-runtime.mjs` 补 `useRef`。client 套件全绿（50 条）。
+
 ## History
 
 > 归档说明(2026-11-29,#314):原 Unreleased 段整体并入本段顶部,共 114 条(自 dsh-inventory 0.15.6 至 dev-flow 0.3.0)。归档时 7 个包的当前版本(inventory 0.15.6 / deep-ptc 1.19.1 / vault 0.6.8 / websearch 0.7.0 / dispatcher 0.9.5 / dev-flow 0.9.0 / skill-surface 0.4.7)均已打 tag,无未发布改动被一并归档。

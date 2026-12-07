@@ -48,6 +48,7 @@ const NON_FOCUSABLE = new Set([
   'inv-chev',
   'inv-provider-fill',
   'inv-nav-title',
+  'inv-glass-panel',
   // The search shell is not focusable; the input inside it draws the ring.
   'inv-search-wrap',
 ])
