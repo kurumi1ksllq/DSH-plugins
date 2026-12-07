@@ -1,12 +1,12 @@
 {
   "issue": 499,
   "grade": "standard",
-  "stage": "ci",
-  "updatedAt": "2026-12-07T00:54:00+08:00",
+  "stage": "merge",
+  "updatedAt": "2026-12-07T01:23:00+08:00",
   "tickets": [
     { "id": 1, "title": "SyncPanel 玻璃面板样式实现", "state": "done" }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
+  "ci": { "run": 1, "max": 2, "status": "red" },
+  "review": { "state": "done", "axes": 2 },
   "merge": { "authorized": false }
 }

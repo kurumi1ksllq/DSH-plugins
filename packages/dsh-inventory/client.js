@@ -750,7 +750,11 @@ window.__ModuleLoader__.load({
     }
 
     const FONT_MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Consolas, "Cascadia Mono", Menlo, monospace'
-    const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
+    // issue 499: align with ui-kit's spring-physics curve. The previous
+    // cubic-bezier(0.32, 0.72, 0, 1) was a standard ease-out; the ui-kit curve
+    // cubic-bezier(0.16, 1, 0.3, 1) has a slightly more pronounced finish that
+    // reads as spring-like on transitions and press feedback.
+    const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
     const T = {
       large: { fontSize: '28px', fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.02em', margin: 0, textWrap: 'balance' },
@@ -1374,7 +1378,7 @@ window.__ModuleLoader__.load({
 
 /* Liquid glass panels (issue 499) -----------------------------------------
    The inline glassCard style already sets backdrop-filter and the tinted
-   background. This class adds the spring-physics entrance and the
+   background. This class adds the spring-physics transition and the
    prefers-reduced-transparency fallback so the frosted surface degrades to
    a solid card when the OS asks for it. */
 .inv-glass-panel {
