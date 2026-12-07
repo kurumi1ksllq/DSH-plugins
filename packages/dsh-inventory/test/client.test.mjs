@@ -502,9 +502,13 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
  */
 function assertGlassSurface(card) {
   const style = card.props?.style ?? {}
-  const filter = String(style.backdropFilter ?? '')
-  assert.match(filter, /blur/, 'glass must keep backdrop-filter blur (works when content scrolls behind)')
-  assert.match(filter, /saturate/, 'glass must keep backdrop-filter saturate')
+  // #500 follow-up: the glass must NOT lean on backdrop-filter. On a flat panel
+  // background it blurs nothing, while `saturate(180%)` pushed the buttons and
+  // badges inside the card into glowy oversaturated edges. The pane has to read
+  // from its own surface only, so its absence is asserted here — putting it
+  // back turns this red.
+  assert.equal(style.backdropFilter, undefined, 'glass must not use backdrop-filter (it glows child edges and blurs nothing here)')
+  assert.equal(style.WebkitBackdropFilter, undefined, 'glass must not use -webkit-backdrop-filter')
   const background = String(style.background ?? '')
   assert.match(background, /linear-gradient/, 'glass must carry a vertical gradient so the surface reads on a flat background')
   assert.match(String(style.border ?? ''), /1px/, 'glass must have a 1px border')

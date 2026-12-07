@@ -952,8 +952,12 @@ window.__ModuleLoader__.load({
         borderRadius: '16px',
         background: 'linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 2%, var(--dsw-alias-bg-base, #fff)) 0%, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, var(--dsw-alias-bg-base, #fff)) 100%)',
         border: '1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 13%, transparent)',
-        backdropFilter: 'blur(24px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+        // No backdrop-filter on purpose (#500). On a flat panel background it
+        // has nothing to blur, and `saturate(180%)` pushed every button and
+        // badge inside the card into oversaturated colours; the extra
+        // compositing layer also produced a faint halo on half-transparent
+        // child edges. The pane reads as glass from its own gradient, border,
+        // inset highlight and shadow — none of which need a backdrop.
         overflow: 'hidden',
         flexShrink: 0,
         boxShadow: [
@@ -1398,20 +1402,20 @@ window.__ModuleLoader__.load({
 @keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .inv-chev { display: inline-flex; }
 
-/* Liquid glass panels (issue 499) -----------------------------------------
-   The inline glassCard style already sets backdrop-filter and the tinted
-   background. This class adds the spring-physics transition and the
-   prefers-reduced-transparency fallback so the frosted surface degrades to
-   a solid card when the OS asks for it. */
+/* Liquid glass panels (issue 499/500) -------------------------------------
+   The surface itself lives inline on every card (gradient, border, inset
+   highlight, drop shadow). There is deliberately no backdrop-filter — on a
+   flat panel background it blurs nothing, and saturate() plus the extra
+   compositing layer made buttons and badges glow along their edges.
+   This class only carries the spring transition. */
 .inv-glass-panel {
   transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
               background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @media (prefers-reduced-transparency: reduce) {
   .inv-glass-panel {
+    /* Accessibility: drop the translucency and show a plain surface. */
     background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,0.03)) !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 }
 
