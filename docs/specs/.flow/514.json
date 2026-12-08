@@ -1,13 +1,13 @@
 {
   "issue": 514,
   "grade": "standard",
-  "stage": "ci",
-  "updatedAt": "2026-12-08T16:10:00+08:00",
+  "stage": "review",
+  "updatedAt": "2026-12-08T16:20:00+08:00",
   "tickets": [
     { "id": 1, "title": "agency 三段注册方式：ctx.inject → ctx.effect 直接注册", "state": "done" },
     { "id": 2, "title": "task-dispatcher 措辞：消除「唯一通路」冲突，承认专家优先", "state": "done" }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
+  "ci": { "run": 1, "max": 2, "status": "green" },
+  "review": { "state": "running", "axes": 2 },
   "merge": { "authorized": false }
 }

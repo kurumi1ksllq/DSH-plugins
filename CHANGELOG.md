@@ -1105,7 +1105,7 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **问题**:`agency:discipline`/`agency:experts`/`agency:teams` 三段此前经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 注册。`ctx.inject` 创建的 fiber 销毁时，其 `scope.effect` 注册的 section 的 disposer 绑在 fiber 上，一并被移除，落得"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而从不自动把任务分配给 Agency 专家。task-dispatcher 用 `context()` 注册，不受此影响，所以只有它的段落渲染了。
 
-**修法**:三段改为 `ctx.effect(() => ctx.systemPrompt.section(...))` 直接注册，与 `dsh-persona` / `dsh-deep-ptc-mode` 同款；section 生命周期与插件自身一致，不再因 fiber 销毁而丢失。`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。
+**修法**:三段改为 `ctx.effect(() => ctx.systemPrompt.section(...))` 直接注册，与宿主 `dsh-persona` 同款（`dsh-persona/lib/index.js:36`）；section 生命周期与插件自身一致，不再因 fiber 销毁而丢失。（注：`dsh-deep-ptc-mode` 的纪律段仍用 `ctx.inject` 包裹，不是同款；它是否同样受影响本次未验证。）`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。
 
 **验证**:`test/prompt-sections.test.mjs` 的注册方式结构契约从 `ctx.inject` 改为 `ctx.effect`（先红后绿，红时失败为 `section agency:discipline must be registered inside ctx.effect`）；agency 全套 8/8 通过。
 

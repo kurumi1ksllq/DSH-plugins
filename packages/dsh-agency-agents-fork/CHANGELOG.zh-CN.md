@@ -2,7 +2,7 @@
 
 ## [1.4.4] - 2026-12-08
 
-- **修复：三段提示词未渲染（issue-514）**：`agency:discipline`/`agency:experts`/`agency:teams` 三段此前经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 注册。`ctx.inject` 创建的 fiber 销毁时，其 `scope.effect` 注册的 section 的 disposer 绑在 fiber 上，一并被移除，导致"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而从不自动把任务分配给 Agency 专家。三段改为 `ctx.effect(() => ctx.systemPrompt.section(...))` 直接注册，与 dsh-persona / dsh-deep-ptc-mode 同款，section 生命周期与插件一致，不再因 fiber 销毁而丢失；`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。`test/prompt-sections.test.mjs` 的注册方式结构契约从 `ctx.inject` 改为 `ctx.effect`（先红后绿）。
+- **修复：三段提示词未渲染（issue-514）**：`agency:discipline`/`agency:experts`/`agency:teams` 三段此前经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 注册。`ctx.inject` 创建的 fiber 销毁时，其 `scope.effect` 注册的 section 的 disposer 绑在 fiber 上，一并被移除，导致"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而从不自动把任务分配给 Agency 专家。三段改为 `ctx.effect(() => ctx.systemPrompt.section(...))` 直接注册，与宿主 `dsh-persona` 同款（`dsh-persona/lib/index.js:36`）；section 生命周期与插件自身一致，不再因 fiber 销毁而丢失。（注：`dsh-deep-ptc-mode` 的纪律段仍用 `ctx.inject` 包裹，不是同款；它是否同样受影响本次未验证。）`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。`test/prompt-sections.test.mjs` 的注册方式结构契约从 `ctx.inject` 改为 `ctx.effect`（先红后绿）。
 
 ## [1.4.2] - 2026-12-02
 

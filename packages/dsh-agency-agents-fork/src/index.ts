@@ -1539,9 +1539,11 @@ ctx.tools.register(localizeTeamTool(defineTool({ name: 'summon_expert_team', des
   // issue-514:三段提示词改为 ctx.effect 直接注册到 ctx.systemPrompt.section。
   // ctx.inject 创建的 fiber 销毁时，其 scope.effect 注册的 section 一并被移除
   // （section 的 disposer 绑在 fiber 上），导致"工具在场、三段全无"。
-  // ctx.effect 注册的 section 绑在插件自身 context 上，与 dsh-persona /
-  // deep-ptc-mode 同款，生命周期与插件一致。systemPrompt 已在 inject 声明中，
-  // apply 执行时 ctx.systemPrompt 保证可用。
+  // ctx.effect 注册的 section 绑在插件自身 context 上，与宿主 dsh-persona 同款
+  // （dsh-persona/lib/index.js:36 也是 ctx.effect(() => ctx.systemPrompt.section(...))）。
+  // 注：dsh-deep-ptc-mode 的纪律段仍用 ctx.inject 包裹，不是同款；它的段落是否
+  // 同样受影响，本次未验证，已记入 docs/specs/issue-514-agency-sections-registration.md。
+  // systemPrompt 已在 inject 声明中，apply 执行时 ctx.systemPrompt 保证可用。
   const agencyTeamsSection = { name: 'agency:teams', order: 118, text: context => {
         const agent = (context as {
             agent?: {

@@ -1,17 +1,19 @@
-// Contract: agency-agents 的三段提示词必须通过 ctx.inject 惰性注册，且纪律段
-// 声明 summon_expert 对 delegate_role 的优先级。
+// Contract: agency-agents 的三段提示词必须以 `ctx.effect(() => ctx.systemPrompt.section(...))`
+// 直接注册（不经 `ctx.inject` 包裹），且纪律段声明 summon_expert 对 delegate_role 的优先级。
 //
-// 背景（issue-391）：fork 的三段原先在 apply 期对 systemPrompt 的 section 方法
-// 直接调用；systemPrompt 服务未就绪时该调用抛 TypeError，落得"工具在场、三段全无"。
-// 修复方式与 dispatcher/deep-ptc 同款：三段经 ctx.inject 惰性注册。
+// 来龙去脉：
+//   issue-391 —— 三段原为 apply 期裸调 `systemPrompt.section()`；服务未就绪时抛
+//     TypeError，落得"工具在场、三段全无"。当时改用 ctx.inject 惰性注册。
+//   issue-514 —— ctx.inject 创建的 fiber 销毁时，其 scope.effect 注册的 section 的
+//     disposer 绑在 fiber 上，一并被移除，症状与 issue-391 相同。现改为 ctx.effect
+//     直接注册（与宿主 dsh-persona 同款），section 生命周期与插件自身一致。
 //
-// 本测试锁两件事：
-//  1. shipped artifact（lib chunk）与源码的纪律段逐条一致——宿主运行时装的是 lib，
-//     源码审计看的是 src，两份文本一旦漂移即静默失效；
-//  2. 优先级条款（summon_expert 先于 delegate_role）在两端存在。
+// 本测试覆盖什么：源码与构建产物里三段的**注册形态**（锚定各自 disposer label）。
+// 本测试不覆盖什么：运行时是否真的渲染进系统提示词——lib 的依赖链不在本仓测试
+// 环境内，无法 import 做行为级验证。宿主侧 `ctx.get('systemPrompt')` 的时序由
+// `export const inject` 声明保证，属于宿主任职，不由本测试断言。
 //
-// 注：lib 依赖链不在本仓测试环境内，无法 import 行为级验证；此处的结构契约是
-// 当前环境可复核的最强形态。计数类断言被刻意避免（仓库硬规则禁断言调用次数）。
+// 注：计数类断言被刻意避免（仓库硬规则禁断言调用次数）。
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -81,31 +83,9 @@ for (const file of chunkFiles()) {
   const chunk = readFileSync(file, 'utf8')
   test(`shipped chunk ${file.split(/[\\/]/).pop()} 经 ctx.effect 直接注册三段（结构契约）`, () => {
     // 每个三段注册点：ctx.effect 调用内经 ctx.systemPrompt.section 注册对应段名。
-    // 引号无关，不计数——只要求三个段名各有其注册。
-    // issue-514: ctx.inject 创建的 fiber 销毁时，其 scope.effect 注册的 section
-    // 一并被移除（section 的 disposer 绑在 fiber 上），导致"工具在场、三段全无"。
-    // 改用 ctx.effect 直接注册，section 的 disposer 绑在插件自身 context 上，
-    // 与 dsh-persona / deep-ptc-mode 同款。
-    for (const name of ['agency:discipline', 'agency:experts', 'agency:teams']) {
-      const at = chunk.indexOf(`name: "${name}"`)
-      assert.ok(at >= 0, `chunk must register section ${name}`)
-      const before = chunk.slice(Math.max(0, at - 800), at)
-      assert.match(
-        before,
-        /ctx\.effect\(/,
-        `section ${name} must be registered inside ctx.effect`,
-      )
-      assert.match(
-        before,
-        /ctx\.systemPrompt\.section\(/,
-        `section ${name} must be registered via ctx.systemPrompt.section`,
-      )
-    }
-    assert.equal(
-      (chunk.match(/ctx\.inject\(\[['"]systemPrompt['"]\]/g) ?? []).length,
-      0,
-      'shipped chunk must not register the three sections through ctx.inject (issue-514: fiber disposal drops them)',
-    )
+    // 锚定该段自己的 disposer label（'agency:section:<kind>'）而不是取字符窗口：
+    // 窗口里落进无关的 ctx.effect 会让"改回 ctx.inject"仍然变绿（#514 轴1 P1）。
+    assertSectionsRegisteredViaEffect(chunk, 'lib/src-*.js')
   })
 
   test(`shipped chunk ${file.split(/[\\/]/).pop()} 纪律段声明专家优先级`, () => {
@@ -121,6 +101,55 @@ for (const file of chunkFiles()) {
     )
   })
 }
+
+/**
+ * 断言三段各自以 `ctx.effect(() => ctx.systemPrompt.section(...), 'agency:section:...')`
+ * 的形式注册，且不出现 `ctx.inject(['systemPrompt'], ...)` 包裹。
+ *
+ * 锚点是 disposer label：三段各自唯一，与相邻无关 `ctx.effect` 调用无法混淆。
+ * 不做"出现次数为 0"的断言（仓库硬规则禁次数断言）；改为逐段验证注册形态。
+ * @param {string} text - 源码或构建产物全文
+ * @param {string} label - 断言消息里用的文件标识
+ */
+function assertSectionsRegisteredViaEffect(text, label) {
+  const kinds = ['discipline', 'experts', 'teams']
+  for (const kind of kinds) {
+    const sectionName = `agency:${kind}`
+    const disposerLabel = `agency:section:${kind}`
+    // 只看该段自己的注册语句：从 disposer label 往回取一次 `ctx.effect(...)` 调用。
+    const at = text.indexOf(`'${disposerLabel}'`) >= 0
+      ? text.indexOf(`'${disposerLabel}'`)
+      : text.indexOf(`"${disposerLabel}"`)
+    assert.ok(at >= 0, `${label}: section ${sectionName} must register with disposer label ${disposerLabel}`)
+    const callStart = text.lastIndexOf('ctx.effect(', at)
+    assert.ok(callStart >= 0, `${label}: ${disposerLabel} must sit inside a ctx.effect call`)
+    const registered = text.slice(callStart, at)
+    assert.match(
+      registered,
+      /ctx\.effect\(\s*\(\)\s*=>\s*ctx\.systemPrompt\.section\(/,
+      `${label}: ${sectionName} must be registered as ctx.effect(() => ctx.systemPrompt.section(...))`,
+    )
+    // 段名可以内联成对象字面量，也可以先定义成 `agency<Kind>Section` 变量。
+    const camelKind = kind[0].toUpperCase() + kind.slice(1)
+    const namesThisSection = registered.includes(`agency${camelKind}Section`)
+      || new RegExp(`name:\\s*["']${sectionName}["']`).test(registered)
+    assert.ok(
+      namesThisSection,
+      `${label}: that ctx.effect call must register ${sectionName} (inline name or agency${camelKind}Section)`,
+    )
+    assert.doesNotMatch(
+      registered,
+      /ctx\.inject\(/,
+      `${label}: ${sectionName} must not be wrapped in ctx.inject (issue-514: fiber disposal drops the section)`,
+    )
+  }
+}
+
+test('src/index.ts 与 shipped chunk 同形态：三段均经 ctx.effect 直接注册', () => {
+  // src 是维护者读的那份，lib 是宿主实际加载的那份；两份形态必须一致，
+  // 否则重建产物时改动会被悄悄还原（#514 轴2）。
+  assertSectionsRegisteredViaEffect(readFileSync(join(PKG, 'src', 'index.ts'), 'utf8'), 'src/index.ts')
+})
 
 test('src 纪律段声明专家优先级', () => {
   assert.ok(srcDiscipline.includes('summon_expert'), 'must mention summon_expert')

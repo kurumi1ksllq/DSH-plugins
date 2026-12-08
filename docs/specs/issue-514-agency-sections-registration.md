@@ -47,4 +47,40 @@ review 类角色委派（`delegate_role`），从不调用 `summon_expert`/`summ
 
 ## 变更
 
-（实现中发现的调整在此记录）
+双轴 review 后按发现调整（每条含理由）：
+
+1. **测试改为锚定 disposer label**（轴1 P1、轴2 P1 共识）：原 `prompt-sections.test.mjs`
+   用「往前 800 字符窗口命中 `ctx.effect(`」+「`ctx.inject` 出现次数为 0」两条断言。
+   前者会被窗口内无关的 `ctx.effect`（`src/index.ts` 同文件里还有 5 处）蒙混，反向验证
+   不成立；后者是次数断言，违反仓库硬规则。改为锚定各段唯一的 disposer label
+   （`'agency:section:<kind>'`）并逐段验证注册形态，同时把 `src/index.ts` 纳入同一契约。
+   反向验证已实测：把 `discipline` 改回 `ctx.inject` 包裹时，测试报
+   `agency:discipline must not be wrapped in ctx.inject` 并变红。
+
+2. **删掉「与 deep-ptc-mode 同款」的比喻**（轴2 P2，有源码证据）：
+   `dsh-deep-ptc-mode/lib/governor-apply.mjs:823-830` 仍用 `ctx.inject`，与本次改动不是
+   同款。注释与三份 CHANGELOG 改为只援引 `dsh-persona`（`dsh-persona/lib/index.js:36`
+   确为 `ctx.effect(() => ctx.systemPrompt.section(...))`）。
+
+3. **措辞测试统一 zh/en 口径**（轴2 P1）：原断言 zh 用 `summon_expert|Agency 专家`、
+   en 用 `expert summoning`，两 locale 判定不同，只改一侧仍会绿。改为两 locale 同一组
+   判定（工具名 `summon_expert` + 优先级动词 zh `优先` / en `prefer`），并收窄到含
+   `delegate_role` 的那一条 bullet。
+
+4. **测试文件头重写**（轴1 P3、轴2 P2）：原文仍宣称「必须经 ctx.inject 惰性注册」，
+   与实现相反。改为记录 issue-391 → issue-514 的来龙去脉，并写明本测试**不覆盖**运行时
+   渲染（lib 依赖链不在本仓测试环境）。
+
+5. **措辞改动是边界内的措辞软化**（轴1 P2 部分采纳）：轴1 指出「若本会话挂有 Agency
+   专家目录」是新增的模型侧探测要求。这里不降级：判定依据只有 `summon_expert` 是否在
+   工具列表里，模型无需额外探测即可从自身工具表判断；且这正是消除冲突所需的措辞。
+   但已在措辞里明确分支关系，并在 `role-routing.test.mjs` 用同一 bullet 收窄断言。
+
+### 已知未验证项
+
+- `dsh-task-dispatcher`、`dsh-task-graph`、`dsh-deep-ptc-mode` 三处仍用
+  `ctx.inject(['systemPrompt'], scope => scope.effect(...))` 注册段落。本 issue 只处理
+  agency 一段，**未验证**这三处是否同样丢段（其段落此前被观测为正常渲染，与「fiber 销毁
+  即丢段」的假设并存，说明销毁条件可能与本会话的具体路径相关）。如需确认，另开 issue。
+- 运行时是否真的渲染进系统提示词：需重启宿主后由实际会话观测，不在本仓测试环境覆盖。
+
