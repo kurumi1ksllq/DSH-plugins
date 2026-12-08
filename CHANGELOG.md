@@ -11,7 +11,7 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 97 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 100 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
 ### dsh-ecc-skills 0.6.3 — 登记为 DSH-plugins 第九个 bundle(#392)
 
@@ -1071,6 +1071,18 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 
 **验证**:`packages/dsh-task-graph` 全套测试通过；`scripts/check-bundle-versions.mjs` 不再报基线未升版。
 
+### dev-flow 0.9.2 — cmd.exe 启动器对 cmd 元字符 fail-closed + slug 闸收紧(#504)
+
+**问题**:`lib-git-status/run.js` 为让 `.cmd`/`.bat` 版的 `gh` 在 Windows 上可 spawn，改用 `cmd.exe /d /c gh ...args` 启动。`shell: false` 只约束 Node 的参数拼接，`cmd.exe` 自己会重新解析命令行，`&`/`|`/`>`/`^` 在其中是命令分隔符。`gh.js` 的 slug 闸 `^[^/\s]+/[^/\s]+$` 只挡 `/` 与空白，`&`/`|`/`>` 全部放行——而 slug 来自 workspace 的 git remote（`owner/repo`），参数可被拼接出第二条命令。
+
+**修法一（fail-closed）**:`run.js` 新增 `CMD_METACHARACTERS`（`&|<>^()%!"`）检测；当走 `cmd.exe` 启动器时，若 `file` 或任一 `args` 含元字符，直接拒绝启动（resolve null），不进入 `cmd.exe`。产品自身的 gh/git 参数（flags、`--repo owner/repo`、JSON 字段列表）都不含这些字符，只挡注入形态。
+
+**修法二（slug 闸收紧）**:`gh.js` 的 `repoArgs` 字符类从 `[^/\s]` 收紧为 `[\w.-]`，只放行真实 `owner/repo` 携带的字符，挡掉所有 cmd 元字符。
+
+**依据**:修复在分支 `issue-504-cmd-arg-injection`；`run.js` 的 fail-closed 与 `gh.js` 的 slug 闸是两个独立的闸，各配反向验证测试（去掉修复即变红）。
+
+**验证**:`packages/dev-flow` 全套测试通过；`review-p1.test.mjs` 新增 Windows fail-closed 测试、`gh-repo-arg.test.mjs` 新增 slug 元字符测试；`scripts/check-bundle-versions.mjs` 不再报 dev-flow 基线未升版。
+
 ### dev-flow 0.9.1 — credential 引用降级为条件性 + Windows 下 gh 启动修正(#502)
 
 **修法一（契约）**:`FLOW.md` 与 `lib/contract.mjs` 里的前置自检从「先查凭据保险库」改为「**若 credential 工具可用**，先查凭据保险库」——契约不再假设 vault 插件一定在场；没装 vault 的环境里，原文会把 agent 指向一个不存在的工具。
@@ -1088,6 +1100,22 @@ getter 抛错正是"next() 之后失败"的真实形态；pre-step 一条为回�
 **修法**:`README.md` / `README.zh.md` 的版本行、安装片段与正文「当前版本」段（中文 3 处、英文 2 处）统一改为 1.19.30，并一并把包版本从 1.19.29 推进到 1.19.30（README 在 `files` 里，改了就要升版）。#502 只负责发版与记录。
 
 **验证**:`test/docs-contract.test.mjs` 的「the deep-ptc READMEs state the version the package actually has」转绿；`scripts/check-bundle-versions.mjs` 对该包不再报基线未升版。
+
+### @michengai/dsh-agency-agents-fork 1.4.4 — 三段提示词改 ctx.effect 直接注册(#514)
+
+**问题**:`agency:discipline`/`agency:experts`/`agency:teams` 三段此前经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 注册。`ctx.inject` 创建的 fiber 销毁时，其 `scope.effect` 注册的 section 的 disposer 绑在 fiber 上，一并被移除，落得"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而从不自动把任务分配给 Agency 专家。task-dispatcher 用 `context()` 注册，不受此影响，所以只有它的段落渲染了。
+
+**修法**:三段改为 `ctx.effect(() => ctx.systemPrompt.section(...))` 直接注册，与宿主 `dsh-persona` 同款（`dsh-persona/lib/index.js:36`）；section 生命周期与插件自身一致，不再因 fiber 销毁而丢失。（注：`dsh-deep-ptc-mode` 的纪律段仍用 `ctx.inject` 包裹，不是同款；它是否同样受影响本次未验证。）`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。
+
+**验证**:`test/prompt-sections.test.mjs` 的注册方式结构契约从 `ctx.inject` 改为 `ctx.effect`（先红后绿，红时失败为 `section agency:discipline must be registered inside ctx.effect`）；agency 全套 8/8 通过。
+
+### dsh-task-dispatcher 0.9.6 — 委派措辞不再声称「唯一通路」(#514)
+
+**问题**:delegation-text 的「角色化委派是给子 agent 换专才视角的**唯一通路**」与本会话 agency 纪律段要求「领域专才**优先 `summon_expert`**」冲突。两段指令冲突时，模型倾向跟随更强势的「唯一通路」措辞，这是"专家从不被自动召唤、只走 review 角色委派"现象的第二个成因。
+
+**修法**:措辞改为「通路之一」，并明确「若本会话挂有 Agency 专家目录（`summon_expert`/`summon_experts` 在场），领域专才优先走专家召唤」；`delegate_role` 的适用场景收窄为没有对应专家、需要继承当前会话完整工具组合、或任务明确要求通用角色视角。zh/en 同构同改。
+
+**验证**:`role-routing.test.mjs` 新增措辞契约（先红后绿，红时失败为 `the text must not claim role delegation is the only specialist route`）；dispatcher 全套 76/76 通过。
 
 ## History
 

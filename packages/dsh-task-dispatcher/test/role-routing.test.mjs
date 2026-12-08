@@ -94,3 +94,34 @@ test('the repo front page does not advertise the removed agent_preset path', asy
   const readme = await readFile(join(ROOT, 'README.md'), 'utf8')
   assert.doesNotMatch(readme, /agent_preset/, 'the front page must not name the removed argument')
 })
+
+test('the delegation text does not claim role delegation is the only specialist route (issue-514)', () => {
+  // issue-514: agency-agents 的纪律段声明"需要具体领域专才时优先 summon_expert"，
+  // 而本段曾声称"角色化委派是唯一通路"。两段冲突时模型倾向跟随更强势的"唯一通路"，
+  // 导致专家从不被自动召唤。本测试锁定：本段不得声称"唯一通路"，且必须承认
+  // Agency 专家在场时领域专才优先走专家召唤。
+  //
+  // 断言口径：zh 与 en 用同一组判定（工具名 + 优先级动词），避免"只改一侧
+  // locale 仍然变绿"（#514 轴2）。每条断言都收窄到含 delegate_role 的那一条
+  // bullet，不被其他段落的同名措辞误放。
+  const priorityWord = { zh: /优先/, en: /prefer/i }
+  for (const locale of ['zh', 'en']) {
+    const text = renderDelegationText(locale)
+    assert.doesNotMatch(
+      text,
+      /唯一通路|only way to give/i,
+      locale + ': the text must not claim role delegation is the only specialist route',
+    )
+    const bullet = text.split('\n').find((line) => line.startsWith('- ') && line.includes('delegate_role'))
+    assert.ok(bullet, locale + ': the role bullet must exist')
+    assert.ok(
+      bullet.includes('summon_expert'),
+      locale + ': the role bullet must name summon_expert as the preferred route for domain specialists',
+    )
+    assert.match(
+      bullet,
+      priorityWord[locale],
+      locale + ': the role bullet must state that preference explicitly, not merely mention the tool',
+    )
+  }
+})
