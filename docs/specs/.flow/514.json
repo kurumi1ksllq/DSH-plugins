@@ -1,8 +1,8 @@
 {
   "issue": 514,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-12-08T02:30:00+08:00",
+  "stage": "ci",
+  "updatedAt": "2026-12-08T16:10:00+08:00",
   "tickets": [
     { "id": 1, "title": "agency 三段注册方式：ctx.inject → ctx.effect 直接注册", "state": "done" },
     { "id": 2, "title": "task-dispatcher 措辞：消除「唯一通路」冲突，承认专家优先", "state": "done" }
