@@ -79,28 +79,32 @@ test('纪律段逐条一致：src 与 shipped lib chunk 是同一份文本', () 
 
 for (const file of chunkFiles()) {
   const chunk = readFileSync(file, 'utf8')
-  test(`shipped chunk ${file.split(/[\\/]/).pop()} 经 inject 注册三段（结构契约）`, () => {
-    // 每个三段注册点：ctx.inject 调用内经 scope.systemPrompt.section 注册对应段名。
+  test(`shipped chunk ${file.split(/[\\/]/).pop()} 经 ctx.effect 直接注册三段（结构契约）`, () => {
+    // 每个三段注册点：ctx.effect 调用内经 ctx.systemPrompt.section 注册对应段名。
     // 引号无关，不计数——只要求三个段名各有其注册。
+    // issue-514: ctx.inject 创建的 fiber 销毁时，其 scope.effect 注册的 section
+    // 一并被移除（section 的 disposer 绑在 fiber 上），导致"工具在场、三段全无"。
+    // 改用 ctx.effect 直接注册，section 的 disposer 绑在插件自身 context 上，
+    // 与 dsh-persona / deep-ptc-mode 同款。
     for (const name of ['agency:discipline', 'agency:experts', 'agency:teams']) {
       const at = chunk.indexOf(`name: "${name}"`)
       assert.ok(at >= 0, `chunk must register section ${name}`)
       const before = chunk.slice(Math.max(0, at - 800), at)
       assert.match(
         before,
-        /ctx\.inject\(\[['"]systemPrompt['"]\]/,
-        `section ${name} must be registered inside a ctx.inject(["systemPrompt"]) wrap`,
+        /ctx\.effect\(/,
+        `section ${name} must be registered inside ctx.effect`,
       )
       assert.match(
         before,
-        /scope\.systemPrompt\.section\(/,
-        `section ${name} must be registered via scope.systemPrompt.section`,
+        /ctx\.systemPrompt\.section\(/,
+        `section ${name} must be registered via ctx.systemPrompt.section`,
       )
     }
     assert.equal(
-      (chunk.match(/ctx\.systemPrompt\.section\(/g) ?? []).length,
+      (chunk.match(/ctx\.inject\(\[['"]systemPrompt['"]\]/g) ?? []).length,
       0,
-      'shipped chunk must not call systemPrompt.section directly off ctx (the issue-391 defect shape)',
+      'shipped chunk must not register the three sections through ctx.inject (issue-514: fiber disposal drops them)',
     )
   })
 

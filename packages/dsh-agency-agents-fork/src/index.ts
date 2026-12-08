@@ -1536,9 +1536,12 @@ ctx.tools.register(localizeTeamTool(defineTool({ name: 'summon_expert_team', des
     },
     execute: (_args, exec) => openCreationEditor('team', exec),
   }))
-  // issue-391:三段提示词统一走 ctx.inject 惰性注册。直接对 systemPrompt 的
-  // section() 方法裸调,在服务未就绪时会在工具注册完成后抛 TypeError(工具在场、段落全无),
-  // 与 dispatcher/deep-ptc 的注入段同款注册方式。
+  // issue-514:三段提示词改为 ctx.effect 直接注册到 ctx.systemPrompt.section。
+  // ctx.inject 创建的 fiber 销毁时，其 scope.effect 注册的 section 一并被移除
+  // （section 的 disposer 绑在 fiber 上），导致"工具在场、三段全无"。
+  // ctx.effect 注册的 section 绑在插件自身 context 上，与 dsh-persona /
+  // deep-ptc-mode 同款，生命周期与插件一致。systemPrompt 已在 inject 声明中，
+  // apply 执行时 ctx.systemPrompt 保证可用。
   const agencyTeamsSection = { name: 'agency:teams', order: 118, text: context => {
         const agent = (context as {
             agent?: {
@@ -1559,9 +1562,7 @@ ctx.tools.register(localizeTeamTool(defineTool({ name: 'summon_expert_team', des
             + modelGuide;
     },
   }
-  ctx.inject(['systemPrompt'], (scope) => {
-    scope.effect(() => scope.systemPrompt.section(agencyTeamsSection), 'agency:section:teams')
-  })
+  ctx.effect(() => ctx.systemPrompt.section(agencyTeamsSection), 'agency:section:teams')
   const agencyDisciplineSection = {
     name: 'agency:discipline',
     order: 116,
@@ -1572,9 +1573,7 @@ ctx.tools.register(localizeTeamTool(defineTool({ name: 'summon_expert_team', des
       return DISCIPLINE_SECTION
     },
   }
-  ctx.inject(['systemPrompt'], (scope) => {
-    scope.effect(() => scope.systemPrompt.section(agencyDisciplineSection), 'agency:section:discipline')
-  })
+  ctx.effect(() => ctx.systemPrompt.section(agencyDisciplineSection), 'agency:section:discipline')
   const agencyExpertsSection = {
     name: 'agency:experts',
     order: 117,
@@ -1587,7 +1586,5 @@ ctx.tools.register(localizeTeamTool(defineTool({ name: 'summon_expert_team', des
       return '## Agency expert mode\nThe parent session has a roster of domain experts from The Agency (specialists across 22 divisions, individually enable/disable; all are enabled by default, and the user can disable individual experts in the Agency settings tab). A composer selection inserts one enabled expert as a native reference chip; all remaining draft text is that expert\'s task. When the user message already names experts, call summon_expert or summon_experts immediately. Summarize that message into the user goal, constraints, and file paths; do not pass the raw text when it is long. Do not call list_experts, read the project, or do the analysis yourself. Experts read the files and produce the analysis; the parent only synthesizes their results. Call list_experts only when the user did not name an expert. summon_experts runs at most 8 experts; partial results are returned if some fail. A disabled expert cannot be summoned. When calling either tool, pass only a short brief: the user goal, constraints, and file paths. Do not paste source, CSS, HTML, or quoted code into the tool argument; an unescaped quote makes the JSON invalid and no expert starts. Each task must stay within ' + getTaskMaxChars() + ' characters. Experts read the files themselves.\nWhen the user asks to create or customize an expert or team, use propose_custom_expert or propose_expert_team. Present the draft in the user’s language and invite changes or explicit confirmation. Include member names, slugs, assignments and reasons for teams. Do not write draft files or ask users to copy-paste. After explicit confirmation in any language, call the matching open editor tool; its card requires a positive selection and submission. A deliberate preview-link click is also available when the rendered draft includes that link.' + modelGuidance
     },
   }
-  ctx.inject(['systemPrompt'], (scope) => {
-    scope.effect(() => scope.systemPrompt.section(agencyExpertsSection), 'agency:section:experts')
-  })
+  ctx.effect(() => ctx.systemPrompt.section(agencyExpertsSection), 'agency:section:experts')
 }

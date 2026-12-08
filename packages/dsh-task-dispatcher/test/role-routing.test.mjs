@@ -94,3 +94,25 @@ test('the repo front page does not advertise the removed agent_preset path', asy
   const readme = await readFile(join(ROOT, 'README.md'), 'utf8')
   assert.doesNotMatch(readme, /agent_preset/, 'the front page must not name the removed argument')
 })
+
+test('the delegation text does not claim role delegation is the only specialist route (issue-514)', () => {
+  // issue-514: agency-agents 的纪律段声明"需要具体领域专才时优先 summon_expert"，
+  // 而本段曾声称"角色化委派是唯一通路"。两段冲突时模型倾向跟随更强势的"唯一通路"，
+  // 导致专家从不被自动召唤。本测试锁定：本段不得声称"唯一通路"，且必须承认
+  // Agency 专家在场时领域专才优先走专家召唤。
+  for (const locale of ['zh', 'en']) {
+    const text = renderDelegationText(locale)
+    assert.doesNotMatch(
+      text,
+      /唯一通路|only way to give/i,
+      locale + ': the text must not claim role delegation is the only specialist route',
+    )
+    const bullet = text.split('\n').find((line) => line.startsWith('- ') && line.includes('delegate_role'))
+    assert.ok(bullet, locale + ': the role bullet must exist')
+    assert.match(
+      bullet,
+      /summon_expert|Agency 专家|expert summoning/i,
+      locale + ': the role bullet must acknowledge Agency expert summoning as the preferred route for domain specialists',
+    )
+  }
+})
