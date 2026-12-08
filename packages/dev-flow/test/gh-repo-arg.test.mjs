@@ -190,6 +190,29 @@ test('repoArgs refuses a malformed slug, because a wrong --repo is worse than no
   assert.deepEqual(repoArgs('me/repo'), ['--repo', 'me/repo'])
 })
 
+// ---- #504: cmd.exe re-parses the command line ---------------------------
+// On Windows the .cmd/.bat launcher runs `cmd.exe /d /c gh ...args`, and cmd.exe
+// treats `&` `|` `>` `^` as separators, `%` as a second expansion pass, and `"`
+// as a way out of libuv's quoting. The old slug gate `^[^/\s]+/[^/\s]+$` only
+// blocked `/` and whitespace, so a slug carrying one of those reached argv and
+// was read as a second command. The gate is the last point before argv.
+test('repoArgs refuses a slug carrying cmd metacharacters (#504)', () => {
+  for (const slug of ['me/repo&x', 'me|repo', 'me>repo', 'me^repo', 'me/repo"x', 'me/repo%pwn%', 'me/repo(', 'me/repo!']) {
+    assert.deepEqual(repoArgs(slug), [], `${slug} must not reach argv`)
+  }
+  assert.deepEqual(repoArgs('me/repo'), ['--repo', 'me/repo'])
+})
+
+// The gate must not over-reject: GitHub repository names legitimately carry CJK,
+// accented Latin, `~` and `+`. A whitelist like `[\w.-]` silently rejected them,
+// so `repoArgs` returned [] and gh fell back to its own resolution — which fails
+// on a mirror-configured machine and redraws #199 (finished work looks unfinished).
+test('repoArgs keeps a legitimate non-ASCII or punctuation-carrier slug (#504)', () => {
+  for (const slug of ['owner/中文仓库', '用户/repo', 'owner/café', 'owner/repo~tilde', 'owner/repo+plus', 'my_org/my.repo-name']) {
+    assert.deepEqual(repoArgs(slug), ['--repo', slug], `${slug} is a valid repository name`)
+  }
+})
+
 test('forgeRemoteOf prefers upstream over origin, as gh does for a fork clone', () => {
   // gh selects `upstream` when it exists (verified against gh 2.62.0). Naming
   // `origin` unconditionally would point a fork clone at its own fork, where no

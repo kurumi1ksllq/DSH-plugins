@@ -1,0 +1,14 @@
+{
+  "issue": 505,
+  "grade": "trivial",
+  "stage": "merge",
+  "updatedAt": "2026-12-08T17:10:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "补打 dsh-inventory@0.15.37/0.15.38/0.15.39 并推送", "state": "done" },
+    { "id": 2, "title": "check-bundle-versions 规则 5，作用域限定合并线", "state": "done" },
+    { "id": 3, "title": "反向验证测试（含作用域三态与 CI 真实形态）", "state": "done" }
+  ],
+  "ci": { "run": 4, "max": 2, "status": "green" },
+  "review": { "state": "done", "axes": 2 },
+  "merge": { "authorized": false }
+}

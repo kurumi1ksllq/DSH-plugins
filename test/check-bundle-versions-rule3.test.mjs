@@ -81,6 +81,10 @@ function makeWorkspace({ name = 'demo-bundle', version = '1.0.0', manifest = {} 
   writeFileSync(join(dir, 'CHANGELOG.md'), '# CHANGELOG\n\n## Unreleased\n\n### ' + name + ' ' + version + ' — init\n')
   writeManifest(version)
   sh(dir, 'init', '-q')
+  // Rule 5 (#505) is scoped to the merged line, which this repository calls
+  // `main`. A fixture that defaults to `master` would scope rule 5 out entirely
+  // and make the rule-5 cases pass for the wrong reason.
+  sh(dir, 'checkout', '-q', '-b', 'main')
   sh(dir, 'config', 'user.email', 'a@b.c')
   sh(dir, 'config', 'user.name', 'test')
   sh(dir, 'add', '-A')
@@ -124,15 +128,23 @@ test('an uncommitted code change still fails', () => {
   } finally { ws.cleanup() }
 })
 
-test('bumping without tagging passes with a note', () => {
+test('bumping without tagging fails rule 5 (#505)', () => {
+  // Rule 5 reverses the old contract here: an untagged current version used to be
+  // a `note` that did not affect the exit code, so three merged dsh-inventory
+  // versions shipped untagged while `pnpm verify` stayed green. It is now a
+  // problem. Reverting rule 5 to a note turns this red (status 0, not 1).
   const ws = makeWorkspace()
   try {
     writeFileSync(join(ws.bundle, 'lib', 'a.js'), 'module.exports = 4\n')
     ws.writeManifest('1.1.0')
     ws.commit('chore: bump 1.1.0')
     const r = run(ws.dir)
-    assert.equal(r.status, 0, 'a bumped version is compliant: ' + r.out)
-    assert.match(r.out, /untagged version 1\.1\.0/)
+    assert.equal(r.status, 1, 'an untagged bumped version must fail: ' + r.out)
+    assert.match(r.out, /has no tag demo-bundle@1\.1\.0/)
+    // Rule 3 must stay silent: the version WAS bumped. Without this, a rule 3
+    // regression that reports a bump as "no bump" would still exit 1 and look
+    // like rule 5 doing its job.
+    assert.doesNotMatch(r.out, /bump the version/, 'rule 3 must not fire: the version was bumped')
   } finally { ws.cleanup() }
 })
 
@@ -235,5 +247,103 @@ test('a package whose tags are all mis-tagged reports a problem, not a silent sk
     const r = run(ws.dir)
     assert.equal(r.status, 1, 'an all-mis-tagged package must fail loudly: ' + r.out)
     assert.match(r.out, /mis-tagged/)
+  } finally { ws.cleanup() }
+})
+
+// ---- rule 5: the declared version must carry a tag (#505) ------------------
+//
+// Rule 3 only checks that a CHANGED bundle was bumped; it never checked that the
+// bump was TAGGED. Three merged dsh-inventory versions shipped untagged while
+// `pnpm verify` stayed green, because "has a version, has no tag" matched no rule.
+
+test('a version with no tag fails rule 5 (#505)', () => {
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    // Bump the version but do NOT tag it. Rule 3 sees a higher version than the
+    // 1.0.0 baseline and passes; rule 5 sees the current version untagged.
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    const r = run(ws.dir)
+    assert.equal(r.status, 1, 'an untagged current version must fail: ' + r.out)
+    assert.match(r.out, /has no tag/)
+    assert.match(r.out, /1\.0\.1/)
+  } finally { ws.cleanup() }
+})
+
+test('a tagged version passes rule 5', () => {
+  // The control: when the version IS tagged, rule 5 is silent.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'a tagged version must not trip rule 5: ' + r.out)
+    assert.doesNotMatch(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+// ---- rule 5's scope: only the merged line is gated -------------------------
+//
+// An untagged version on a FEATURE branch is the normal pre-merge state — its tag
+// cannot exist yet — so rule 5 must be silent there, or every version-bumping PR
+// turns red against rule 3, which requires the bump. These pin the scope both
+// ways: the mutation "onMergedLine() → always true" used to leave every case
+// green, so the scope itself had no regression pin.
+
+test('rule 5 is silent on a feature branch (the pre-merge bump)', () => {
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    sh(ws.dir, 'checkout', '-q', '-b', 'feature-x')
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'a feature branch must not be gated on a tag it cannot have yet: ' + r.out)
+    assert.doesNotMatch(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+test('rule 5 fires on a detached HEAD that is on the merged line', () => {
+  // The post-merge CI checkout: a detached commit reachable from main.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    sh(ws.dir, 'checkout', '-q', '--detach')
+    const r = run(ws.dir)
+    assert.equal(r.status, 1, 'a detached HEAD on main must still gate the tag: ' + r.out)
+    assert.match(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+test('rule 5 stays silent on a detached HEAD off the merged line', () => {
+  // A PR's merge ref is a detached commit NOT reachable from main; it must not be
+  // gated, which is what keeps a version-bumping PR green.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    sh(ws.dir, 'checkout', '-q', '-b', 'feature-y')
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    // Detach onto the feature commit: not reachable from main.
+    sh(ws.dir, 'checkout', '-q', '--detach')
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'a detached feature commit must not be gated: ' + r.out)
+    assert.doesNotMatch(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+test('a detached HEAD with no main ref does not crash and reports the skip (#505)', () => {
+  // The CI checkout is a detached commit with no local `main` ref and, on the PR
+  // event, no `origin/main` either. This case crashed with
+  // "ReferenceError: notes is not defined" on the first CI run — the skip note
+  // was pushed from a function that had no access to `notes`. It must report the
+  // skip through the notes channel and exit 0.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    // Remove every ref that could resolve the merged line, then detach.
+    sh(ws.dir, 'branch', '-m', 'main', 'work')
+    sh(ws.dir, 'checkout', '-q', '--detach')
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'an undecidable merged line must not fail the run: ' + r.out)
+    assert.match(r.out, /could not be evaluated/, 'the skip must be visible, not silent: ' + r.out)
   } finally { ws.cleanup() }
 })

@@ -2,7 +2,7 @@
 /**
  * Version and packaging discipline for the bundles in this workspace.
  *
- * Four rules, each traceable to a defect or review finding:
+ * Five rules, each traceable to a defect or review finding:
  *
  *   1. **engines.dsh** (P1-9) - every bundle declares the DSH runtime it is
  *      built for, so the host fails at install instead of at activation.
@@ -17,6 +17,13 @@
  *      the root CHANGELOG.md. Name and version must be adjacent inside one
  *      `/`-separated heading segment; a combined heading only vouches for the
  *      pairs it actually contains.
+ *   5. **a tag for the current version** (#505) - every bundle's declared version
+ *      must carry a `name@version` tag. Rule 3 only checks that a CHANGED bundle
+ *      was bumped; it never checked that the bump was TAGGED, so three merged
+ *      dsh-inventory versions shipped untagged while `pnpm verify` stayed green.
+ *      Scoped to the MERGED line (`main`, or a detached HEAD reachable from
+ *      origin/main): a PR bumps the version before its tag can exist, so
+ *      enforcing it on the branch would contradict rule 3.
  *
  *   node scripts/check-bundle-versions.mjs [--root DIR] [--json] [--no-bump-check]
  *
@@ -79,6 +86,44 @@ function git(args) {
 
 const inGit = git(['rev-parse', '--is-inside-work-tree']) === 'true'
 const tags = inGit ? (git(['tag', '--list']) ?? '').split('\n').filter(Boolean) : []
+
+/**
+ * Is HEAD on the merged line, where rule 5 applies?
+ *
+ * Rule 5 requires the declared version to be tagged. On a feature/PR branch the
+ * version is bumped BEFORE the merge, so its tag cannot exist yet — enforcing
+ * rule 5 there made every version-bumping PR red while rule 3 simultaneously
+ * required the bump (contradictory gates). The rule is therefore scoped to the
+ * merged line:
+ *   - a branch literally named `main`; or
+ *   - a detached HEAD reachable from `origin/main`, falling back to the local
+ *     `main` ref when there is no `origin/main` (the post-merge CI checkout).
+ *
+ * `scripts/verify-clean.mjs` runs `verify` in a throwaway worktree with an
+ * isolated HOME, where `origin/main` and the local `main` ref may both be
+ * absent. A detached HEAD that cannot be adjudicated is treated as NOT merged
+ * and reported through `undecidable`, so a skip is visible rather than silently
+ * green (#505). Only a checkout with no git at all stays quiet.
+ * @returns {'merged'|'branch'|'undecidable'} where rule 5 applies / is skipped
+ */
+function mergedLineState() {
+  if (!inGit) return 'branch'
+  const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
+  if (branch === 'main') return 'merged'
+  if (branch === 'HEAD') {
+    // `git merge-base --is-ancestor` exits 0 when it IS an ancestor and 1 when it
+    // is not; git() returns the stdout on success and null on a non-zero exit.
+    if (git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main']) !== null) return 'merged'
+    const localMain = git(['rev-parse', '--verify', '--quiet', 'main'])
+    if (localMain !== null) {
+      return git(['merge-base', '--is-ancestor', 'HEAD', 'main']) !== null ? 'merged' : 'branch'
+    }
+    // Unknown merged line (throwaway worktree, no remote, no local main): report
+    // the skip instead of letting rule 5 vanish for good.
+    return 'undecidable'
+  }
+  return 'branch'
+}
 
 /** Every bundle in the workspace: `<dir>`, `<manifest>`. */
 function collectBundles() {
@@ -225,6 +270,10 @@ async function main() {
   const notes = []
   const bundles = collectBundles()
   const changelogText = existsSync(join(ROOT, 'CHANGELOG.md')) ? readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8') : null
+  const lineState = mergedLineState()
+  if (lineState === 'undecidable') {
+    notes.push('detached HEAD with no origin/main or main ref - rule 5 (tag required) could not be evaluated')
+  }
 
   for (const { dir, manifest } of bundles) {
     // `git show <tag>:<path>` and `git diff -- <path>` need POSIX separators.
@@ -271,9 +320,19 @@ async function main() {
           )
         }
       }
-      const current = name + '@' + manifest.version
-      if (!tags.includes(current)) {
-        notes.push(label + ' (' + name + '): untagged version ' + manifest.version + ' (tag it as ' + current + ' - see P0-3)')
+      // 5. the declared version must carry a tag (#505)
+      //
+      // Only enforced on a merged line: `main` itself, or a detached HEAD sitting
+      // on the main line (what the post-merge CI checkout is). On a feature/PR
+      // branch the version is bumped BEFORE the merge, so its tag cannot exist
+      // yet — demanding it there made every version-bumping PR red on rule 5
+      // while rule 3 (bump the version) simultaneously required the bump.
+      // A PR merges, then main is tagged; that is the order this enforces.
+      if (lineState === 'merged') {
+        const current = name + '@' + manifest.version
+        if (!tags.includes(current)) {
+          problems.push(label + ' (' + name + '): version ' + manifest.version + ' has no tag ' + current + ' - every merged version must be tagged')
+        }
       }
     }
 
