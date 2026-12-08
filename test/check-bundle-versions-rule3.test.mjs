@@ -124,15 +124,19 @@ test('an uncommitted code change still fails', () => {
   } finally { ws.cleanup() }
 })
 
-test('bumping without tagging passes with a note', () => {
+test('bumping without tagging fails rule 5 (#505)', () => {
+  // Rule 5 reverses the old contract here: an untagged current version used to be
+  // a `note` that did not affect the exit code, so three merged dsh-inventory
+  // versions shipped untagged while `pnpm verify` stayed green. It is now a
+  // problem. Reverting rule 5 to a note turns this red (status 0, not 1).
   const ws = makeWorkspace()
   try {
     writeFileSync(join(ws.bundle, 'lib', 'a.js'), 'module.exports = 4\n')
     ws.writeManifest('1.1.0')
     ws.commit('chore: bump 1.1.0')
     const r = run(ws.dir)
-    assert.equal(r.status, 0, 'a bumped version is compliant: ' + r.out)
-    assert.match(r.out, /untagged version 1\.1\.0/)
+    assert.equal(r.status, 1, 'an untagged bumped version must fail: ' + r.out)
+    assert.match(r.out, /has no tag demo-bundle@1\.1\.0/)
   } finally { ws.cleanup() }
 })
 
@@ -235,5 +239,35 @@ test('a package whose tags are all mis-tagged reports a problem, not a silent sk
     const r = run(ws.dir)
     assert.equal(r.status, 1, 'an all-mis-tagged package must fail loudly: ' + r.out)
     assert.match(r.out, /mis-tagged/)
+  } finally { ws.cleanup() }
+})
+
+// ---- rule 5: the declared version must carry a tag (#505) ------------------
+//
+// Rule 3 only checks that a CHANGED bundle was bumped; it never checked that the
+// bump was TAGGED. Three merged dsh-inventory versions shipped untagged while
+// `pnpm verify` stayed green, because "has a version, has no tag" matched no rule.
+
+test('a version with no tag fails rule 5 (#505)', () => {
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    // Bump the version but do NOT tag it. Rule 3 sees a higher version than the
+    // 1.0.0 baseline and passes; rule 5 sees the current version untagged.
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    const r = run(ws.dir)
+    assert.equal(r.status, 1, 'an untagged current version must fail: ' + r.out)
+    assert.match(r.out, /has no tag/)
+    assert.match(r.out, /1\.0\.1/)
+  } finally { ws.cleanup() }
+})
+
+test('a tagged version passes rule 5', () => {
+  // The control: when the version IS tagged, rule 5 is silent.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'a tagged version must not trip rule 5: ' + r.out)
+    assert.doesNotMatch(r.out, /has no tag/)
   } finally { ws.cleanup() }
 })

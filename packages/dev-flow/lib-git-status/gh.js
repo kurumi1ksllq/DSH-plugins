@@ -134,7 +134,13 @@ export function repoArgs(slug) {
   // repository that does not exist and fail, whereas no flag at least lets gh
   // try its own resolution. Guards the port-parsing class of bug at the last
   // point before argv.
-  if (!/^[^/\s]+\/[^/\s]+$/.test(slug)) return []
+  //
+  // The character class is deliberately narrow (#504): on Windows the .cmd
+  // launcher runs `cmd.exe /d /c gh ...args`, and cmd.exe reads `&` `|` `>` `^`
+  // as command separators. `[^/\s]` only blocked `/` and whitespace, so a slug
+  // carrying a metacharacter reached argv and was spliced into a second command.
+  // `[\w.-]` admits the characters a real `owner/repo` carries and nothing else.
+  if (!/^[\w.-]+\/[\w.-]+$/.test(slug)) return []
   return ['--repo', slug]
 }
 

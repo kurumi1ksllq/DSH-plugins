@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 import { relativeTime, statusShaOf } from '../lib-git-status/snapshot.js'
@@ -219,6 +219,30 @@ test('runCommand stops reading past maxBuffer instead of buffering everything', 
   const small = await runCommand(process.execPath, ['-e', 'process.stdout.write("ok")'], { maxBuffer: 1000 })
   assert.equal(small, 'ok')
   assert.ok(DEFAULT_MAX_BUFFER >= 1_000_000)
+})
+
+// ---- #504: the cmd.exe launcher must fail closed on metacharacters ---------
+
+test('runCommand fails closed when a .cmd launcher would receive a cmd metacharacter (#504)', async (t) => {
+  if (process.platform !== 'win32') {
+    t.skip('the cmd.exe launcher path is Windows-only')
+    return
+  }
+  // Put a `gh.cmd` on PATH so resolveExecutableExt resolves `gh` to `.CMD` and
+  // runCapture takes the cmd.exe launcher. An argument carrying `&` would
+  // otherwise be read by cmd.exe as a command separator: `&echo INJECTED`
+  // becomes a second command and the run returns its output, instead of
+  // refusing to launch.
+  const dir = mkdtempSync(join(tmpdir(), 'gh-cmd-504-'))
+  writeFileSync(join(dir, 'gh.cmd'), '@echo off\r\necho stub\r\n')
+  const previous = process.env.PATH
+  process.env.PATH = `${dir}${delimiter}${previous}`
+  try {
+    const out = await runCommand('gh', ['pr', 'list', '--repo', 'me/repo&echo INJECTED'], { allowFailure: true })
+    assert.equal(out, null, 'a cmd metacharacter must fail closed, not splice a second command')
+  } finally {
+    process.env.PATH = previous
+  }
 })
 
 test('fileDiffOf bounds what git may emit', async () => {

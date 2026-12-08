@@ -2,7 +2,7 @@
 /**
  * Version and packaging discipline for the bundles in this workspace.
  *
- * Four rules, each traceable to a defect or review finding:
+ * Five rules, each traceable to a defect or review finding:
  *
  *   1. **engines.dsh** (P1-9) - every bundle declares the DSH runtime it is
  *      built for, so the host fails at install instead of at activation.
@@ -17,6 +17,10 @@
  *      the root CHANGELOG.md. Name and version must be adjacent inside one
  *      `/`-separated heading segment; a combined heading only vouches for the
  *      pairs it actually contains.
+ *   5. **a tag for the current version** (#505) - every bundle's declared version
+ *      must carry a `name@version` tag. Rule 3 only checks that a CHANGED bundle
+ *      was bumped; it never checked that the bump was TAGGED, so three merged
+ *      dsh-inventory versions shipped untagged while `pnpm verify` stayed green.
  *
  *   node scripts/check-bundle-versions.mjs [--root DIR] [--json] [--no-bump-check]
  *
@@ -271,9 +275,10 @@ async function main() {
           )
         }
       }
+      // 5. the declared version must carry a tag (#505)
       const current = name + '@' + manifest.version
       if (!tags.includes(current)) {
-        notes.push(label + ' (' + name + '): untagged version ' + manifest.version + ' (tag it as ' + current + ' - see P0-3)')
+        problems.push(label + ' (' + name + '): version ' + manifest.version + ' has no tag ' + current + ' - every merged version must be tagged')
       }
     }
 

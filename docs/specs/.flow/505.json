@@ -1,0 +1,14 @@
+{
+  "issue": 505,
+  "grade": "trivial",
+  "stage": "dev",
+  "updatedAt": "2026-12-08T02:30:00+08:00",
+  "tickets": [
+    { "id": 1, "title": "补打 dsh-inventory@0.15.37/0.15.38/0.15.39 并推送", "state": "done" },
+    { "id": 2, "title": "check-bundle-versions 规则 5：当前版本无 tag 升级为 problem", "state": "done" },
+    { "id": 3, "title": "反向验证测试（rule3 契约）", "state": "done" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}

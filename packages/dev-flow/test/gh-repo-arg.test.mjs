@@ -190,6 +190,22 @@ test('repoArgs refuses a malformed slug, because a wrong --repo is worse than no
   assert.deepEqual(repoArgs('me/repo'), ['--repo', 'me/repo'])
 })
 
+// ---- #504: cmd.exe re-parses the command line ---------------------------
+// On Windows the .cmd/.bat launcher runs `cmd.exe /d /c gh ...args`, and cmd.exe
+// treats `&` `|` `>` `^` as command separators. The old slug gate
+// `^[^/\s]+/[^/\s]+$` only blocked `/` and whitespace, so a slug carrying a
+// metacharacter passed straight into argv and was read as a second command.
+// The slug comes from the workspace's git remote, so it is not attacker-controlled
+// directly — but a hostile repo's remote URL can carry it, and the gate is the
+// last point before argv, so it must reject what cmd.exe would misread.
+test('repoArgs refuses a slug carrying cmd metacharacters (#504)', () => {
+  assert.deepEqual(repoArgs('me/repo&x'), [])
+  assert.deepEqual(repoArgs('me|repo'), [])
+  assert.deepEqual(repoArgs('me>repo'), [])
+  assert.deepEqual(repoArgs('me^repo'), [])
+  assert.deepEqual(repoArgs('me/repo'), ['--repo', 'me/repo'])
+})
+
 test('forgeRemoteOf prefers upstream over origin, as gh does for a fork clone', () => {
   // gh selects `upstream` when it exists (verified against gh 2.62.0). Naming
   // `origin` unconditionally would point a fork clone at its own fork, where no

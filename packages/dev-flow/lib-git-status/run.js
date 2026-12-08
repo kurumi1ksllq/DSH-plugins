@@ -59,6 +59,23 @@ function resolveExecutableExt(file) {
   return null
 }
 
+/**
+ * The characters cmd.exe treats as command-line separators or redirections.
+ *
+ * On Windows a `.cmd`/`.bat` executable cannot be spawned with `shell: false`,
+ * so `runCapture` launches it as `cmd.exe /d /c <file> <args...>`. `shell: false`
+ * only stops Node from building a shell string; cmd.exe then re-parses the
+ * command line itself, and `&` `|` `>` `^` (plus the quote/paren/percent group)
+ * are command separators. An argument carrying one would splice a second command
+ * into the run (#504).
+ */
+const CMD_METACHARACTERS = /[&|<>^()%!"]/
+
+/** Does `value` carry a character cmd.exe would read as a separator? */
+function hasCmdMetacharacter(value) {
+  return typeof value === 'string' && CMD_METACHARACTERS.test(value)
+}
+
 function runCapture(file, args, opts = {}) {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxBuffer = Number.isInteger(opts.maxBuffer) && opts.maxBuffer > 0 ? opts.maxBuffer : DEFAULT_MAX_BUFFER
@@ -73,6 +90,15 @@ function runCapture(file, args, opts = {}) {
     // string interpolation), preserving the no-shell-injection property.
     const ext = resolveExecutableExt(file)
     const useCmdLauncher = ext === '.BAT' || ext === '.CMD'
+    // Fail closed (#504): cmd.exe re-parses the command line, so an argument
+    // carrying a metacharacter would be read as a command separator. Refuse to
+    // launch rather than splice a second command. The product's own gh/git
+    // arguments (flags, `--repo owner/repo`, JSON field lists) never carry these,
+    // so this only blocks the injection shape.
+    if (useCmdLauncher && (hasCmdMetacharacter(file) || args.some(hasCmdMetacharacter))) {
+      resolve(null)
+      return
+    }
     let child
     try {
       child = useCmdLauncher
