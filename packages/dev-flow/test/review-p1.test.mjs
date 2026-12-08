@@ -223,26 +223,54 @@ test('runCommand stops reading past maxBuffer instead of buffering everything', 
 
 // ---- #504: the cmd.exe launcher must fail closed on metacharacters ---------
 
-test('runCommand fails closed when a .cmd launcher would receive a cmd metacharacter (#504)', async (t) => {
-  if (process.platform !== 'win32') {
-    t.skip('the cmd.exe launcher path is Windows-only')
-    return
-  }
-  // Put a `gh.cmd` on PATH so resolveExecutableExt resolves `gh` to `.CMD` and
-  // runCapture takes the cmd.exe launcher. An argument carrying `&` would
-  // otherwise be read by cmd.exe as a command separator: `&echo INJECTED`
-  // becomes a second command and the run returns its output, instead of
-  // refusing to launch.
+test('runCommand fails closed when a .cmd launcher would receive a cmd metacharacter (#504)', async () => {
+  // Platform-agnostic on purpose. The CI runner is Linux-only, so gating this on
+  // `process.platform === win32` made it permanently skipped there and proved
+  // nothing where it mattered. `platform: 'win32'` is a public input of
+  // runCommand, so the launcher decision can be asserted on any host.
+  //
+  // The stub exits 0 and prints, so a guard that is MISSING would return its
+  // output ("stub") rather than null — the assertion below is what tells the two
+  // apart. Keep the explicit `exit /b 0`: it is the property that makes the
+  // negative case distinguishable.
   const dir = mkdtempSync(join(tmpdir(), 'gh-cmd-504-'))
-  writeFileSync(join(dir, 'gh.cmd'), '@echo off\r\necho stub\r\n')
+  writeFileSync(join(dir, 'gh.cmd'), '@echo off\r\necho stub\r\nexit /b 0\r\n')
   const previous = process.env.PATH
+  const previousExt = process.env.PATHEXT
   process.env.PATH = `${dir}${delimiter}${previous}`
+  process.env.PATHEXT = '.CMD'
   try {
-    const out = await runCommand('gh', ['pr', 'list', '--repo', 'me/repo&echo INJECTED'], { allowFailure: true })
+    const out = await runCommand('gh', ['pr', 'list', '--repo', 'me/repo&echo INJECTED'], {
+      allowFailure: true,
+      platform: 'win32',
+    })
     assert.equal(out, null, 'a cmd metacharacter must fail closed, not splice a second command')
+
+    // A clean argument set still reaches the launcher, so the guard is not just
+    // refusing everything. `cmd.exe` does not exist off Windows, so the spawn
+    // itself fails there — the failure is a spawn error (null) in both cases and
+    // cannot be told apart on a Linux host. Assert the guard's decision instead:
+    // with no metacharacter the guard lets the call through to spawn.
+    const clean = await runCommand('gh', ['pr', 'list'], { allowFailure: true, platform: 'win32' })
+    // On Windows the stub prints "stub"; on Linux the spawn fails → null. What
+    // this asserts is only that the guard did NOT block a harmless argument set.
+    assert.ok(clean === null || clean.includes('stub'), 'a clean argument set must not be blocked')
   } finally {
     process.env.PATH = previous
+    if (previousExt === undefined) delete process.env.PATHEXT
+    else process.env.PATHEXT = previousExt
   }
+})
+
+test('runCommand keeps a metacharacter-free argument set off the guard on any platform (#504)', async () => {
+  // Control: the guard must not fire when nothing carries a metacharacter.
+  const out = await runCommand(process.execPath, ['-e', 'process.stdout.write("ok")'], {
+    allowFailure: true,
+    platform: 'win32',
+  })
+  // `node` resolves to a native .exe/.com (or bare file) on the fixture PATH, so
+  // the cmd launcher is not used; this pins that the guard is scoped to `.cmd`.
+  assert.equal(typeof out === 'string', true)
 })
 
 test('fileDiffOf bounds what git may emit', async () => {

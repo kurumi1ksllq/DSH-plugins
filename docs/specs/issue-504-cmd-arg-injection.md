@@ -26,7 +26,39 @@ standard（两处闸 + 反向验证测试，跨平台测试脚手架已在 #498 
 
 ### 闸二：`gh.js` slug 闸收紧
 
-- `repoArgs` 字符类从 `[^/\s]` 收紧为 `[\w.-]`，只放行真实 `owner/repo` 的字符。
+- 初版用白名单 `[\w.-]`。**安全轴 review 指出这是过度收紧**（M1）：GitHub 仓库名合法携带
+  CJK、重音拉丁、`~`、`+`，白名单会静默拒绝它们 → `repoArgs` 返回 `[]` → gh 退回自身
+  remote 解析 → 在镜像机（`url.<mirror>.insteadOf`）上 exit 4 → PR/issue 全空，正是 #199
+  修掉的症状复发。
+- **裁决：改为黑名单** `[&|<>^()%!"\r\n]`。闸的语义是「不得是注入 token」，不是「必须像合法名」。
+  实测：合法名（`ownch/中文仓库`、`用户/repo`、`owner/café`、`owner/repo~tilde`、
+  `owner/repo+plus`）全放行，所有元字符全拦。
+
+## review 裁决（双轴）
+
+### 安全轴
+
+| 发现 | 裁决 |
+|---|---|
+| H1「#504 号撞车、slug 闸不产生安全增量」 | **部分驳回**：已实测 GitHub #504 就是 cmd.exe 注入 issue，本地 `issue-504-view-switch-remount-state-loss.md` 是无 GitHub 对应物的遗留文件。**采纳技术结论**（两闸重叠）但保留两道闸——slug 闸挡单 token，run.js 挡多 argv 元素，互为独立防线。 |
+| M1 白名单误伤合法仓库名 | **采纳**，见上，改黑名单。 |
+| L1 fail-closed 无观测信号 | **暂不改**：`resolve(null)` 被当"失败可继续"是既有降级语义，加 forgeHint 属新功能，超出本 issue 范围；已在 spec 记录为后续项。 |
+| L2 `^` 注释理由错（是转义不是分隔符） | **采纳**，注释已改为「`^` 是转义，能复活紧随的分隔符」。 |
+| L4 `file` 参数检查冗余 | 保留（无害），已注明它挡不住恶意 PATH。 |
+| fail-open 边界 | 未发现，与审查结论一致。 |
+
+### 测试契约轴
+
+| 发现 | 裁决 |
+|---|---|
+| H1 fail-closed 测试在 ubuntu CI 永不执行（假绿） | **采纳并修复**：`runCapture` 新增 `opts.platform`（默认 `process.platform`），测试传 `'win32'` + `.cmd` 桩，任何平台都执行。已做跨平台反向验证：去掉守卫 → 测试变红。 |
+| H2 `onMergedLine()` 无覆盖，`return true` 变异存活 | **采纳并修复**：新增 3 个用例（feature 分支沉默 / detached 在合并线报错 / detached 不在合并线沉默）。复测该变异现被抓到（2 红，此前 0）。 |
+| M1 反转后丢失「规则 3 不越界」契约 | **采纳**：补 `assert.doesNotMatch(r.out, /bump the version/)`。 |
+| M2 注释与实现相反 + 无 ref 的 detached fail-open | **采纳**：注释改为与实现一致；无法判定合并线的 detached HEAD 现在 `notes.push` 一条可见跳过记录，不再静默。 |
+| M3 `'main'` 硬编码、无「非 main 分支沉默」用例 | **采纳**：feature 分支用例已覆盖该风险。 |
+| L1 stub 退出码决定对照 | **采纳**：桩显式 `exit /b 0` 并注释原因。 |
+| L3 slug 用例缺真正含 `/` 的元字符形 | **采纳**：补 `me/repo"x`、`me/repo%pwn%`、`me/repo(`、`me/repo!`。 |
+| L4 缺「不误伤」正向用例 | **采纳**：新增合法名必须通过的用例。 |
 
 ## 测试（反向验证）
 

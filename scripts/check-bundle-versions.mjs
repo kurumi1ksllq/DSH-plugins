@@ -94,28 +94,31 @@ const tags = inGit ? (git(['tag', '--list']) ?? '').split('\n').filter(Boolean) 
  * version is bumped BEFORE the merge, so its tag cannot exist yet — enforcing
  * rule 5 there made every version-bumping PR red while rule 3 simultaneously
  * required the bump (contradictory gates). The rule is therefore scoped to the
- * merged line: a branch literally named `main`, or a detached HEAD that is
- * reachable from `origin/main` (the post-merge CI checkout).
+ * merged line:
+ *   - a branch literally named `main`; or
+ *   - a detached HEAD reachable from `origin/main`, falling back to the local
+ *     `main` ref when there is no `origin/main` (the post-merge CI checkout).
  *
- * A checkout with no git (or no `origin/main`) is treated as NOT merged, so the
- * rule stays quiet rather than blocking a local run it cannot adjudicate.
+ * `scripts/verify-clean.mjs` runs `verify` in a throwaway worktree with an
+ * isolated HOME, where `origin/main` and the local `main` ref may both be
+ * absent. A detached HEAD that cannot be adjudicated is treated as NOT merged
+ * and reported as a note, so a skip is visible rather than silently green
+ * (#505). Only a checkout with no git at all stays quiet.
  */
 function onMergedLine() {
   if (!inGit) return false
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
   if (branch === 'main') return true
-  // Detached HEAD (CI checks out the merge commit, not a branch): merged when the
-  // commit is reachable from the remote main line.
   if (branch === 'HEAD') {
-    const merged = git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main'])
     // `git merge-base --is-ancestor` exits 0 when it IS an ancestor and 1 when it
-    // is not; git() returns null on a non-zero exit, so a successful ancestor test
-    // returns the empty string and a failing one returns null.
-    if (merged !== null) return true
-    // No origin/main to compare against: fall back to the local main branch.
+    // is not; git() returns the stdout on success and null on a non-zero exit.
+    if (git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main']) !== null) return true
     const localMain = git(['rev-parse', '--verify', '--quiet', 'main'])
-    if (localMain === null) return false
-    return git(['merge-base', '--is-ancestor', 'HEAD', 'main']) !== null
+    if (localMain !== null) return git(['merge-base', '--is-ancestor', 'HEAD', 'main']) !== null
+    // Unknown merged line (throwaway worktree, no remote, no local main): report
+    // the skip instead of letting rule 5 vanish for good.
+    notes.push('detached HEAD with no origin/main or main ref - rule 5 (tag required) could not be evaluated')
+    return false
   }
   return false
 }

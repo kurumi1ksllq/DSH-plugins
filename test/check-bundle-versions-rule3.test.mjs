@@ -141,6 +141,10 @@ test('bumping without tagging fails rule 5 (#505)', () => {
     const r = run(ws.dir)
     assert.equal(r.status, 1, 'an untagged bumped version must fail: ' + r.out)
     assert.match(r.out, /has no tag demo-bundle@1\.1\.0/)
+    // Rule 3 must stay silent: the version WAS bumped. Without this, a rule 3
+    // regression that reports a bump as "no bump" would still exit 1 and look
+    // like rule 5 doing its job.
+    assert.doesNotMatch(r.out, /bump the version/, 'rule 3 must not fire: the version was bumped')
   } finally { ws.cleanup() }
 })
 
@@ -272,6 +276,55 @@ test('a tagged version passes rule 5', () => {
   try {
     const r = run(ws.dir)
     assert.equal(r.status, 0, 'a tagged version must not trip rule 5: ' + r.out)
+    assert.doesNotMatch(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+// ---- rule 5's scope: only the merged line is gated -------------------------
+//
+// An untagged version on a FEATURE branch is the normal pre-merge state — its tag
+// cannot exist yet — so rule 5 must be silent there, or every version-bumping PR
+// turns red against rule 3, which requires the bump. These pin the scope both
+// ways: the mutation "onMergedLine() → always true" used to leave every case
+// green, so the scope itself had no regression pin.
+
+test('rule 5 is silent on a feature branch (the pre-merge bump)', () => {
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    sh(ws.dir, 'checkout', '-q', '-b', 'feature-x')
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'a feature branch must not be gated on a tag it cannot have yet: ' + r.out)
+    assert.doesNotMatch(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+test('rule 5 fires on a detached HEAD that is on the merged line', () => {
+  // The post-merge CI checkout: a detached commit reachable from main.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    sh(ws.dir, 'checkout', '-q', '--detach')
+    const r = run(ws.dir)
+    assert.equal(r.status, 1, 'a detached HEAD on main must still gate the tag: ' + r.out)
+    assert.match(r.out, /has no tag/)
+  } finally { ws.cleanup() }
+})
+
+test('rule 5 stays silent on a detached HEAD off the merged line', () => {
+  // A PR's merge ref is a detached commit NOT reachable from main; it must not be
+  // gated, which is what keeps a version-bumping PR green.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    sh(ws.dir, 'checkout', '-q', '-b', 'feature-y')
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    // Detach onto the feature commit: not reachable from main.
+    sh(ws.dir, 'checkout', '-q', '--detach')
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'a detached feature commit must not be gated: ' + r.out)
     assert.doesNotMatch(r.out, /has no tag/)
   } finally { ws.cleanup() }
 })

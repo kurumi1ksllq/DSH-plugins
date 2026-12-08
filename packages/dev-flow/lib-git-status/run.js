@@ -30,6 +30,9 @@ export const DEFAULT_MAX_BUFFER = 4 * 1024 * 1024
  * @param {number} [opts.timeoutMs] kill the child after this long
  * @param {number} [opts.maxBuffer] kill the child past this many bytes of stdout
  * @param {boolean} [opts.allowFailure] resolve null on non-zero exit instead of throwing
+ * @param {string} [opts.platform] override `process.platform` when deciding whether
+ *   to use the Windows `cmd.exe` launcher. Defaults to the real platform; a test
+ *   passes `'win32'` to exercise the launcher + metacharacter guard on any host.
  * @param {boolean} [opts.keepStdoutOnFailure] with allowFailure, resolve the captured
  *   stdout instead of null when the process exits non-zero. Needed for `gh`
  *   subcommands whose exit code carries meaning but whose JSON body is still
@@ -44,9 +47,15 @@ export const DEFAULT_MAX_BUFFER = 4 * 1024 * 1024
  * found / not on Windows. `.cmd`/`.bat` files cannot be spawned with
  * `shell: false` (the child fails silently), so callers use `cmd.exe` as the
  * launcher for those. Native `.exe`/`.com` spawn directly.
+ *
+ * `platform` is an explicit input (#504): the launcher and the metacharacter
+ * guard only run on Windows, so a test on a Linux runner could never exercise
+ * them — the guard would be permanently skipped in CI and its regression pin
+ * would prove nothing. Making the platform a parameter lets a test assert the
+ * guard's decision on any host, without spawning `cmd.exe`.
  */
-function resolveExecutableExt(file) {
-  if (process.platform !== 'win32') return null
+function resolveExecutableExt(file, platform = process.platform) {
+  if (platform !== 'win32') return null
   const dirs = (process.env.PATH || '').split(delimiter)
   const exts = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(delimiter)
   for (const dir of dirs) {
@@ -88,7 +97,7 @@ function runCapture(file, args, opts = {}) {
     // spawn directly, so product behaviour is unchanged. `cmd.exe` is still
     // spawned with `shell: false` and args passed as an array (no shell
     // string interpolation), preserving the no-shell-injection property.
-    const ext = resolveExecutableExt(file)
+    const ext = resolveExecutableExt(file, opts.platform)
     const useCmdLauncher = ext === '.BAT' || ext === '.CMD'
     // Fail closed (#504): cmd.exe re-parses the command line, so an argument
     // carrying a metacharacter would be read as a command separator. Refuse to

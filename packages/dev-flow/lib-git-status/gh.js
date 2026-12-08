@@ -135,12 +135,21 @@ export function repoArgs(slug) {
   // try its own resolution. Guards the port-parsing class of bug at the last
   // point before argv.
   //
-  // The character class is deliberately narrow (#504): on Windows the .cmd
-  // launcher runs `cmd.exe /d /c gh ...args`, and cmd.exe reads `&` `|` `>` `^`
-  // as command separators. `[^/\s]` only blocked `/` and whitespace, so a slug
-  // carrying a metacharacter reached argv and was spliced into a second command.
-  // `[\w.-]` admits the characters a real `owner/repo` carries and nothing else.
-  if (!/^[\w.-]+\/[\w.-]+$/.test(slug)) return []
+  // Reject what cmd.exe would re-parse (#504). A BLACKLIST, not a whitelist:
+  // GitHub repository names legitimately carry CJK, accented Latin, `~` and `+`,
+  // and a whitelist like `[\w.-]` silently rejected them — `repoArgs` would then
+  // return [] and gh fell back to its own remote resolution, which fails on a
+  // mirror-configured machine (#199's symptom: every PR/issue empty, finished
+  // work drawn as still in development). The gate's job is "must not be an
+  // injection token", not "must look like a known-good name".
+  //
+  // `cmd.exe` re-parses the command line, so `&` `|` `>` are separators, `^` is
+  // an escape that can revive a following separator, `%` triggers a second
+  // expansion pass (`%VAR%` can itself contain a separator), and `"` can break
+  // out of libuv's argument quoting. `\r`/`\n` are refused too: they cannot
+  // inject through libuv's quoting, but nothing legitimate carries them.
+  if (!/^[^/\s]+\/[^/\s]+$/.test(slug)) return []
+  if (/[&|<>^()%!"\r\n]/.test(slug)) return []
   return ['--repo', slug]
 }
 
