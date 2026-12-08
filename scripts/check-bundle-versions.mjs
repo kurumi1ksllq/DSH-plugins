@@ -21,6 +21,9 @@
  *      must carry a `name@version` tag. Rule 3 only checks that a CHANGED bundle
  *      was bumped; it never checked that the bump was TAGGED, so three merged
  *      dsh-inventory versions shipped untagged while `pnpm verify` stayed green.
+ *      Scoped to the MERGED line (`main`, or a detached HEAD reachable from
+ *      origin/main): a PR bumps the version before its tag can exist, so
+ *      enforcing it on the branch would contradict rule 3.
  *
  *   node scripts/check-bundle-versions.mjs [--root DIR] [--json] [--no-bump-check]
  *
@@ -83,6 +86,39 @@ function git(args) {
 
 const inGit = git(['rev-parse', '--is-inside-work-tree']) === 'true'
 const tags = inGit ? (git(['tag', '--list']) ?? '').split('\n').filter(Boolean) : []
+
+/**
+ * Is HEAD on the merged line, where rule 5 applies?
+ *
+ * Rule 5 requires the declared version to be tagged. On a feature/PR branch the
+ * version is bumped BEFORE the merge, so its tag cannot exist yet — enforcing
+ * rule 5 there made every version-bumping PR red while rule 3 simultaneously
+ * required the bump (contradictory gates). The rule is therefore scoped to the
+ * merged line: a branch literally named `main`, or a detached HEAD that is
+ * reachable from `origin/main` (the post-merge CI checkout).
+ *
+ * A checkout with no git (or no `origin/main`) is treated as NOT merged, so the
+ * rule stays quiet rather than blocking a local run it cannot adjudicate.
+ */
+function onMergedLine() {
+  if (!inGit) return false
+  const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
+  if (branch === 'main') return true
+  // Detached HEAD (CI checks out the merge commit, not a branch): merged when the
+  // commit is reachable from the remote main line.
+  if (branch === 'HEAD') {
+    const merged = git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main'])
+    // `git merge-base --is-ancestor` exits 0 when it IS an ancestor and 1 when it
+    // is not; git() returns null on a non-zero exit, so a successful ancestor test
+    // returns the empty string and a failing one returns null.
+    if (merged !== null) return true
+    // No origin/main to compare against: fall back to the local main branch.
+    const localMain = git(['rev-parse', '--verify', '--quiet', 'main'])
+    if (localMain === null) return false
+    return git(['merge-base', '--is-ancestor', 'HEAD', 'main']) !== null
+  }
+  return false
+}
 
 /** Every bundle in the workspace: `<dir>`, `<manifest>`. */
 function collectBundles() {
@@ -276,9 +312,18 @@ async function main() {
         }
       }
       // 5. the declared version must carry a tag (#505)
-      const current = name + '@' + manifest.version
-      if (!tags.includes(current)) {
-        problems.push(label + ' (' + name + '): version ' + manifest.version + ' has no tag ' + current + ' - every merged version must be tagged')
+      //
+      // Only enforced on a merged line: `main` itself, or a detached HEAD sitting
+      // on the main line (what the post-merge CI checkout is). On a feature/PR
+      // branch the version is bumped BEFORE the merge, so its tag cannot exist
+      // yet — demanding it there made every version-bumping PR red on rule 5
+      // while rule 3 (bump the version) simultaneously required the bump.
+      // A PR merges, then main is tagged; that is the order this enforces.
+      if (onMergedLine()) {
+        const current = name + '@' + manifest.version
+        if (!tags.includes(current)) {
+          problems.push(label + ' (' + name + '): version ' + manifest.version + ' has no tag ' + current + ' - every merged version must be tagged')
+        }
       }
     }
 

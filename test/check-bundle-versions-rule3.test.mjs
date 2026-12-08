@@ -81,6 +81,10 @@ function makeWorkspace({ name = 'demo-bundle', version = '1.0.0', manifest = {} 
   writeFileSync(join(dir, 'CHANGELOG.md'), '# CHANGELOG\n\n## Unreleased\n\n### ' + name + ' ' + version + ' — init\n')
   writeManifest(version)
   sh(dir, 'init', '-q')
+  // Rule 5 (#505) is scoped to the merged line, which this repository calls
+  // `main`. A fixture that defaults to `master` would scope rule 5 out entirely
+  // and make the rule-5 cases pass for the wrong reason.
+  sh(dir, 'checkout', '-q', '-b', 'main')
   sh(dir, 'config', 'user.email', 'a@b.c')
   sh(dir, 'config', 'user.name', 'test')
   sh(dir, 'add', '-A')

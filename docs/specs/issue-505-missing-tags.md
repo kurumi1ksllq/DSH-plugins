@@ -45,6 +45,8 @@ trivial（补 tag + 一条检查规则升级）。
 ## 变更点与理由
 
 - **既有测试 `bumping without tagging passes with a note` 反转为 `bumping without tagging fails rule 5 (#505)`**：该测试原本断言「升版不打 tag = 通过 + note」，这正是规则 5 要改掉的旧契约。规则 5 把「当前版本无 tag」从 note 升级为 problem，故该测试改为断言退出码 1 且输出 `has no tag`。这是规则 5 的预期语义变更，不是回归。
+- **规则 5 作用域限定为「合并线」**：CI 首轮红在 `dev-flow@0.9.2 has no tag`——PR 分支上版本先升、tag 合并后才打，规则 5 在分支上必然与规则 3（要求升版）自相矛盾。改为只在 `main` 分支、或可追溯到 `origin/main` 的 detached HEAD（合并后 CI checkout）上生效。测试 fixture 随之显式 `checkout -b main`，否则默认 `master` 会让规则 5 被静默跳过、用例假绿。
+- **`dev-flow@0.9.2` 的 tag 在合并后打**，这是规则 5 与流程的正确顺序。
 
 ## 验收
 
