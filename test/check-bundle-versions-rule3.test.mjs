@@ -328,3 +328,22 @@ test('rule 5 stays silent on a detached HEAD off the merged line', () => {
     assert.doesNotMatch(r.out, /has no tag/)
   } finally { ws.cleanup() }
 })
+
+test('a detached HEAD with no main ref does not crash and reports the skip (#505)', () => {
+  // The CI checkout is a detached commit with no local `main` ref and, on the PR
+  // event, no `origin/main` either. This case crashed with
+  // "ReferenceError: notes is not defined" on the first CI run — the skip note
+  // was pushed from a function that had no access to `notes`. It must report the
+  // skip through the notes channel and exit 0.
+  const ws = makeWorkspace({ version: '1.0.0' })
+  try {
+    ws.writeManifest('1.0.1')
+    ws.commit('chore: bump to 1.0.1, no tag')
+    // Remove every ref that could resolve the merged line, then detach.
+    sh(ws.dir, 'branch', '-m', 'main', 'work')
+    sh(ws.dir, 'checkout', '-q', '--detach')
+    const r = run(ws.dir)
+    assert.equal(r.status, 0, 'an undecidable merged line must not fail the run: ' + r.out)
+    assert.match(r.out, /could not be evaluated/, 'the skip must be visible, not silent: ' + r.out)
+  } finally { ws.cleanup() }
+})

@@ -102,25 +102,27 @@ const tags = inGit ? (git(['tag', '--list']) ?? '').split('\n').filter(Boolean) 
  * `scripts/verify-clean.mjs` runs `verify` in a throwaway worktree with an
  * isolated HOME, where `origin/main` and the local `main` ref may both be
  * absent. A detached HEAD that cannot be adjudicated is treated as NOT merged
- * and reported as a note, so a skip is visible rather than silently green
- * (#505). Only a checkout with no git at all stays quiet.
+ * and reported through `undecidable`, so a skip is visible rather than silently
+ * green (#505). Only a checkout with no git at all stays quiet.
+ * @returns {'merged'|'branch'|'undecidable'} where rule 5 applies / is skipped
  */
-function onMergedLine() {
-  if (!inGit) return false
+function mergedLineState() {
+  if (!inGit) return 'branch'
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
-  if (branch === 'main') return true
+  if (branch === 'main') return 'merged'
   if (branch === 'HEAD') {
     // `git merge-base --is-ancestor` exits 0 when it IS an ancestor and 1 when it
     // is not; git() returns the stdout on success and null on a non-zero exit.
-    if (git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main']) !== null) return true
+    if (git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main']) !== null) return 'merged'
     const localMain = git(['rev-parse', '--verify', '--quiet', 'main'])
-    if (localMain !== null) return git(['merge-base', '--is-ancestor', 'HEAD', 'main']) !== null
+    if (localMain !== null) {
+      return git(['merge-base', '--is-ancestor', 'HEAD', 'main']) !== null ? 'merged' : 'branch'
+    }
     // Unknown merged line (throwaway worktree, no remote, no local main): report
     // the skip instead of letting rule 5 vanish for good.
-    notes.push('detached HEAD with no origin/main or main ref - rule 5 (tag required) could not be evaluated')
-    return false
+    return 'undecidable'
   }
-  return false
+  return 'branch'
 }
 
 /** Every bundle in the workspace: `<dir>`, `<manifest>`. */
@@ -268,6 +270,10 @@ async function main() {
   const notes = []
   const bundles = collectBundles()
   const changelogText = existsSync(join(ROOT, 'CHANGELOG.md')) ? readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8') : null
+  const lineState = mergedLineState()
+  if (lineState === 'undecidable') {
+    notes.push('detached HEAD with no origin/main or main ref - rule 5 (tag required) could not be evaluated')
+  }
 
   for (const { dir, manifest } of bundles) {
     // `git show <tag>:<path>` and `git diff -- <path>` need POSIX separators.
@@ -322,7 +328,7 @@ async function main() {
       // yet — demanding it there made every version-bumping PR red on rule 5
       // while rule 3 (bump the version) simultaneously required the bump.
       // A PR merges, then main is tagged; that is the order this enforces.
-      if (onMergedLine()) {
+      if (lineState === 'merged') {
         const current = name + '@' + manifest.version
         if (!tags.includes(current)) {
           problems.push(label + ' (' + name + '): version ' + manifest.version + ' has no tag ' + current + ' - every merged version must be tagged')
