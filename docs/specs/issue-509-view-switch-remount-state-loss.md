@@ -55,6 +55,6 @@ key 相同依然是两个实例，切视图照样重挂载。独立审查实际�
 ## 已接受代价
 
 - 折叠区不再原地展开，改为跳转到专用视图（用户在意图确认阶段选择了这个取舍）。
-- 隐藏宿主仍会挂载，其 `useEffect` 在面板打开时就跑：折叠状态下默认多 3 个 GET
-  （`/credential-vault/api/list`、`/audit`、`/prompt-inject/state`）。换成「首次打开才挂载、之后常驻」
+- 隐藏宿主仍会挂载，其 `useEffect` 在面板打开时就跑：折叠状态下默认多 **4** 个 GET
+  （`/credential-vault/api/list`、`/audit`、`/prompt-inject/state`、`/inventory/sync`）。换成「首次打开才挂载、之后常驻」
   需要额外的 per-component 标志，未在本 issue 内引入。

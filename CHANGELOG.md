@@ -31,10 +31,14 @@ test-only changes are exempt.
 不再增删节点。总览里的三个 live 分区因此改为**跳转入口**（点击切到对应专用视图），不再原地展开——
 原地展开与「单一挂载点」不可兼得，取舍已在代码注释里写明。
 
-**验证**：`test/issue-509-view-switch-remount.test.mjs` 4 项钉住「每个有状态组件只有一个挂载点 / 由
+**验证**：`test/issue-509-view-switch-remount.test.mjs` 5 项钉住「每个有状态组件只有一个挂载点 / 由
 persistentHost 承载 / 总览入口是跳转而非内嵌 / SyncPanel 不会因重挂载重置 seed」。反向验证：给任一组件
 加第二个挂载点 → 2 项变红（**这是上一版测不到的失效模式：key 相同但挂载点重复**）。
 另修正 `client.test.mjs` 的统计用例只统计可见节点——常驻后隐藏视图的节点仍在树里，原断言会误收。
+
+**已接受代价**：折叠区不再原地展开，改为跳转到专用视图；隐藏宿主仍会挂载，折叠状态下打开面板默认多
+**4** 个 GET（`/credential-vault/api/list`、`/audit`、`/prompt-inject/state`、`/inventory/sync`）。
+「首次打开才挂载、之后常驻」需要 per-component 标志，未在本 issue 内引入。
 
 ### dsh-inventory 0.15.40 — 同步安装/发布失败透出服务端错误详情(#508)
 

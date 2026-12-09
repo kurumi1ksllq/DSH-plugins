@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
+import { makeReactRuntime } from './support/react-runtime.mjs'
+
 /**
  * #509 — 切换视图丢弃未保存输入。
  *
@@ -84,4 +86,149 @@ test('#509 同步面板的表单态不会被重挂载重置', () => {
   const syncSource = readFileSync(new URL('../client/60-sync.js', import.meta.url), 'utf8')
   assert.match(syncSource, /const seeded = React\.useRef\(false\)/, 'SyncPanel 的表单 seed 由 ref 控制')
   assert.equal(mountCount('SyncPanel'), 1, 'SyncPanel 重挂载即重新 seed，必须只有一个挂载点')
+})
+// ---- 渲染断言：宿主必须真的在树里且非空 ----
+//
+// 上面四条读源码的断言抓不到最要命的失效模式：`persistentHost` 隐藏时改成
+// `return null`（等于把「隐藏 = 卸载」塞回去），或者 `persistentLiveHosts`
+// 只在某个视图下展开——两种都是源码形态看着没问题、行为却退回 bug。
+// 实测：这两种变异下四条源码断言仍全绿。
+//
+// 这条断言的是**结构结果**：任何一个视图下，四个宿主都必须在树里且各带内容。
+// 不能用「输入是否保留」来写——harness 的 hook 槽按组件函数分配，变异 E 下
+// 输入值仍「保留」，会假绿。
+
+const SNAPSHOT_509 = {
+  generatedAt: 1,
+  profile: { dir: 'C:/p/desktop', bundles: [] },
+  packages: [],
+  rows: [],
+  mcp: [],
+  skills: [],
+  tools: [],
+  workspaces: [],
+  counts: { declared: 0, projectSkills: 0, sharedSkills: 0 },
+}
+
+function textOf509(node) {
+  if (node === null || node === undefined) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf509).join('')
+  return textOf509(node.children)
+}
+
+function findNode509(node, predicate) {
+  if (node === null || node === undefined || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findNode509(child, predicate)
+      if (hit) return hit
+    }
+    return null
+  }
+  if (predicate(node)) return node
+  return findNode509(node.children, predicate)
+}
+
+function resolveTree509(node) {
+  if (node === null || node === undefined) return null
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(resolveTree509).filter((child) => child !== null)
+  if (typeof node.type === 'function') return resolveTree509(node.type(node.props ?? {}))
+  return { ...node, children: resolveTree509(node.children) }
+}
+
+async function boot509() {
+  const { React, render } = makeReactRuntime()
+  let loaded = null
+  globalThis.window = { __ModuleLoader__: { load: (definition) => (loaded = definition) } }
+  await import(new URL(`../client.js?v=issue509-host-${Math.random()}`, import.meta.url).href)
+  const module = loaded.factory(() => React)
+  const dictionary = {}
+  const injections = []
+  const registrations = []
+  module.apply({
+    effect: (fn) => fn(),
+    locale: { register: (ns, dict) => Object.assign(dictionary, dict.zh), bind: () => (key) => dictionary[key] ?? key },
+    layout: { selectPanel() {} },
+    slots: {
+      inject: (name, factory) => injections.push({ name, factory }),
+      register: (spec, component) => registrations.push({ spec, component }),
+    },
+  })
+  for (const injection of injections) injection.factory()
+  const main = registrations.find((entry) => entry.spec.name === 'main')
+
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url)
+    if (String(options.method ?? 'GET').toUpperCase() === 'POST') return { ok: true, status: 200, json: async () => ({ ok: true }) }
+    if (target.startsWith('/credential-vault/api/')) return { ok: true, status: 200, json: async () => ({ ok: true, entries: [], records: [] }) }
+    if (target.startsWith('/prompt-inject')) return { ok: true, status: 200, json: async () => ({ text: 'stored' }) }
+    if (target === '/inventory/sync') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          rows: [],
+          state: { repo: 'me/repo', mode: 'github', ref: 'main', path: 'dsh-manifest.json', machineId: 'm1' },
+          counts: {},
+          capabilities: { canPull: true, canPublish: true },
+          manifest: { fleetMachines: 1, publishedByThisMachine: true },
+        }),
+      }
+    }
+    if (target.startsWith('/websearch')) return { ok: true, status: 200, json: async () => ({ providers: [], stats: {} }) }
+    return { ok: true, status: 200, json: async () => SNAPSHOT_509 }
+  }
+
+  const props = main.spec.inject()
+  render(main.component, props)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  return {
+    tree: () => resolveTree509(render(main.component, props)),
+    render: () => render(main.component, props),
+    navigate: (label) => {
+      const entry = findNode509(resolveTree509(render(main.component, props)), (node) => node.type === 'button' && node.props?.['aria-label'] === label)
+      assert.ok(entry, `navigation entry 缺失: ${label}`)
+      entry.props.onClick()
+    },
+  }
+}
+
+/** 四个常驻宿主：key → 是否在树里、是否有渲染内容。 */
+function hostsOf(tree) {
+  const found = {}
+  const walk = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child)
+      return
+    }
+    const key = node.props?.key
+    if (key === 'providers' || key === 'credentials' || key === 'prompt' || key === 'sync') {
+      // 只认宿主：它是带 hidden 或 display 控制的那层 div。
+      if (node.props?.hidden === true || node.props?.style?.display !== undefined) {
+        found[key] = { present: true, hasContent: textOf509(node).length > 0 || (node.children ?? []).length > 0 }
+      }
+    }
+    walk(node.children)
+  }
+  walk(tree)
+  return found
+}
+
+test('#509 每个视图下四个宿主都在树里且非空（隐藏 ≠ 卸载）', async () => {
+  const panel = await boot509()
+  const views = ['总览', 'Web 搜索提供方', '提示词注入', '凭据保险库', '同步']
+
+  for (const label of views) {
+    panel.navigate(label)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const hosts = hostsOf(panel.tree())
+
+    for (const key of ['providers', 'credentials', 'prompt', 'sync']) {
+      assert.ok(hosts[key]?.present, `视图「${label}」下宿主 ${key} 不在树里——隐藏不能等于卸载，否则组件会重挂载并丢输入`)
+      assert.ok(hosts[key]?.hasContent, `视图「${label}」下宿主 ${key} 是空的——组件必须已挂载`)
+    }
+  }
 })
