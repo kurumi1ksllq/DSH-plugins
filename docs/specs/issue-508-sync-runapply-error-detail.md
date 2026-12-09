@@ -17,5 +17,13 @@
 - `packages/dsh-inventory/test/issue-508-sync-apply-error.test.mjs`:mock 安装接口返回 500 + JSON `{error:"boom"}`,断言面板错误文案含 `boom` 而非仅 `HTTP 500`。
 - 反向验证:把 `runApply` 改回「先 `response.json()` 再 `detailOf(response)`」的旧序,断言变红。
 
+## 审查裁决（独立视角复核后）
+
+- **m1 200 + `{ok:false}` 无 error 时只剩 `HTTP 200`**：不改。PR 前即存在，属另一类问题（业务失败与解析失败不可区分），不在本 issue 范围；需要时另开 issue。
+- **m2 `detailOf` 变 async 后部分分支不再 await**：不改，无实际影响。
+- **n1 测试辅助函数与 client.test.mjs 重复约 130 行**：不改。`test/support/` 下无共享渲染模块，提取属独立重构，会扩大本 PR 范围。
+- **n3 spec/CHANGELOG/测试里「磁盘满」与「boom」占位不一致**：不改，无功能影响。
+- 已实测确认：真实 `Response` 二次 `json()` 抛 `TypeError`，与测试 mock 语义一致；body 为 JSON `null` 时 `parsed !== undefined` 正确复用，不与「未传」混淆。
+
 ## 变更点
 仅客户端错误提取顺序,无接口变更。
