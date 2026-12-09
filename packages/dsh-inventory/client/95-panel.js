@@ -740,8 +740,17 @@
       // The two live sections lead the overview: they are the settings the
       // tool list only describes, and the provider list is the page's live,
       // actionable half. Same page, same switch-and-row language, different
-      // data source. Both stay mounted, so folding one away does not throw
-      // away a half-typed prompt.
+      // data source.
+      //
+      // These three components are NEVER unmounted by view switching or by
+      // folding their section away (#509). React identifies a component by its
+      // position in the tree plus its key: rendering `WebSearchProviders` inside
+      // a Section on the overview but inside a bare div on the dedicated view
+      // changed BOTH, so every navigation remounted it and threw away the
+      // half-typed prompt / the vault selection. Two rules keep it mounted:
+      //   1. the same key everywhere (`providers` / `credentials` / `prompt`);
+      //   2. one always-present host per component, hidden with CSS instead of
+      //      dropped from the tree — the Section's `keepMounted` does that.
       const liveSections = [
         h(
           Section,
@@ -754,8 +763,9 @@
             open: providersOpen,
             onToggle: () => setProvidersOpen((prev) => !prev),
             showCount: false,
+            keepMounted: true,
           },
-          providersOpen ? h(WebSearchProviders, { key: 'providers-panel', t }) : null,
+          h(WebSearchProviders, { key: 'providers', t }),
         ),
         h(
           Section,
@@ -768,8 +778,9 @@
             open: credentialsOpen,
             onToggle: () => setCredentialsOpen((prev) => !prev),
             showCount: false,
+            keepMounted: true,
           },
-          credentialsOpen ? h(CredentialVault, { key: 'credentials-panel', t }) : null,
+          h(CredentialVault, { key: 'credentials', t }),
         ),
         h(
           Section,
@@ -782,8 +793,9 @@
             open: promptOpen,
             onToggle: () => setPromptOpen((prev) => !prev),
             showCount: false,
+            keepMounted: true,
           },
-          promptOpen ? h(PromptInjector, { key: 'prompt-panel', t }) : null,
+          h(PromptInjector, { key: 'prompt', t }),
         ),
       ]
 

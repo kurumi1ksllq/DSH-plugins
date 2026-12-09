@@ -20,3 +20,19 @@
 
 ## 变更点
 仅客户端挂载与状态归属,无接口变更。
+
+## 实现与测试口径（与验收的偏差，附理由）
+
+- **验收原写「切视图后输入被清空（变红）」，实际改为结构断言**。理由：`test/support/react-runtime.mjs`
+  的 hook 槽按**组件函数**分配（`WeakMap<Function, slots>`），对同一组件函数重复 render 时槽位沿用，
+  **模拟不出 React 的「key/父节点变化 → 卸载重挂载」语义**。实测：先写的渲染式用例对着**未修复**的
+  代码也是绿的（假绿），所以改为钉住决定重挂载的那条结构契约：同一 live 组件在两个视图里必须是同一个
+  key，且 Section 折叠时必须 `keepMounted`（隐藏而非卸载）。
+- **折叠也会卸载**：`Section` 原本 `open ? body : null`，即使 key 一致，折叠一次也丢输入。因此新增
+  `keepMounted` 参数，三个 live 分区都传 `true`。
+- **隐藏体不带 `inv-card`**：该类名是玻璃面契约，隐藏节点带上它会被 `client.test.mjs` 的
+  「总览每张卡片都是玻璃」断言误收（首次实现即踩到，已修复）。
+
+**反向验证**（均已实测）：
+- 只把一处的 key 改回 `providers-OLD` → key 用例变红；
+- 折叠分支改成 `false && keepMounted` → keepMounted 用例变红。

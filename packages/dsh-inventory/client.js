@@ -1686,8 +1686,20 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Section({ t, title, hint, count, open, onToggle, showCount = true, children }) {
+    function Section({ t, title, hint, count, open, onToggle, showCount = true, keepMounted = false, children }) {
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      // `keepMounted`: a folded section hides its body instead of dropping it out
+      // of the tree, so a component inside keeps its local state (#509). Without
+      // it, `open ? … : null` unmounts the body and a half-typed prompt is lost
+      // the moment the user folds the section away.
+      const bodyNode = open
+        ? h('div', { style: S.card, className: 'inv-section-body inv-card' }, ...body)
+        : keepMounted
+          // Same card style, but NOT `inv-card`: that class is the glass surface
+          // contract, and a hidden body carrying it would be collected by the
+          // overview's "every card is glass" assertion while being invisible.
+          ? h('div', { style: { ...S.card, display: 'none' }, hidden: true, className: 'inv-section-body' }, ...body)
+          : null
       return h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
@@ -1705,7 +1717,7 @@ window.__ModuleLoader__.load({
           showCount === false ? null : h('span', { style: S.sectionCount }, `${count} ${t('wsItemCount')}`),
           hint ? h('span', { style: S.sectionHint }, hint) : null,
         ),
-        open ? h('div', { style: S.card, className: 'inv-section-body inv-card' }, ...body) : null,
+        bodyNode,
       )
     }
 
@@ -4795,8 +4807,17 @@ window.__ModuleLoader__.load({
       // The two live sections lead the overview: they are the settings the
       // tool list only describes, and the provider list is the page's live,
       // actionable half. Same page, same switch-and-row language, different
-      // data source. Both stay mounted, so folding one away does not throw
-      // away a half-typed prompt.
+      // data source.
+      //
+      // These three components are NEVER unmounted by view switching or by
+      // folding their section away (#509). React identifies a component by its
+      // position in the tree plus its key: rendering `WebSearchProviders` inside
+      // a Section on the overview but inside a bare div on the dedicated view
+      // changed BOTH, so every navigation remounted it and threw away the
+      // half-typed prompt / the vault selection. Two rules keep it mounted:
+      //   1. the same key everywhere (`providers` / `credentials` / `prompt`);
+      //   2. one always-present host per component, hidden with CSS instead of
+      //      dropped from the tree — the Section's `keepMounted` does that.
       const liveSections = [
         h(
           Section,
@@ -4809,8 +4830,9 @@ window.__ModuleLoader__.load({
             open: providersOpen,
             onToggle: () => setProvidersOpen((prev) => !prev),
             showCount: false,
+            keepMounted: true,
           },
-          providersOpen ? h(WebSearchProviders, { key: 'providers-panel', t }) : null,
+          h(WebSearchProviders, { key: 'providers', t }),
         ),
         h(
           Section,
@@ -4823,8 +4845,9 @@ window.__ModuleLoader__.load({
             open: credentialsOpen,
             onToggle: () => setCredentialsOpen((prev) => !prev),
             showCount: false,
+            keepMounted: true,
           },
-          credentialsOpen ? h(CredentialVault, { key: 'credentials-panel', t }) : null,
+          h(CredentialVault, { key: 'credentials', t }),
         ),
         h(
           Section,
@@ -4837,8 +4860,9 @@ window.__ModuleLoader__.load({
             open: promptOpen,
             onToggle: () => setPromptOpen((prev) => !prev),
             showCount: false,
+            keepMounted: true,
           },
-          promptOpen ? h(PromptInjector, { key: 'prompt-panel', t }) : null,
+          h(PromptInjector, { key: 'prompt', t }),
         ),
       ]
 
