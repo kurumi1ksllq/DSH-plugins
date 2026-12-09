@@ -1,0 +1,13 @@
+{
+  "issue": 517,
+  "grade": "trivial",
+  "stage": "spec",
+  "updatedAt": "2026-12-07T15:51:36+08:00",
+  "tickets": [
+    { "id": 1, "title": "审计末行边框判断改为切片后长度", "state": "todo" },
+    { "id": 2, "title": "反向验证测试", "state": "todo" }
+  ],
+  "ci": { "run": 0, "max": 2, "status": "none" },
+  "review": { "state": "not-started", "axes": 2 },
+  "merge": { "authorized": false }
+}
