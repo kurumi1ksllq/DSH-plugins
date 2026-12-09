@@ -11,7 +11,22 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 100 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 101 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-inventory 0.15.40 — 同步安装/发布失败透出服务端错误详情(#508)
+
+**问题**：`client/60-sync.js` 的 `runApply` 先 `await response.json()` 消费了响应体，失败时又让
+`detailOf(response)` 二次 `response.json()`。Response 的 body 只能消费一次，第二次读取抛错被
+`detailOf` 内部的 `catch` 吞掉，于是面板只剩 `HTTP 500`——服务端返回的「磁盘满」这类真实原因
+被丢掉，用户无从排查。同文件 `save()` 不预消费 body，所以那条路径正常；`runApply` 是唯一漏洞。
+
+**修法**：`detailOf(response, parsed)` 增加可选的已解析 body 参数；`runApply` 自己读一次 body
+（非 JSON 时置 `null`），再把结果交给 `detailOf`，不再二次读取。非 JSON 响应体仍回落到
+`HTTP <status>`，不静默。
+
+**验证**：新增 `test/issue-508-sync-apply-error.test.mjs` 4 项（error 字段透出 / results[] 逐项
+透出 / 非 JSON 回落状态码 / 成功路径不受影响），mock 的 `json()` 按真实语义只允许读一次。
+把 `runApply` 改回旧序后 3 项变红（已实测）。
 
 ### dsh-ecc-skills 0.6.3 — 登记为 DSH-plugins 第九个 bundle(#392)
 

@@ -2274,10 +2274,17 @@ window.__ModuleLoader__.load({
         load()
       }, [load])
 
-      /** Read the JSON error detail the host put in the body, if any. */
-      const detailOf = async (response) => {
+      /**
+       * Read the JSON error detail the host put in the body, if any.
+       *
+       * `parsed` lets a caller that ALREADY read the body hand it over: a Response
+       * body can only be consumed once, so a second `response.json()` here threw
+       * and the catch below swallowed it, leaving a bare `HTTP <status>` on screen
+       * while the host's real reason ("磁盘满") was lost (#508).
+       */
+      const detailOf = async (response, parsed) => {
         try {
-          const body = await response.json()
+          const body = parsed !== undefined ? parsed : await response.json()
           if (typeof body?.error === 'string' && body.error.length > 0) return body.error
           if (Array.isArray(body?.results)) {
             const failed = body.results.filter((item) => item.ok !== true)
@@ -2327,8 +2334,17 @@ window.__ModuleLoader__.load({
               headers: { 'content-type': 'application/json', accept: 'application/json' },
               body: JSON.stringify(body),
             })
-            const result = await response.json()
-            if (!response.ok || result?.ok !== true) throw new Error(await detailOf(response))
+            // Read the body exactly once and hand it to detailOf. A Response can
+            // only be consumed once, so letting detailOf read it again threw and
+            // fell back to a bare HTTP status (#508). A non-JSON body leaves
+            // `result` null and detailOf reports the status instead.
+            let result = null
+            try {
+              result = await response.json()
+            } catch {
+              result = null
+            }
+            if (!response.ok || result?.ok !== true) throw new Error(await detailOf(response, result))
             if (tag === 'install') {
               setNotice(t('syncInstalled').replace('{count}', String(result.applied ?? 0)))
               setSelection([])
