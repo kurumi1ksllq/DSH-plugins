@@ -20,3 +20,41 @@
 
 ## 变更点
 仅客户端挂载与状态归属,无接口变更。
+
+## 实现（含一次被推翻的修法，附理由）
+
+### 第一版（错误，已推翻）
+
+只把两处的 key 统一成 `providers`/`credentials`/`prompt`，并给 `Section` 加 `keepMounted` 让折叠时不卸载。
+**这个前提是错的**：React 的 key 只在**同一个父节点内**区分兄弟。总览里组件的父链是
+`S.page > Section > div.inv-section-body`，专用视图里是 `S.page > div(wrapper)`——父链不同，
+key 相同依然是两个实例，切视图照样重挂载。独立审查实际比对渲染路径并建模验证了这一点。
+
+第一版的测试也测不出来：它只断言「两处 key 相同」，而这恰好是错误修法的产物。
+
+### 第二版（当前）
+
+**每个有状态组件只保留一个挂载点**：
+
+- `persistentLiveHosts`：四个组件（providers / credentials / prompt / sync）各渲染一次，作为
+  `S.page` 的直接子节点；视图切换只改 `display:none` + `hidden`，不增删节点。
+- 总览里的三个 live 分区改为**跳转入口**（`setView(target)`），不再原地展开。原地展开与单一挂载点
+  不可兼得，取舍已写进代码注释。
+- workspace 分支加回 `view === 'workspaces' || view === 'workspace'` 条件——常驻化后
+  `WorkspaceDetail` 会在 `workspace === null` 时被渲染并崩溃（首次实现即踩到，已修）。
+
+## 测试口径
+
+- `test/issue-509-view-switch-remount.test.mjs` 4 项：单挂载点 / 由 persistentHost 承载 /
+  总览入口是跳转 / SyncPanel 不因重挂载重置 seed。
+- **反向验证**：给任一组件加第二个挂载点 → 2 项变红。这覆盖了第一版测不到的失效模式
+  （key 相同但挂载点重复）。
+- `client.test.mjs` 的统计用例改为只统计可见节点：常驻后隐藏视图的节点仍在树里，原断言会误收
+  （实测从 4 个 cell 变 5 个）。
+
+## 已接受代价
+
+- 折叠区不再原地展开，改为跳转到专用视图（用户在意图确认阶段选择了这个取舍）。
+- 隐藏宿主仍会挂载，其 `useEffect` 在面板打开时就跑：折叠状态下默认多 **4** 个 GET
+  （`/credential-vault/api/list`、`/audit`、`/prompt-inject/state`、`/inventory/sync`）。换成「首次打开才挂载、之后常驻」
+  需要额外的 per-component 标志，未在本 issue 内引入。

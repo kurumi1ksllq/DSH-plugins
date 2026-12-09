@@ -19,11 +19,8 @@
       // the cross-machine manifest, and the last two the live settings that used
       // to have their own sidebar entries (web-search providers, prompt text).
       const [view, setView] = React.useState('global')
-      // Live sections keep the panel's open-on-load default (packages on, the
-      // long lists folded), because their data is not in the snapshot.
-      const [providersOpen, setProvidersOpen] = React.useState(true)
-      const [promptOpen, setPromptOpen] = React.useState(false)
-      const [credentialsOpen, setCredentialsOpen] = React.useState(false)
+      // The live sections no longer fold in place: they navigate to their own
+      // view, which is the single mount point for each component (#509).
       const [currentWorkspace, setCurrentWorkspace] = React.useState('')
       const [wsBusy, setWsBusy] = React.useState('')
       const [wsError, setWsError] = React.useState('')
@@ -737,59 +734,83 @@
         ),
       ]
 
-      // The two live sections lead the overview: they are the settings the
-      // tool list only describes, and the provider list is the page's live,
-      // actionable half. Same page, same switch-and-row language, different
-      // data source. Both stay mounted, so folding one away does not throw
-      // away a half-typed prompt.
+      // The live settings lead the overview as LINKS, not as inline panels
+      // (#509). Each of these components has exactly ONE mount point — the
+      // persistent host below — because React identifies a component by its
+      // parent chain plus its key: rendering it under a Section here and under
+      // a wrapper div on the dedicated view made two instances, and navigating
+      // between them remounted and discarded local state (half-typed prompt,
+      // vault selection, sync form). Matching keys do not help; keys only
+      // separate siblings inside ONE parent.
+      //
+      // So the overview rows navigate instead of expanding. The trade is
+      // explicit: folding in place kept the instance too, but only while the
+      // section stayed mounted, and it still lost the state on navigation.
+      const liveSectionRow = (key, title, hint, target) =>
+        h(
+          'div',
+          { key, style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'inv-btn',
+              style: S.sectionHead,
+              onClick: () => setView(target),
+            },
+            h('span', { className: 'inv-chev', style: { ...S.chev, transform: 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
+            h('span', { style: S.sectionTitle }, title),
+            h('span', { style: S.sectionHint }, hint),
+          ),
+        )
+
       const liveSections = [
-        h(
-          Section,
-          {
-            key: 'providers',
-            t,
-            title: t('providerSection'),
-            hint: t('providerHint'),
-            count: 0,
-            open: providersOpen,
-            onToggle: () => setProvidersOpen((prev) => !prev),
-            showCount: false,
-          },
-          providersOpen ? h(WebSearchProviders, { key: 'providers-panel', t }) : null,
-        ),
-        h(
-          Section,
-          {
-            key: 'credentials',
-            t,
-            title: t('credentialSection'),
-            hint: t('credentialToolHint'),
-            count: 0,
-            open: credentialsOpen,
-            onToggle: () => setCredentialsOpen((prev) => !prev),
-            showCount: false,
-          },
-          credentialsOpen ? h(CredentialVault, { key: 'credentials-panel', t }) : null,
-        ),
-        h(
-          Section,
-          {
-            key: 'prompt',
-            t,
-            title: t('promptSection'),
-            hint: t('promptDescription'),
-            count: 0,
-            open: promptOpen,
-            onToggle: () => setPromptOpen((prev) => !prev),
-            showCount: false,
-          },
-          promptOpen ? h(PromptInjector, { key: 'prompt-panel', t }) : null,
-        ),
+        liveSectionRow('providers', t('providerSection'), t('providerHint'), 'providers'),
+        liveSectionRow('credentials', t('credentialSection'), t('credentialToolHint'), 'credentials'),
+        liveSectionRow('prompt', t('promptSection'), t('promptDescription'), 'prompt'),
       ]
 
       // Left navigation rail (issue #91): the six views in two groups. Counts
       // mirror what the views will show; the workspace detail keeps the
       // highlight on 工作区 because it is the same view state.
+      /**
+       * The one mount point for each live component (#509).
+       *
+       * React identifies a component by the parent chain AND the key, so
+       * rendering the same component under two different parents ("overview"
+       * vs "dedicated view") is two different instances — navigating remounts
+       * it and the local state (half-typed prompt, vault selection, sync form)
+       * is discarded. Matching keys do not help: keys only separate siblings
+       * inside one parent.
+       *
+       * So each component is rendered exactly once, as a direct child of this
+       * page column, and views only toggle its visibility. The instance is
+       * created on first render and survives every navigation.
+       *
+       * Loading cost: a hidden host still mounts, so its `useEffect` fires on
+       * panel open even while folded. That is the price of not remounting —
+       * the alternative (lazy mount, then keep) needs a "has been opened" flag
+       * per component, and was not worth the extra state here.
+       */
+      const persistentHost = (key, visible, node) =>
+        h(
+          'div',
+          {
+            key,
+            hidden: visible ? undefined : true,
+            'aria-hidden': visible ? undefined : 'true',
+            style: visible ? { display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '12px', paddingBottom: '28px' } : { display: 'none' },
+          },
+          node,
+        )
+
+      const persistentLiveHosts = [
+        persistentHost('providers', view === 'providers', h(WebSearchProviders, { key: 'providers', t })),
+        persistentHost('credentials', view === 'credentials', h(CredentialVault, { key: 'credentials', t })),
+        persistentHost('prompt', view === 'prompt', h(PromptInjector, { key: 'prompt', t })),
+        persistentHost('sync', view === 'sync', h(SyncPanel, { key: 'sync-panel', t, onReloadSnapshot: () => load(true) })),
+      ]
+
       const pageChildren = [
               // (the page column is a fixed 780px list width on purpose: the tool
               // survey reads like an inset list, and the live sections follow it)
@@ -851,21 +872,17 @@
                   ),
                 )
               : null,
-            isLiveView
-              ? h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '12px', paddingBottom: '28px' } },
-                  view === 'providers'
-                    ? h(WebSearchProviders, { key: 'providers', t })
-                    : view === 'credentials'
-                      ? h(CredentialVault, { key: 'credentials', t })
-                      : h(PromptInjector, { key: 'prompt', t }),
-                )
-              : view === 'sync'
-              ? h(SyncPanel, { key: 'sync-panel', t, onReloadSnapshot: () => load(true) })
-              : view === 'global'
-                ? [...liveSections, ...overviewSections]
-                : showList
+            // Live components are NOT rendered here. They live in one fixed host
+            // below (`persistentLiveHosts`), so both this view branch and the
+            // dedicated views reach the SAME component instance (#509).
+            //
+            // This branch only covers the views that have no persistent host:
+            // the overview and the workspace pages. The live/sync views render
+            // nothing here because their component lives in the host list below.
+            view === 'global'
+              ? [...liveSections, ...overviewSections]
+              : view === 'workspaces' || view === 'workspace'
+                ? showList
                   ? h(WorkspaceList, { key: 'ws-list', t, data, onEnter: openWorkspace, query: wsQuery, hiddenSkills, showHiddenSkills })
                   : h(WorkspaceDetail, {
                       key: 'ws-detail',
@@ -882,7 +899,25 @@
                       skillsOpen: detailOpen.skills,
                       onToggleMcp: () => toggleDetail('mcp'),
                       onToggleSkills: () => toggleDetail('skills'),
-                    }),
+                    })
+                : null,
+            // ---- persistent hosts (#509) ----
+            // One mount point per live component, always a direct child of this
+            // same parent (`S.page`), toggled with CSS instead of removed from
+            // the tree.
+            //
+            // Why not "same key in two places": React keys only distinguish
+            // siblings *within the same parent*. Rendering `PromptInjector`
+            // inside a Section on the overview and inside a wrapper div on the
+            // dedicated view changed the parent chain, so matching keys did
+            // nothing — React treated them as different instances and remounted,
+            // discarding the half-typed prompt. Verified against React's
+            // reconciler rule, not assumed.
+            //
+            // SyncPanel shares the same mechanism: its form is held by a
+            // `seeded` ref that resets on mount, so a remount re-seeds the form
+            // from the server and the user's edits vanish.
+            ...persistentLiveHosts,
             wsError.length > 0
               ? h(
                   'div',
