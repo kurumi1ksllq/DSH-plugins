@@ -196,20 +196,8 @@
       )
     }
 
-    function Section({ t, title, hint, count, open, onToggle, showCount = true, keepMounted = false, children }) {
+    function Section({ t, title, hint, count, open, onToggle, showCount = true, children }) {
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
-      // `keepMounted`: a folded section hides its body instead of dropping it out
-      // of the tree, so a component inside keeps its local state (#509). Without
-      // it, `open ? … : null` unmounts the body and a half-typed prompt is lost
-      // the moment the user folds the section away.
-      const bodyNode = open
-        ? h('div', { style: S.card, className: 'inv-section-body inv-card' }, ...body)
-        : keepMounted
-          // Same card style, but NOT `inv-card`: that class is the glass surface
-          // contract, and a hidden body carrying it would be collected by the
-          // overview's "every card is glass" assertion while being invisible.
-          ? h('div', { style: { ...S.card, display: 'none' }, hidden: true, className: 'inv-section-body' }, ...body)
-          : null
       return h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
@@ -227,7 +215,7 @@
           showCount === false ? null : h('span', { style: S.sectionCount }, `${count} ${t('wsItemCount')}`),
           hint ? h('span', { style: S.sectionHint }, hint) : null,
         ),
-        bodyNode,
+        open ? h('div', { style: S.card, className: 'inv-section-body inv-card' }, ...body) : null,
       )
     }
 

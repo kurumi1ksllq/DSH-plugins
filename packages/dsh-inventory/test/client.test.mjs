@@ -1312,11 +1312,26 @@ test('the overview statistics match the three sections', async () => {
   const { tree } = await bootPanel(SNAPSHOT, { version: 'stats-case' })
   const current = tree()
 
+  // Only VISIBLE nodes count. Since #509 the live views (providers, credentials,
+  // prompt, sync) stay mounted but hidden with `display:none`, so their buttons
+  // are still in the tree — counting them here measured a view the user cannot
+  // see, and made the statistic assertion depend on unrelated views.
+  const visible = (node) => node.props?.style?.display !== 'none' && node.props?.hidden !== true
+
   const cells = []
-  eachNode(current, (node) => {
-    if (node.props?.style?.padding === '12px 16px') cells.push(textOf(node))
-  })
-  assert.equal(cells.length, 4, `expected 4 statistic cells, got ${cells.length}`)
+  const walk = (node, shown) => {
+    if (node === null || node === undefined || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child, shown)
+      return
+    }
+    const nowShown = shown && visible(node)
+    if (nowShown && node.props?.style?.padding === '12px 16px') cells.push(textOf(node))
+    walk(node.children, nowShown)
+  }
+  walk(current, true)
+
+  assert.equal(cells.length, 4, `expected 4 statistic cells, got ${cells.length}: ${cells.join(' | ')}`)
   assert.deepEqual(
     cells.map((cell) => cell.replace(/\d+\s*/, '')),
     ['插件包', 'MCP 服务器', '技能', '工作区'],

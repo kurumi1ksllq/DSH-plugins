@@ -13,29 +13,28 @@ test-only changes are exempt.
 
 > 本段现有 102 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
 
-### dsh-inventory 0.15.41 — 切视图与折叠不再丢弃未保存输入(#509)
+### dsh-inventory 0.15.41 — 切换视图不再丢弃未保存输入(#509)
 
-**问题**：侧栏导航切视图时整树重挂载，三处 live 组件的本地状态被丢弃：
+**问题**：侧栏导航切视图时组件被重挂载，未保存的输入丢失：
 
-1. `WebSearchProviders` / `CredentialVault` / `PromptInjector` 在「总览」里挂在
-   Section 卡片内、key 是 `providers-panel` / `credentials-panel` / `prompt-panel`；
-   在各自专用视图里挂在独立 div 内、key 是 `providers` / `credentials` / `prompt`。
-   key 与父节点**同时**变化，React 必然重挂载——提示词半截文本、凭据选中项、
-   提供方选中项全部丢失。
-2. `Section` 在折叠时 `open ? body : null`，组件直接从树里消失，**折叠一次也丢输入**。
-3. `SyncPanel` 的表单态由 `seeded` ref 控制，重挂载后 ref 归零，表单被服务端重新 seed。
+- `WebSearchProviders` / `CredentialVault` / `PromptInjector` 在「总览」里挂在 Section 卡片内、
+  在各自专用视图里挂在独立 wrapper 内——**两条父链不同**，React 视为两个实例，导航即重挂载。
+  提示词半截文本、凭据选中项、提供方选中项全部丢失。
+- `SyncPanel` 同样只在 `view === 'sync'` 分支里渲染，切走即卸载；它的表单态由 `seeded` ref 持有，
+  重挂载后 ref 归零，表单被服务端重新 seed，用户编辑被覆盖。
 
-**修法**：
-- 两处挂载点统一 key（`providers` / `credentials` / `prompt`）。
-- `Section` 新增 `keepMounted`：折叠时渲染 body 但用 `display:none` 隐藏，而不是返回
-  `null`。三个 live 分区都传 `keepMounted: true`。
-- 隐藏体不带 `inv-card` 类——那是玻璃面契约，隐藏节点携带它会被「总览每张卡片都是玻璃」
-  的断言误收。
+**根因（第一版修法错了）**：最初只把两处的 key 统一成 `providers`/`credentials`/`prompt` 就以为修好了。
+**不够**——React 的 key 只在**同一个父节点内**区分兄弟；父链不同时，key 相同仍是两个实例。
+独立审查实际比对了两条渲染路径的父链并建模验证，确认切视图仍会重挂载。
 
-**验证**：新增 `test/issue-509-view-switch-remount.test.mjs` 3 项（key 一致 / 同步面板挂载
-身份 / keepMounted 折叠保活）。**说明**：`test/support/react-runtime.mjs` 的 hook 槽按组件
-函数分配，模拟不出「key/父节点变化 → 卸载」，所以这里断言的是决定重挂载的结构契约
-（源码结构），已实测反向验证：改回旧 key 或去掉 keepMounted 分别变红。
+**修法**：每个组件只保留**一个挂载点**，由常驻宿主承载，视图切换只改显隐（`display:none` + `hidden`），
+不再增删节点。总览里的三个 live 分区因此改为**跳转入口**（点击切到对应专用视图），不再原地展开——
+原地展开与「单一挂载点」不可兼得，取舍已在代码注释里写明。
+
+**验证**：`test/issue-509-view-switch-remount.test.mjs` 4 项钉住「每个有状态组件只有一个挂载点 / 由
+persistentHost 承载 / 总览入口是跳转而非内嵌 / SyncPanel 不会因重挂载重置 seed」。反向验证：给任一组件
+加第二个挂载点 → 2 项变红（**这是上一版测不到的失效模式：key 相同但挂载点重复**）。
+另修正 `client.test.mjs` 的统计用例只统计可见节点——常驻后隐藏视图的节点仍在树里，原断言会误收。
 
 ### dsh-inventory 0.15.40 — 同步安装/发布失败透出服务端错误详情(#508)
 

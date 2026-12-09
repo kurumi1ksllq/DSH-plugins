@@ -3,103 +3,85 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 /**
- * #509 — 侧栏导航切视图时整树重挂载，未保存的本地输入被丢弃。
+ * #509 — 切换视图丢弃未保存输入。
  *
- * 为什么这里断言源码结构而不是渲染结果：`test/support/react-runtime.mjs` 的
- * hook 槽按「组件函数」分配（WeakMap<Function, slots>），对同一个组件函数
- * 重复 render 时槽位沿用，模拟不出 React 的「key/父节点变化 → 卸载重挂载」
- * 语义。实测：把 key 改回旧值 `providers` 后，一个"切视图 → 输入仍在"的
- * 渲染断言在未修复代码上**也是绿的**（假绿）。所以这里钉住那条决定重挂载
- * 的结构契约：同一个 live 组件在两种视图下必须是同一个 key，而 key 唯一才能
- * 让 React 走复用路径。
+ * ## 为什么这条测试是结构断言
  *
- * 这条契约是公开的（组件在 React 树里的身份），不涉及私有实现细节。
+ * React 用「父链 + key」识别一个组件实例。早先的实现把 `PromptInjector` 等
+ * 组件同时渲染在总览的 Section 里和专用视图的 wrapper div 里——两条父链不同，
+ * 即使 key 相同也是两个实例，导航一次就重挂载、本地状态清零。
+ * （`test/support/react-runtime.mjs` 的 hook 槽按组件函数分配，新建 runtime
+ * 才等价于新挂载，无法表达「同函数、不同父链」的差异，所以不能用渲染断言
+ * 复现这条 React 语义。）
+ *
+ * ## 真正要钉住的契约
+ *
+ * 每个有本地状态的组件**只能有一个挂载点**。一个挂载点意味着它不可能因为
+ * 换父链而被重挂载，视图切换只能改它的显隐。
+ *
+ * 反向验证：把任一组件重新渲染到第二个位置（例如在总览分支里再放一份），
+ * 本文件即变红。
  */
 
-const SOURCE = readFileSync(new URL('../client/95-panel.js', import.meta.url), 'utf8')
+const PANEL = readFileSync(new URL('../client/95-panel.js', import.meta.url), 'utf8')
 
-/** 取某一行号所在的行。 */
-const lineAt = (needle) => {
-  const lines = SOURCE.split('\n')
-  const index = lines.findIndex((line) => line.includes(needle))
-  assert.notEqual(index, -1, `源码里找不到: ${needle}`)
-  return { line: lines[index], number: index + 1 }
+/** Count how many times `h(Component,` appears at a render site. */
+function mountCount(component) {
+  return (PANEL.match(new RegExp(`h\\(${component},`, 'g')) ?? []).length
 }
 
-test('#509 总览里的 live 组件与专用视图用同一个 key（否则切视图必重挂载）', () => {
-  // 三个 live 组件在「总览」的 Section 卡片内、和在「专用视图」里，必须挂同一个 key。
-  // 历史 bug：总览用 `providers-panel`/`credentials-panel`/`prompt-panel`，
-  // 专用视图用 `providers`/`credentials`/`prompt` —— key 一变 React 就重挂载，
-  // PromptInjector 的半截文本、CredentialVault 的选中项全部丢失。
-  const cases = [
-    { component: 'WebSearchProviders', sectionKeyHint: 'providers' },
-    { component: 'CredentialVault', sectionKeyHint: 'credentials' },
-    { component: 'PromptInjector', sectionKeyHint: 'prompt' },
-  ]
-
-  for (const { component } of cases) {
-    const occurrences = SOURCE.split('\n')
-      .map((line, index) => ({ line, number: index + 1 }))
-      .filter(({ line }) => line.includes(`h(${component},`) && line.includes('key:'))
-    assert.ok(occurrences.length >= 2, `${component} 应同时出现在总览和专用视图两处，实际 ${occurrences.length} 处`)
-
-    const keys = occurrences.map(({ line }) => {
-      const match = /key:\s*'([^']+)'/.exec(line)
-      assert.ok(match, `${component} 的挂载点必须有显式 key: ${line.trim()}`)
-      return match[1]
-    })
-    const unique = [...new Set(keys)]
+test('#509 有本地状态的组件各只有一个挂载点', () => {
+  // 这几个组件各自持有未保存的本地输入，重挂载就会丢失。
+  const stateful = ['WebSearchProviders', 'CredentialVault', 'PromptInjector', 'SyncPanel']
+  for (const component of stateful) {
     assert.equal(
-      unique.length,
+      mountCount(component),
       1,
-      `${component} 在不同视图里的 key 必须一致，否则切视图会重挂载并丢输入；实际: ${keys.join(' / ')}`,
+      `${component} 必须只有一个挂载点；多个挂载点 = 两条父链 = 切视图重挂载并丢输入`,
     )
   }
 })
 
-test('#509 同步面板与提示词输入不因视图切换改变挂载身份', () => {
-  const sync = lineAt('h(SyncPanel,')
-  assert.match(sync.line, /key:\s*'sync-panel'/, 'SyncPanel 的 key 应保持 sync-panel')
-
-  // 同步面板的表单态由 seeded ref 拥有：组件重挂载后 ref 归零，会重新从服务端 seed。
-  // 只要它一直挂在同一个 key 上，切视图就不会重挂载。
-  const syncSource = readFileSync(new URL('../client/60-sync.js', import.meta.url), 'utf8')
-  assert.match(
-    syncSource,
-    /const seeded = React\.useRef\(false\)/,
-    'SyncPanel 的表单 seed 由 ref 控制，重挂载会让它重新 seed',
-  )
-})
-
-test('#509 折叠 live 分区时组件仍留在树里（keepMounted），不因折叠丢输入', () => {
-  // Section 原本在 open=false 时返回 null body，组件被卸载。三个 live 分区都
-  // 必须传 keepMounted，让折叠只隐藏、不卸载。
-  const shared = readFileSync(new URL('../client/30-shared-ui.js', import.meta.url), 'utf8')
-  assert.match(
-    shared,
-    /keepMounted\s*=\s*false/,
-    'Section 必须接受 keepMounted 参数（默认 false，保持既有调用方行为）',
-  )
-  // 折叠分支必须仍然渲染 body 节点，而不是返回 null。
-  assert.match(
-    shared,
-    /: keepMounted\s*\n\s*/,
-    'keepMounted 为真时，折叠分支仍要产出 body 节点（隐藏而非卸载）',
-  )
-
-  const panel = SOURCE.split('\n')
-  const liveSectionStarts = panel
-    .map((line, index) => ({ line, index }))
-    .filter(({ line }) => /^\s+key: '(providers|credentials|prompt)',$/.test(line))
-  assert.ok(liveSectionStarts.length >= 3, `应找到三个 live 分区的 Section 定义，实际 ${liveSectionStarts.length}`)
-
-  for (const { index } of liveSectionStarts) {
-    // 在该 Section 的 props 块（到下一个 `},` 为止）里必须有 keepMounted。
-    const block = panel.slice(index, index + 12).join('\n')
+test('#509 挂载点由常驻宿主承载，按视图切显隐而非增删', () => {
+  // 唯一的渲染点必须是 persistentHost(...)，它用 style.display / hidden 控制可见性。
+  for (const component of ['WebSearchProviders', 'CredentialVault', 'PromptInjector', 'SyncPanel']) {
+    const line = PANEL.split('\n').find((text) => text.includes(`h(${component},`))
+    assert.ok(line, `${component} 的渲染点找不到`)
     assert.match(
-      block,
-      /keepMounted:\s*true/,
-      `live 分区 Section 必须传 keepMounted: true，否则折叠会卸载组件\n${block}`,
+      line,
+      /persistentHost\(/,
+      `${component} 必须挂在 persistentHost 里（显隐控制），而不是视图片段的条件分支里`,
     )
   }
+
+  // persistentHost 必须真的用 display:none 而不是从树里移除。
+  assert.match(PANEL, /const persistentHost = \(key, visible, node\) =>/, 'persistentHost 定义缺失')
+  assert.match(PANEL, /display: 'none'/, 'persistentHost 隐藏时必须用 display:none，不能返回 null')
+  assert.match(PANEL, /hidden: visible \? undefined : true/, 'persistentHost 必须同时设 hidden 属性')
+})
+
+test('#509 总览里的 live 入口改成导航，不再原地展开同一组件', () => {
+  // 总览里允许出现的是「跳转行」，不是组件本身。
+  assert.match(PANEL, /const liveSectionRow = \(key, title, hint, target\) =>/, '总览 live 行构造器缺失')
+  assert.match(PANEL, /onClick: \(\) => setView\(target\)/, '总览 live 行必须跳转到目标视图')
+
+  const liveSectionRowBlock = PANEL.slice(
+    PANEL.indexOf('const liveSectionRow'),
+    PANEL.indexOf('const liveSections'),
+  )
+  for (const component of ['WebSearchProviders', 'CredentialVault', 'PromptInjector']) {
+    assert.doesNotMatch(
+      liveSectionRowBlock,
+      new RegExp(component),
+      `总览跳转行里不得内嵌 ${component}：那会造出第二个挂载点`,
+    )
+  }
+})
+
+test('#509 同步面板的表单态不会被重挂载重置', () => {
+  // SyncPanel 的 seed 由 ref 控制，重挂载会让 ref 归零并重新从服务端 seed。
+  // 它的单一挂载点保证了不会发生，这里钉住这个前提。
+  const syncSource = readFileSync(new URL('../client/60-sync.js', import.meta.url), 'utf8')
+  assert.match(syncSource, /const seeded = React\.useRef\(false\)/, 'SyncPanel 的表单 seed 由 ref 控制')
+  assert.equal(mountCount('SyncPanel'), 1, 'SyncPanel 重挂载即重新 seed，必须只有一个挂载点')
 })
