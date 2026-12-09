@@ -14,7 +14,7 @@
 `runApply` 先读一次 body,再据此判断成败与提取详情,不再对同一 response 二次 `.json()`。失败时用已读的 body 走 `detailOf` 的等价逻辑(读 `error` / `results[].error`),或让 `detailOf` 接收已解析的 body。
 
 ## 验收
-- `test/issue-503-sync-apply-error.test.mjs`:mock 安装接口返回 500 + JSON `{error:"boom"}`,断言面板错误文案含 `boom` 而非仅 `HTTP 500`。
+- `packages/dsh-inventory/test/issue-508-sync-apply-error.test.mjs`:mock 安装接口返回 500 + JSON `{error:"boom"}`,断言面板错误文案含 `boom` 而非仅 `HTTP 500`。
 - 反向验证:把 `runApply` 改回「先 `response.json()` 再 `detailOf(response)`」的旧序,断言变红。
 
 ## 变更点

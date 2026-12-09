@@ -10,7 +10,7 @@
 触发:输入搜索词或隐藏官方包后,「统计」与导航 rail 的 overview 计数同步缩水,用户无法得知真实总量。
 
 ## 修法
-统计使用过滤前的总量:`allPackages.length`、`(data?.mcp ?? []).length`、`(data?.skills ?? []).length`(或明确标注"筛选后"),让用户看到真实安装量。导航 rail 计数可保留筛选后口径或同步改为总量,保持口径一致。
+统计使用过滤前的总量。**优先用服务端已返回的 `data.counts`**（`packages/dsh-inventory/lib/inventory.js:260-270` 已给出 `{packages, mcp, skills, …}` 的过滤前计数），客户端不必重算，避免与服务端口径漂移；仅当 `counts` 缺失时回落到 `allPackages.length`、`(data?.mcp ?? []).length`、`(data?.skills ?? []).length`。导航 rail 计数保持同一口径。
 
 ## 验收
 - 搜索或隐藏官方时,统计显示真实总量(或明确标注筛选后),不随筛选缩水。

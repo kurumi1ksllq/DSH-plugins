@@ -2,13 +2,34 @@
   "issue": 509,
   "grade": "standard",
   "stage": "spec",
-  "updatedAt": "2026-12-10T01:10:00+08:00",
+  "updatedAt": "2026-12-10T01:01:23+08:00",
   "tickets": [
-    { "id": 1, "title": "统一 live 组件与 SyncPanel 挂载 key / 提升跨视图状态", "state": "todo" },
-    { "id": 2, "title": "切视图保留提示词/同步表单输入", "state": "todo" },
-    { "id": 3, "title": "反向验证测试", "state": "todo" }
+    {
+      "id": 1,
+      "title": "统一 live 组件与 SyncPanel 挂载 key / 提升跨视图状态",
+      "state": "todo"
+    },
+    {
+      "id": 2,
+      "title": "切视图保留提示词/同步表单输入",
+      "state": "todo"
+    },
+    {
+      "id": 3,
+      "title": "反向验证测试",
+      "state": "todo"
+    }
   ],
-  "ci": { "run": 0, "max": 2, "status": "none" },
-  "review": { "state": "not-started", "axes": 2 },
-  "merge": { "authorized": false }
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
 }
