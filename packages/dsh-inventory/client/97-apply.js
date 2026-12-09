@@ -173,6 +173,7 @@
       const run = async () => {
         setBusy(true)
         setNote(t('updateRunning'))
+        let ok = false
         try {
           const response = await fetch(UPDATE_APPLY_ROUTE, {
             method: 'POST',
@@ -180,14 +181,25 @@
             body: JSON.stringify({ name: row.name }),
           })
           const payload = await response.json()
-          if (payload?.accepted !== true) setNote(payload?.detail ?? payload?.error ?? t('updateFailed'))
+          if (payload?.accepted !== true) {
+            // Failure detail stays until the user acts again (#513): a 1.5s
+            // flash of an error message is unreadable, and this note is the
+            // only place the reason appears.
+            setNote(payload?.detail ?? payload?.error ?? t('updateFailed'))
+          } else {
+            ok = true
+          }
         } catch (error) {
           setNote(String(error?.message ?? error))
         } finally {
           setBusy(false)
-          setTimeout(() => {
-            loadUpdateState(true).then(() => setNote(null))
-          }, 1500)
+          // Only a SUCCESSFUL update auto-clears. The old code cleared in
+          // `finally`, so a failure's detail vanished 1.5 seconds later.
+          if (ok) {
+            setTimeout(() => {
+              loadUpdateState(true).then(() => setNote(null))
+            }, 1500)
+          }
         }
       }
 

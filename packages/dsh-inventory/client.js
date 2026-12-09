@@ -2976,6 +2976,10 @@ window.__ModuleLoader__.load({
       const [phase, setPhase] = React.useState('loading')
       const [failure, setFailure] = React.useState('')
       const [notice, setNotice] = React.useState('')
+      // The import summary is the one notice long enough that 3 seconds is not
+      // enough to read it (#513). Tracked separately so the auto-clear effect can
+      // skip it and the UI can offer a dismiss button instead.
+      const [importSummary, setImportSummary] = React.useState('')
       const [showAudit, setShowAudit] = React.useState(false)
       const [aux, setAux] = React.useState(null) // null | 'export' | 'import'
 
@@ -3012,12 +3016,15 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      // A notice clears itself; the timer is dropped when the section unmounts.
+      // A notice clears itself, EXCEPT the import summary (#513). That line packs
+      // five counts (imported/updated/skipped/conflicts/stale) and 3 seconds is
+      // not enough to read it; it stays until the user dismisses it.
+      const noticeIsLongForm = notice !== '' && notice === importSummary
       React.useEffect(() => {
-        if (notice === '') return undefined
+        if (notice === '' || noticeIsLongForm) return undefined
         const timer = setTimeout(() => setNotice(''), 3000)
         return () => clearTimeout(timer)
-      }, [notice])
+      }, [notice, noticeIsLongForm])
 
       const run = async (work) => {
         setPhase('busy')
@@ -3092,12 +3099,15 @@ window.__ModuleLoader__.load({
           setAux(null)
           setImportForm(null)
           setPhase('idle')
-          setNotice(t('credentialImportSummary')
+          // Long-form notice: no auto-clear, a dismiss button instead (#513).
+          const summary = t('credentialImportSummary')
             .replace('{imported}', String(result.imported ?? 0))
             .replace('{updated}', String(result.updated ?? 0))
             .replace('{skipped}', String(result.skipped ?? 0))
             .replace('{conflicts}', String((result.conflicts ?? []).length))
-            .replace('{stale}', String(result.stale ?? 0)))
+            .replace('{stale}', String(result.stale ?? 0))
+          setImportSummary(summary)
+          setNotice(summary)
         } catch (error) {
           setFailure(error?.message ?? String(error))
           setPhase('error')
@@ -3346,7 +3356,31 @@ window.__ModuleLoader__.load({
         auxPanel,
         details,
         auditPanel,
-        notice !== '' ? h('div', { style: S.notice, role: 'status' }, notice) : null,
+        notice !== ''
+          ? h(
+              'div',
+              { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, role: 'status' },
+              h('span', { style: { flex: '1 1 auto' } }, notice),
+              // Only the long-form notice needs a dismiss: the short ones
+              // clear themselves (#513).
+              noticeIsLongForm
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'inv-btn',
+                      style: S.toastBtn,
+                      'aria-label': t('wsDismiss'),
+                      onClick: () => {
+                        setNotice('')
+                        setImportSummary('')
+                      },
+                    },
+                    t('wsDismiss'),
+                  )
+                : null,
+            )
+          : null,
       )
     }
 
@@ -5183,6 +5217,7 @@ window.__ModuleLoader__.load({
       const run = async () => {
         setBusy(true)
         setNote(t('updateRunning'))
+        let ok = false
         try {
           const response = await fetch(UPDATE_APPLY_ROUTE, {
             method: 'POST',
@@ -5190,14 +5225,25 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ name: row.name }),
           })
           const payload = await response.json()
-          if (payload?.accepted !== true) setNote(payload?.detail ?? payload?.error ?? t('updateFailed'))
+          if (payload?.accepted !== true) {
+            // Failure detail stays until the user acts again (#513): a 1.5s
+            // flash of an error message is unreadable, and this note is the
+            // only place the reason appears.
+            setNote(payload?.detail ?? payload?.error ?? t('updateFailed'))
+          } else {
+            ok = true
+          }
         } catch (error) {
           setNote(String(error?.message ?? error))
         } finally {
           setBusy(false)
-          setTimeout(() => {
-            loadUpdateState(true).then(() => setNote(null))
-          }, 1500)
+          // Only a SUCCESSFUL update auto-clears. The old code cleared in
+          // `finally`, so a failure's detail vanished 1.5 seconds later.
+          if (ok) {
+            setTimeout(() => {
+              loadUpdateState(true).then(() => setNote(null))
+            }, 1500)
+          }
         }
       }
 
