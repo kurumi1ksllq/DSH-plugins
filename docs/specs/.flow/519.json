@@ -1,23 +1,23 @@
 {
   "issue": 519,
   "grade": "standard",
-  "stage": "spec",
-  "updatedAt": "2026-12-10T01:01:23+08:00",
+  "stage": "dev",
+  "updatedAt": "2026-12-10T12:28:29+08:00",
   "tickets": [
     {
       "id": 1,
       "title": "globalNotice 增加关闭按钮",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 2,
       "title": "提示词已保存提示增加关闭按钮",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 3,
       "title": "反向验证测试",
-      "state": "todo"
+      "state": "done"
     }
   ],
   "ci": {

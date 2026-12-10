@@ -270,8 +270,10 @@
         }
       }, [])
 
-      // One-second tick only while something is cooling down (countdown text).
-      const ticking = providers.some((provider) => provider?.cooldown?.active === true)
+      // One-second tick while something is cooling down, or while a period-end
+      // provider's reset countdown is still running (#510): the countdown text
+      // is `resetsAt - now`, so `now` has to keep moving even with no cooldown.
+      const ticking = providers.some((provider) => provider?.cooldown?.active === true || (provider?.balance?.resetKind === 'period-end' && provider?.balance?.resetsAt != null && provider.balance.resetsAt > Date.now()))
       React.useEffect(() => {
         if (!ticking) return undefined
         const timer = setInterval(() => setNow(Date.now()), 1000)

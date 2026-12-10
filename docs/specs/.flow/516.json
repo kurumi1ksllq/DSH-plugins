@@ -1,18 +1,18 @@
 {
   "issue": 516,
   "grade": "trivial",
-  "stage": "spec",
-  "updatedAt": "2026-12-10T01:01:23+08:00",
+  "stage": "dev",
+  "updatedAt": "2026-12-10T12:28:29+08:00",
   "tickets": [
     {
       "id": 1,
       "title": "统计改用过滤前总量",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 2,
       "title": "反向验证测试",
-      "state": "todo"
+      "state": "done"
     }
   ],
   "ci": {
