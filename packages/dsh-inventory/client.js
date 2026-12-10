@@ -2073,6 +2073,10 @@ window.__ModuleLoader__.load({
             icon: hidden ? 'eye' : 'eyeOff',
             onClick: () => setSkillHidden(skill.name, !hidden),
           }),
+          // In-flight feedback for the skill row, matching the MCP row above (#511):
+          // the global `blocked` flag disables every switch, but only the row in
+          // flight shows a spinner.
+          blocked && busy.includes('|skill|') && busy.endsWith(`|${skill.name}`) ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
         )
       }
 
@@ -2404,12 +2408,10 @@ window.__ModuleLoader__.load({
       // one this panel is, and whether this machine has published at all.
       const manifestInfo = payload?.manifest ?? null
       const fleetCount = typeof manifestInfo?.fleetMachines === 'number' ? manifestInfo.fleetMachines : 0
-      const selfPublished = manifestInfo?.publishedByThisMachine === true
       const fleetLine = fleetCount > 0
         ? t('syncFleet')
             .replace('{count}', String(fleetCount))
             .replace('{machine}', typeof state.machineId === 'string' && state.machineId.length > 0 ? state.machineId : '—')
-            + (selfPublished ? '' : '')
         : manifestInfo !== null
           ? t('syncFleetSelf')
           : ''
@@ -2964,10 +2966,10 @@ window.__ModuleLoader__.load({
     function CredentialVault(props) {
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const confirm = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm.bind(window) : () => true
-      // Download/read are injectable so tests can drive them without a DOM
-      // (the node test runtime has no `document`); production uses the defaults.
+      // The export download is injectable so tests can drive it without a DOM
+      // (the node test runtime has no `document`); production uses the default.
+      // Import is pasted text, so there is no file picker to inject.
       const saveFile = typeof props.saveFile === 'function' ? props.saveFile : defaultSaveFile
-      const readFile = typeof props.readFile === 'function' ? props.readFile : (file) => file.text()
 
       const [entries, setEntries] = React.useState([])
       const [audit, setAudit] = React.useState([])
@@ -3067,8 +3069,8 @@ window.__ModuleLoader__.load({
       }
 
       // ---- export / import (issue #51) ----
-      const [exportForm, setExportForm] = React.useState(null) // {passphrase, confirm}
-      const [importForm, setImportForm] = React.useState(null) // {passphrase, content, overwrite}
+      // The two forms are driven entirely by `aux`; there is no separate
+      // per-form state to track (#518).
 
       const startExport = async (form) => {
         setPhase('busy')
@@ -3077,7 +3079,6 @@ window.__ModuleLoader__.load({
           const result = await credentialPost(CREDENTIAL_ROUTES.export, { passphrase: form.passphrase })
           const saved = saveFile({ text: result.content, filename: result.filename })
           setAux(null)
-          setExportForm(null)
           setPhase('idle')
           setNotice(saved ? t('credentialExportDone') : t('credentialExportNoDownload'))
         } catch (error) {
@@ -3097,7 +3098,6 @@ window.__ModuleLoader__.load({
           })
           await reload()
           setAux(null)
-          setImportForm(null)
           setPhase('idle')
           // Long-form notice: no auto-clear, a dismiss button instead (#513).
           const summary = t('credentialImportSummary')
@@ -3267,7 +3267,7 @@ window.__ModuleLoader__.load({
                       'div',
                       {
                         key: `audit-${index}`,
-                        style: { display: 'flex', alignItems: 'baseline', gap: '10px', padding: '6px 0', borderBottom: index === audit.length - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
+                        style: { display: 'flex', alignItems: 'baseline', gap: '10px', padding: '6px 0', borderBottom: index === Math.min(audit.length, 40) - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
                       },
                       h('span', { style: { color: C.secondary, fontVariantNumeric: 'tabular-nums' } }, record.at || '—'),
                       h('span', { style: { fontWeight: 600 } }, record.name || '—'),
@@ -3655,8 +3655,10 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      // One-second tick only while something is cooling down (countdown text).
-      const ticking = providers.some((provider) => provider?.cooldown?.active === true)
+      // One-second tick while something is cooling down, or while a period-end
+      // provider's reset countdown is still running (#510): the countdown text
+      // is `resetsAt - now`, so `now` has to keep moving even with no cooldown.
+      const ticking = providers.some((provider) => provider?.cooldown?.active === true || (provider?.balance?.resetKind === 'period-end' && provider?.balance?.resetsAt != null && provider.balance.resetsAt > Date.now()))
       React.useEffect(() => {
         if (!ticking) return undefined
         const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -4026,7 +4028,23 @@ window.__ModuleLoader__.load({
       let hint = null
       if (status === 'loading') hint = h('span', { style: S.feedback }, t('promptLoading'))
       else if (status === 'saving') hint = h('span', { style: S.feedback }, t('promptSaving'))
-      else if (status === 'saved') hint = h('span', { style: { ...S.feedback, color: C.success } }, t('promptSaved'))
+      else if (status === 'saved')
+        // The saved hint stays until the user types again; give it a dismiss
+        // control so it can be cleared without touching the textarea (#519).
+        hint = [
+          h('span', { style: { ...S.feedback, color: C.success } }, t('promptSaved')),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'inv-btn',
+              style: S.toastBtn,
+              'aria-label': t('wsDismiss'),
+              onClick: () => setStatus('idle'),
+            },
+            t('wsDismiss'),
+          ),
+        ]
       else if (status === 'empty') hint = h('span', { style: { ...S.feedback, color: C.danger } }, t('promptErrorEmpty'))
       else if (status === 'load-error') hint = h('span', { style: { ...S.feedback, color: C.danger } }, t('promptErrorLoad'))
       else if (status === 'error') hint = h('span', { style: { ...S.feedback, color: C.danger } }, `${t('promptErrorSave')}${detail ? ` (${detail})` : ''}`)
@@ -4088,6 +4106,20 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * Drop hidden skill names that no longer exist in the snapshot (#515).
+     *
+     * The hidden list is user-edited and persisted, so a skill deleted from disk
+     * would otherwise stay hidden forever and inflate the "show hidden N" chip.
+     * Reconciling on every snapshot load keeps the list aligned with reality.
+     */
+    function pruneHiddenSkills(prev, payload) {
+      const present = new Set((payload?.skills ?? []).map((skill) => skill?.name))
+      const next = prev.filter((name) => present.has(name))
+      if (next.length !== prev.length) writeHiddenSkills(next)
+      return next
+    }
+
     function InventoryPanel({ t, back }) {
       const [status, setStatus] = React.useState('loading')
       const [data, setData] = React.useState(null)
@@ -4145,6 +4177,8 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const payload = await response.json()
           setData(payload)
+          // Align the hidden list with the snapshot before it is displayed (#515).
+          setHiddenSkills((prev) => pruneHiddenSkills(prev, payload))
           setStatus('ready')
         } catch (error) {
           setMessage(error && error.message ? error.message : String(error))
@@ -4446,6 +4480,13 @@ window.__ModuleLoader__.load({
       // An empty section that is empty *because everything in it is official*
       // needs its own message; "nothing installed" would be a lie.
       const hiddenPackages = showOfficial ? 0 : allPackages.filter(isOfficialEntry).length
+      // Pre-filter totals for the stats card and the nav rail (#516). The server
+      // already returns the unfiltered counts, so the statistics do not shrink
+      // when the user searches or hides official bundles; fall back to the raw
+      // arrays only when the field is missing.
+      const totalPackages = typeof counts.packages === 'number' ? counts.packages : allPackages.length
+      const totalMcp = typeof counts.mcp === 'number' ? counts.mcp : (data?.mcp ?? []).length
+      const totalSkills = typeof counts.skills === 'number' ? counts.skills : (data?.skills ?? []).length
       const warnings = data?.warnings ?? []
       // Capability bits: a false means the host cannot persist that kind at all,
       // so the whole section renders its switches disabled.
@@ -4502,7 +4543,10 @@ window.__ModuleLoader__.load({
                 title: t('refresh'),
                 onClick: () => load(true),
               },
-              h(Icon, { name: 'refresh', size: 19 }),
+              // A refresh on top of existing data keeps the chrome and only needs
+              // a lightweight "in flight" signal (#512): the skeleton branch
+              // below only covers the first load, so the button itself spins.
+              status === 'loading' ? h('span', { style: S.spinner, className: 'inv-spin' }) : h(Icon, { name: 'refresh', size: 19 }),
             ),
       )
 
@@ -4545,9 +4589,9 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'inv-card', style: { ...S.card, ...S.stats } },
         ...[
-          [t('packages'), packages.length],
-          [t('mcp'), mcp.length],
-          [t('skills'), skills.length],
+          [t('packages'), totalPackages],
+          [t('mcp'), totalMcp],
+          [t('skills'), totalSkills],
           [t('wsWorkspaces'), Array.isArray(data?.workspaces) ? data.workspaces.length : 0],
         ].map(([label, value]) =>
           h(
@@ -5025,7 +5069,27 @@ window.__ModuleLoader__.load({
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setGlobalError('') }, t('wsDismiss')),
                 )
               : null,
-            globalNotice.length > 0 ? h('div', { style: S.notice, role: 'status' }, globalNotice) : null,
+            globalNotice.length > 0
+              ? h(
+                  'div',
+                  { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, role: 'status' },
+                  h('span', { style: { flex: '1 1 auto' } }, globalNotice),
+                  // Informational, but the user may want it gone before the next
+                  // global action clears it; give it the same dismiss control the
+                  // error bars have (#519).
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'inv-btn',
+                      style: S.toastBtn,
+                      'aria-label': t('wsDismiss'),
+                      onClick: () => setGlobalNotice(''),
+                    },
+                    t('wsDismiss'),
+                  ),
+                )
+              : null,
             vaultError.length > 0
               ? h(
                   'div',
@@ -5038,7 +5102,7 @@ window.__ModuleLoader__.load({
       ]
 
       return shell(nav, pageChildren, {
-        overview: packages.length + mcp.length + skills.length,
+        overview: totalPackages + totalMcp + totalSkills,
         workspaces: workspaceList.length,
       })
     }

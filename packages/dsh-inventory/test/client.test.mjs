@@ -49,7 +49,7 @@ const SNAPSHOT = {
   edges: [
     { skill: 'officecli', id: 'mcp__officecli__officecli', kind: 'tool', confidence: 'high', evidence: { sources: ['static'], count: 0, sample: 'x' } },
   ],
-  counts: { packages: 2, orphanPackages: 1, rows: 2, mcp: 1, mcpConnected: 1, skills: 2, shadowedSkills: 1, tools: 3, edges: 1 },
+  counts: { packages: 3, orphanPackages: 1, rows: 2, mcp: 1, mcpConnected: 1, skills: 2, shadowedSkills: 1, tools: 3, edges: 1 },
   warnings: [{ code: 'orphan-package', message: 'dsh-websearch-failover missing' }],
 }
 
@@ -882,21 +882,28 @@ function skillRow(name, overrides = {}) {
 
 /** Overview fixture: unsorted, half enabled, with the global toggle capability on. */
 function toggleSnapshot({ mcp, skills, globalToggle } = {}) {
-  return {
-    ...SNAPSHOT,
-    globalToggle: globalToggle ?? { mcp: true, skill: true },
-    mcp: mcp ?? [
+  const mcpRows =
+    mcp ?? [
       mcpRow('zeta', { enabled: false }),
       mcpRow('alpha', { enabled: true }),
       mcpRow('beta', { enabled: false }),
       mcpRow('gamma', { enabled: true }),
-    ],
-    skills: skills ?? [
+    ]
+  const skillRows =
+    skills ?? [
       skillRow('s-zulu', { disabled: false }),
       skillRow('s-alpha', { disabled: true }),
       skillRow('s-bravo', { disabled: false }),
       skillRow('s-yankee', { disabled: true }),
-    ],
+    ]
+  return {
+    ...SNAPSHOT,
+    globalToggle: globalToggle ?? { mcp: true, skill: true },
+    mcp: mcpRows,
+    skills: skillRows,
+    // #516: the stats card now reads the server's pre-filter counts, so the
+    // fixture has to keep them consistent with the arrays it actually provides.
+    counts: { ...SNAPSHOT.counts, mcp: mcpRows.length, skills: skillRows.length },
   }
 }
 

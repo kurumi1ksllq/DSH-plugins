@@ -57,7 +57,23 @@
       let hint = null
       if (status === 'loading') hint = h('span', { style: S.feedback }, t('promptLoading'))
       else if (status === 'saving') hint = h('span', { style: S.feedback }, t('promptSaving'))
-      else if (status === 'saved') hint = h('span', { style: { ...S.feedback, color: C.success } }, t('promptSaved'))
+      else if (status === 'saved')
+        // The saved hint stays until the user types again; give it a dismiss
+        // control so it can be cleared without touching the textarea (#519).
+        hint = [
+          h('span', { style: { ...S.feedback, color: C.success } }, t('promptSaved')),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'inv-btn',
+              style: S.toastBtn,
+              'aria-label': t('wsDismiss'),
+              onClick: () => setStatus('idle'),
+            },
+            t('wsDismiss'),
+          ),
+        ]
       else if (status === 'empty') hint = h('span', { style: { ...S.feedback, color: C.danger } }, t('promptErrorEmpty'))
       else if (status === 'load-error') hint = h('span', { style: { ...S.feedback, color: C.danger } }, t('promptErrorLoad'))
       else if (status === 'error') hint = h('span', { style: { ...S.feedback, color: C.danger } }, `${t('promptErrorSave')}${detail ? ` (${detail})` : ''}`)
