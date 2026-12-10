@@ -1,8 +1,8 @@
 {
   "issue": 512,
   "grade": "trivial",
-  "stage": "dev",
-  "updatedAt": "2026-12-10T12:28:29+08:00",
+  "stage": "ci",
+  "updatedAt": "2026-12-10T12:43:16+08:00",
   "tickets": [
     {
       "id": 1,
@@ -18,7 +18,7 @@
   "ci": {
     "run": 0,
     "max": 2,
-    "status": "none"
+    "status": "green"
   },
   "review": {
     "state": "not-started",
