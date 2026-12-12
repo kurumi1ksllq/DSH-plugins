@@ -327,10 +327,10 @@
     function CredentialVault(props) {
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const confirm = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm.bind(window) : () => true
-      // Download/read are injectable so tests can drive them without a DOM
-      // (the node test runtime has no `document`); production uses the defaults.
+      // The export download is injectable so tests can drive it without a DOM
+      // (the node test runtime has no `document`); production uses the default.
+      // Import is pasted text, so there is no file picker to inject.
       const saveFile = typeof props.saveFile === 'function' ? props.saveFile : defaultSaveFile
-      const readFile = typeof props.readFile === 'function' ? props.readFile : (file) => file.text()
 
       const [entries, setEntries] = React.useState([])
       const [audit, setAudit] = React.useState([])
@@ -430,8 +430,8 @@
       }
 
       // ---- export / import (issue #51) ----
-      const [exportForm, setExportForm] = React.useState(null) // {passphrase, confirm}
-      const [importForm, setImportForm] = React.useState(null) // {passphrase, content, overwrite}
+      // The two forms are driven entirely by `aux`; there is no separate
+      // per-form state to track (#518).
 
       const startExport = async (form) => {
         setPhase('busy')
@@ -440,7 +440,6 @@
           const result = await credentialPost(CREDENTIAL_ROUTES.export, { passphrase: form.passphrase })
           const saved = saveFile({ text: result.content, filename: result.filename })
           setAux(null)
-          setExportForm(null)
           setPhase('idle')
           setNotice(saved ? t('credentialExportDone') : t('credentialExportNoDownload'))
         } catch (error) {
@@ -460,7 +459,6 @@
           })
           await reload()
           setAux(null)
-          setImportForm(null)
           setPhase('idle')
           // Long-form notice: no auto-clear, a dismiss button instead (#513).
           const summary = t('credentialImportSummary')
@@ -630,7 +628,7 @@
                       'div',
                       {
                         key: `audit-${index}`,
-                        style: { display: 'flex', alignItems: 'baseline', gap: '10px', padding: '6px 0', borderBottom: index === audit.length - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
+                        style: { display: 'flex', alignItems: 'baseline', gap: '10px', padding: '6px 0', borderBottom: index === Math.min(audit.length, 40) - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
                       },
                       h('span', { style: { color: C.secondary, fontVariantNumeric: 'tabular-nums' } }, record.at || '—'),
                       h('span', { style: { fontWeight: 600 } }, record.name || '—'),

@@ -1,4 +1,18 @@
 
+    /**
+     * Drop hidden skill names that no longer exist in the snapshot (#515).
+     *
+     * The hidden list is user-edited and persisted, so a skill deleted from disk
+     * would otherwise stay hidden forever and inflate the "show hidden N" chip.
+     * Reconciling on every snapshot load keeps the list aligned with reality.
+     */
+    function pruneHiddenSkills(prev, payload) {
+      const present = new Set((payload?.skills ?? []).map((skill) => skill?.name))
+      const next = prev.filter((name) => present.has(name))
+      if (next.length !== prev.length) writeHiddenSkills(next)
+      return next
+    }
+
     function InventoryPanel({ t, back }) {
       const [status, setStatus] = React.useState('loading')
       const [data, setData] = React.useState(null)
@@ -56,6 +70,8 @@
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const payload = await response.json()
           setData(payload)
+          // Align the hidden list with the snapshot before it is displayed (#515).
+          setHiddenSkills((prev) => pruneHiddenSkills(prev, payload))
           setStatus('ready')
         } catch (error) {
           setMessage(error && error.message ? error.message : String(error))
@@ -357,6 +373,13 @@
       // An empty section that is empty *because everything in it is official*
       // needs its own message; "nothing installed" would be a lie.
       const hiddenPackages = showOfficial ? 0 : allPackages.filter(isOfficialEntry).length
+      // Pre-filter totals for the stats card and the nav rail (#516). The server
+      // already returns the unfiltered counts, so the statistics do not shrink
+      // when the user searches or hides official bundles; fall back to the raw
+      // arrays only when the field is missing.
+      const totalPackages = typeof counts.packages === 'number' ? counts.packages : allPackages.length
+      const totalMcp = typeof counts.mcp === 'number' ? counts.mcp : (data?.mcp ?? []).length
+      const totalSkills = typeof counts.skills === 'number' ? counts.skills : (data?.skills ?? []).length
       const warnings = data?.warnings ?? []
       // Capability bits: a false means the host cannot persist that kind at all,
       // so the whole section renders its switches disabled.
@@ -413,7 +436,10 @@
                 title: t('refresh'),
                 onClick: () => load(true),
               },
-              h(Icon, { name: 'refresh', size: 19 }),
+              // A refresh on top of existing data keeps the chrome and only needs
+              // a lightweight "in flight" signal (#512): the skeleton branch
+              // below only covers the first load, so the button itself spins.
+              status === 'loading' ? h('span', { style: S.spinner, className: 'inv-spin' }) : h(Icon, { name: 'refresh', size: 19 }),
             ),
       )
 
@@ -456,9 +482,9 @@
         'div',
         { className: 'inv-card', style: { ...S.card, ...S.stats } },
         ...[
-          [t('packages'), packages.length],
-          [t('mcp'), mcp.length],
-          [t('skills'), skills.length],
+          [t('packages'), totalPackages],
+          [t('mcp'), totalMcp],
+          [t('skills'), totalSkills],
           [t('wsWorkspaces'), Array.isArray(data?.workspaces) ? data.workspaces.length : 0],
         ].map(([label, value]) =>
           h(
@@ -936,7 +962,27 @@
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setGlobalError('') }, t('wsDismiss')),
                 )
               : null,
-            globalNotice.length > 0 ? h('div', { style: S.notice, role: 'status' }, globalNotice) : null,
+            globalNotice.length > 0
+              ? h(
+                  'div',
+                  { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, role: 'status' },
+                  h('span', { style: { flex: '1 1 auto' } }, globalNotice),
+                  // Informational, but the user may want it gone before the next
+                  // global action clears it; give it the same dismiss control the
+                  // error bars have (#519).
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'inv-btn',
+                      style: S.toastBtn,
+                      'aria-label': t('wsDismiss'),
+                      onClick: () => setGlobalNotice(''),
+                    },
+                    t('wsDismiss'),
+                  ),
+                )
+              : null,
             vaultError.length > 0
               ? h(
                   'div',
@@ -949,7 +995,7 @@
       ]
 
       return shell(nav, pageChildren, {
-        overview: packages.length + mcp.length + skills.length,
+        overview: totalPackages + totalMcp + totalSkills,
         workspaces: workspaceList.length,
       })
     }

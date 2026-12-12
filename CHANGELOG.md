@@ -11,7 +11,40 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 103 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 104 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-inventory 0.15.43 — 工具管理面板 UI 审查收尾(#510 #511 #512 #515 #516 #517 #518 #519)
+
+**问题**：一次客户端 UI 审查发现 8 处缺陷，全部在浏览器半、无接口变更：
+
+1. **#510 period-end 重置倒计时冻结**：`80-websearch.js` 的 `ticking` 只覆盖冷却，`resetKind:'period-end'`
+   且无冷却的提供方，「重置」行倒计时静止不跳动。
+2. **#511 技能行缺少进行中反馈**：`40-workspaces.js` 的 `skillRowNode` 没有 MCP 行那样的 spinner 分支，
+   点技能开关后只有全局禁用、无行内反馈。
+3. **#512 主视图刷新无加载反馈**：`95-panel.js` 已有数据时点刷新，骨架分支不触发，刷新按钮不转圈、无文案。
+4. **#515 隐藏技能名永不清理**：`95-panel.js` 的隐藏列表只按用户操作增删，不与快照对齐，已删除技能仍留在
+   localStorage 并计入「显示已隐藏 N」。
+5. **#516 统计反映筛选后数量**：`95-panel.js` 的统计卡片与导航 rail 用筛选后长度，搜索或隐藏官方包后同步缩水。
+6. **#517 审计末行边框判断错**：`70-vault.js` 用 `audit.length - 1` 判断末行，超过 40 条时第 40 行仍带底边。
+7. **#518 客户端死代码**：`60-sync.js` 的 `selfPublished`（只出现在 `+ (selfPublished ? '' : '')`）、
+   `70-vault.js` 的 `readFile` 与 `exportForm`/`importForm` 状态均为从未落地的死代码。
+8. **#519 信息性提示无关闭途径**：`95-panel.js` 的 `globalNotice` 与 `90-prompt.js` 的「已保存」提示
+   没有关闭按钮，用户想主动消除时无途径。
+
+**修法**：
+- `ticking` 扩展为「存在冷却，或存在 `resetKind:'period-end'` 且 `resetsAt` 在未来的提供方」。
+- `skillRowNode` 增加与 MCP 行一致的 spinner 分支；导航刷新按钮在 `status==='loading'` 时显示 spinner。
+- 快照加载后用 `pruneHiddenSkills` 把已不在 `data.skills` 的隐藏名剔除并写回。
+- 统计与导航 rail 改用服务端返回的过滤前 `data.counts`，缺失时回落到过滤前数组长度。
+- 审计末行判断改为切片后的长度 `Math.min(audit.length, 40) - 1`。
+- 删除 `selfPublished`、`readFile`、`exportForm`/`importForm` 死代码（`selfPublished` 的落地需要新增
+  未请求的「本机未发布」UI 文案，仓库无对应 locale 键，按 spec 允许的第二条路删除）。
+- `globalNotice` 与提示词「已保存」提示各加一个关闭按钮。
+
+**验证**：新增 8 个测试文件共 16 项（`test/issue-510…519-*.test.mjs`），全部反向可验证——去掉对应实现
+即变红（已实测）。既有 `client.test.mjs` 的两处 fixture 同步修正：`toggleSnapshot` 与基础 `SNAPSHOT` 的
+`counts` 此前与数组不一致，#516 改用服务端计数后必须自洽。dsh-inventory 全量 711 项，本机 700 绿，
+11 项为与本次改动无关的既有环境性失败（#290 文件权限、CLI keep、bootstrapRepoClone，干净树上同样红）。
 
 ### dsh-inventory 0.15.42 — 长提示不再被自动清掉(#513)
 

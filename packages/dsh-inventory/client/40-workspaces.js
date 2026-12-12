@@ -257,6 +257,10 @@
             icon: hidden ? 'eye' : 'eyeOff',
             onClick: () => setSkillHidden(skill.name, !hidden),
           }),
+          // In-flight feedback for the skill row, matching the MCP row above (#511):
+          // the global `blocked` flag disables every switch, but only the row in
+          // flight shows a spinner.
+          blocked && busy.includes('|skill|') && busy.endsWith(`|${skill.name}`) ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
         )
       }
 

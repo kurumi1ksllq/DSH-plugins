@@ -182,12 +182,10 @@
       // one this panel is, and whether this machine has published at all.
       const manifestInfo = payload?.manifest ?? null
       const fleetCount = typeof manifestInfo?.fleetMachines === 'number' ? manifestInfo.fleetMachines : 0
-      const selfPublished = manifestInfo?.publishedByThisMachine === true
       const fleetLine = fleetCount > 0
         ? t('syncFleet')
             .replace('{count}', String(fleetCount))
             .replace('{machine}', typeof state.machineId === 'string' && state.machineId.length > 0 ? state.machineId : '—')
-            + (selfPublished ? '' : '')
         : manifestInfo !== null
           ? t('syncFleetSelf')
           : ''
