@@ -11,7 +11,24 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 105 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 106 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### @michengai/dsh-agency-agents-fork 1.4.5 — 召唤的专家不再丢人设(#521)
+
+**问题**：`agent/created` 监听器注册在根 ctx 上，没有带 `{ global: true }`。宿主是用**子代理的 scope
+carrier** 发这个事件的（`ctx.serial(entry.carrier, 'agent/created', …)`），cordis 的 `_resolve` 按
+`hook.global || filter.call(thisArg, hook.ctx)` 过滤监听器，根 ctx 上的非全局监听器被直接滤掉——回调
+从不触发，人设 section 与工具过滤都到不了子代理，子代理拿到的是通用编码助手人设。整条链上一条日志
+都没有，失败完全静默。对照：宿主 `dsh-api-session-controller` 正是用 `{ global: true }` 注册才收得到
+子代理的 `agent/created`。
+
+**修法**：
+- `ctx.on?.('agent/created', handler, { global: true })`。
+- 注册表查不到子代理配置时打 `console.warn`——这是该链上唯一的静默失败点。
+
+**验证**：新增 `test/issue-521-persona-injection-global.test.mjs` 4 项，对**源码与构建产物**分别断言
+监听器注册为 global、且带可观测日志（本工作区不装 `@deepseek-ai/*` peer 包，无法 import 产物做行为
+测试，故用结构契约）。反向验证：去掉 `{ global: true }` 或删掉日志即变红。
 
 ### dsh-deep-ptc-mode 退役 — 整个 bundle 删除(2026-12-13,用户要求)
 
