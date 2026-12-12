@@ -11,7 +11,28 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 106 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 107 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-inventory 0.15.44 — 适配 DSH 0.3.0-rc.1(#527)
+
+**问题**：`engines.dsh` 停在 `^0.2.0`，运行版本是 `0.3.0-rc.1`。DSH 在
+`engines.dsh` 存在时按它单独判定兼容性，于是整个 bundle 被判 `incompatible-version`
+跳过（`rows: []`）——Inventory 页、`inventory-gate` 的 MCP 挂载、`prompt-inject`
+行都没有加载。
+
+**修法**：`engines.dsh` 改为 `^0.3.0-rc.1`（下界按 `references/dsh-version.md` 取
+运行版本原文，含 prerelease 后缀），版本 0.15.43 → 0.15.44。
+
+**核查**：按 `dsh-upgrade-plugin` 分类为 stale declaration，不是 changed surface——
+`cordis.patch.yml` 的 insert 语法、`dsh.client`（platform / immediately / inject）、
+`@deepseek-ai/dsh-mcp-client` 包、client inject 的三个模块，以及 inventory 用到的
+`ctx.effect/on/emit/get/inject/plugin/logger` 与 `ctx.skills/systemPrompt/tools/webServer/workingDirectory`
+在 0.3.0-rc.1 里都还在。安装包内没有 `docs/upgrade-guide/`，故逐面核对。
+
+**验证**：新增 `test/dsh-version-contract.test.mjs` 5 项，断言声明接受 `0.3.0-rc.1`、
+不再接受 `0.2.x`、上界不出 0.3 线；反向验证：`engines.dsh` 改回 `^0.2.0` 即变红。
+`plugin_manager list_bundles` 中 dsh-inventory 不再带 `incompatible-version`，
+`rows` 展开为 inventory / inventory-gate / prompt-inject 三行。
 
 ### @michengai/dsh-agency-agents-fork 1.4.5 — 召唤的专家不再丢人设(#521)
 

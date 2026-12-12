@@ -5,7 +5,10 @@
  * Five rules, each traceable to a defect or review finding:
  *
  *   1. **engines.dsh** (P1-9) - every bundle declares the DSH runtime it is
- *      built for, so the host fails at install instead of at activation.
+ *      built for, so the host fails at install instead of at activation. The
+ *      declaration must cover at least one DSH line this workspace still
+ *      targets (`EXPECTED_DSH_RANGES`); during a runtime migration both the old
+ *      and the new line are accepted, so a bundle may move ahead of the rest.
  *   2. **a test script** (P1-8) - every bundle declares its own `test`, so
  *      `pnpm -r --if-present` cannot skip a package in silence.
  *   3. **a version bump** (P1-7) - a bundle whose SHIPPED files changed since its
@@ -68,8 +71,16 @@ function rootFromArgv(argv) {
 }
 const ROOT = rootFromArgv(process.argv.slice(2))
 
-/** The DSH range every bundle in this workspace is expected to support. */
-const EXPECTED_DSH_RANGE = '^0.2.0'
+/**
+ * The DSH lines this workspace still targets. A bundle must declare support for
+ * at least one of them.
+ *
+ * `^0.2.0` stays listed while the workspace migrates to DSH 0.3.x: eight bundles
+ * still declare the 0.2 line, and forcing them all in one change would hide a
+ * real per-bundle migration behind a gate edit. A bundle that declares only a
+ * line outside this list is still reported — that is the case rule 1 exists for.
+ */
+const EXPECTED_DSH_RANGES = ['^0.2.0', '^0.3.0-rc.1']
 
 /** Directories under packages/ that are repository metadata, not bundles. */
 const META = new Set(['websearch-dsh-plugin'])
@@ -233,9 +244,14 @@ function changedSince(baseline, rel) {
   return [...out]
 }
 function satisfiesRuntime(range) {
-  const expected = EXPECTED_DSH_RANGE.replace(/^[\^~]/, '')
   if (range === '*' || range === 'x') return true
-  return range.includes(expected) || /(\^|~|>=)\s*0\.2\./.test(range) || range === EXPECTED_DSH_RANGE
+  return EXPECTED_DSH_RANGES.some((expected) => {
+    const target = expected.replace(/^[\^~]/, '')
+    const minorLine = target.split('.').slice(0, 2).join('\\.')
+    return range === expected
+      || range.includes(target)
+      || new RegExp('(\\^|~|>=)\\s*' + minorLine + '\\.').test(range)
+  })
 }
 
 /**
@@ -288,7 +304,7 @@ async function main() {
     if (typeof dshRange !== 'string' || dshRange.length === 0) {
       problems.push(label + ' (' + name + "): no engines.dsh - the host's compatibility check can never fire")
     } else if (!satisfiesRuntime(dshRange)) {
-      problems.push(label + ' (' + name + '): engines.dsh "' + dshRange + '" does not admit the expected range ' + EXPECTED_DSH_RANGE)
+      problems.push(label + ' (' + name + '): engines.dsh "' + dshRange + '" does not admit any expected range (' + EXPECTED_DSH_RANGES.join(' or ') + ')')
     }
 
     // 2. a test script

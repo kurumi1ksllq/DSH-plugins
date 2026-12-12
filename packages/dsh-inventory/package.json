@@ -1,6 +1,6 @@
 {
   "name": "dsh-inventory",
-  "version": "0.15.43",
+  "version": "0.15.44",
   "private": true,
   "description": "Inventory for DeepSeek Harness: installed plugin packages, loader rows, MCP servers, skills and tools — plus a per-workspace view that assigns or removes an MCP server / skill with one click. Adds an 'Inventory' tab under Settings > Plugins.",
   "type": "module",
@@ -50,7 +50,7 @@
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": "^0.2.0"
+    "dsh": "^0.3.0-rc.1"
   },
   "keywords": [
     "deepseek-harness",
