@@ -29,8 +29,20 @@ test-only changes are exempt.
 `ctx.effect/on/emit/get/inject/plugin/logger` 与 `ctx.skills/systemPrompt/tools/webServer/workingDirectory`
 在 0.3.0-rc.1 里都还在。安装包内没有 `docs/upgrade-guide/`，故逐面核对。
 
-**验证**：新增 `test/dsh-version-contract.test.mjs` 5 项，断言声明接受 `0.3.0-rc.1`、
-不再接受 `0.2.x`、上界不出 0.3 线；反向验证：`engines.dsh` 改回 `^0.2.0` 即变红。
+**门禁同步**：`scripts/check-bundle-versions.mjs` 规则 1 原本硬编码
+`EXPECTED_DSH_RANGE = '^0.2.0'`，inventory 的声明一改准确，`pnpm verify` 反而红。
+改为「声明必须接受目标运行时 `DSH_TARGET_VERSION`」，判定走新增的
+`scripts/lib/semver-range.mjs`（真 SemVer 语义：`^0.3.1`、`^0.3.0-rc.2` 这类下界高于
+目标的声明会被报错——中间一版按小版本行正则匹配会放行它们，而那正是本 issue 的
+失效模式，已被双轴 review 抓出并修掉）。未迁移的 0.2 线降级为迁移 note、不阻断，
+删除条件写在 `LEGACY_DSH_LINE` 注释里。
+
+**验证**：新增 `test/dsh-version-contract.test.mjs` 2 项、`test/semver-range.test.mjs`
+8 项、`test/check-bundle-versions-engines.test.mjs` 7 项。反向验证：`engines.dsh` 改回
+`^0.2.0` 即红；把 `DSH_TARGET_VERSION` 改回 `0.2.0` 即红；把判定换成小版本行正则，
+`^0.3.1` 用例即红。inventory 实测 713 tests / 702 pass / 11 fail，失败清单与改动前
+基线逐条相同（Windows chmod 权限位、skill-catalog CLI、git 可执行文件探测）。
+`pnpm verify` 绿：9 bundles ok，8 个未迁移包各一条 legacy note。
 `plugin_manager list_bundles` 中 dsh-inventory 不再带 `incompatible-version`，
 `rows` 展开为 inventory / inventory-gate / prompt-inject 三行。
 

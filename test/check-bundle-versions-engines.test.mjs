@@ -1,11 +1,15 @@
 // Contract tests for scripts/check-bundle-versions.mjs rule 1 (engines.dsh).
 //
-// Rule 1 exists so a bundle declares the DSH runtime it is built for. Its old
+// Rule 1 exists so a bundle declares the DSH runtime it is built for. Its first
 // form pinned one literal range (`^0.2.0`), which turned the gate into "every
-// bundle must claim the 0.2 line" and made a bundle that had migrated to the
-// running 0.3.0-rc.1 fail for being MORE accurate. These cases pin both sides:
-// a migrated declaration passes, the legacy line still passes during the
-// migration, and a declaration outside every targeted line still fails.
+// bundle must claim the 0.2 line". A later form matched a minor line by regex,
+// which let `^0.3.1` and `^0.3.0-rc.2` pass while the host skips the bundle —
+// the very failure rule 1 is supposed to catch.
+//
+// These cases pin the contract that actually matters: the declaration must
+// ACCEPT the target runtime under SemVer semantics. A bundle still on the legacy
+// 0.2 line is reported as a migration note, not a failure, so the nine bundles
+// can move one at a time.
 //
 // Each case builds its own workspace and runs the script through --root, so no
 // private helper is imported and this repository is never touched.
@@ -14,15 +18,19 @@ import assert from 'node:assert/strict'
 import { test, after } from 'node:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const SCRIPT = join(here, '..', 'scripts', 'check-bundle-versions.mjs')
+const ROOT = join(here, '..')
+const SCRIPT = join(ROOT, 'scripts', 'check-bundle-versions.mjs')
+// Workspace-local scratch, per the repository rule that temporary artifacts stay
+// inside the workspace. mkdtempSync adds the unique suffix per case.
+const SCRATCH_ROOT = join(ROOT, '.tmp', 'check-bundle-versions-engines')
 
 const GIT_ENV = (() => {
-  const home = mkdtempSync(join(tmpdir(), 'dsh-engines-git-home-'))
+  mkdirSync(SCRATCH_ROOT, { recursive: true })
+  const home = mkdtempSync(join(SCRATCH_ROOT, 'git-home-'))
   const globalConfig = join(home, '.gitconfig')
   writeFileSync(globalConfig, '')
   return { HOME: home, GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: '1' }
@@ -43,13 +51,19 @@ function sh(cwd, ...args) {
 }
 
 function run(rootDir) {
-  const r = spawnSync(process.execPath, [SCRIPT, '--root', rootDir], { encoding: 'utf8' })
+  // The SUT shells out to git too; without this env a host mirror `insteadOf` or
+  // `commit.gpgSign` can turn a rule-1 case red for an unrelated reason.
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', rootDir], {
+    encoding: 'utf8',
+    env: { ...process.env, ...GIT_ENV },
+  })
   return { status: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') }
 }
 
 /** A tagged, CHANGELOG-documented one-bundle workspace with the given engines.dsh. */
 function makeWorkspace(dshRange) {
-  const dir = mkdtempSync(join(tmpdir(), 'dsh-engines-'))
+  mkdirSync(SCRATCH_ROOT, { recursive: true })
+  const dir = mkdtempSync(join(SCRATCH_ROOT, 'ws-'))
   scratch.push(dir)
   const name = 'demo-bundle'
   const version = '1.0.0'
@@ -77,27 +91,53 @@ function makeWorkspace(dshRange) {
   return dir
 }
 
-test('a bundle migrated to the running DSH line passes rule 1', () => {
+test('a declaration that accepts the target runtime passes rule 1', () => {
   const dir = makeWorkspace('^0.3.0-rc.1')
   const r = run(dir)
   assert.equal(r.status, 0, 'a migrated engines.dsh must not be a packaging problem: ' + r.out)
-  assert.doesNotMatch(r.out, /does not admit any expected range/)
+  assert.doesNotMatch(r.out, /legacy/)
 })
 
-test('the legacy 0.2 line still passes while the workspace migrates', () => {
+test('a legacy 0.2 declaration passes with a migration note', () => {
   const dir = makeWorkspace('^0.2.0')
   const r = run(dir)
   assert.equal(r.status, 0, 'an unmigrated bundle must stay green: ' + r.out)
+  assert.match(r.out, /still on the legacy 0\.2 line/)
+})
+
+test('a legacy range written as a bounded interval is recognised at either end', () => {
+  // `>=0.2.2-rc.2 <0.3.0-0` accepts 0.2.99 but NOT 0.2.0. Probing only the floor
+  // called this range "admits neither" instead of "still on 0.2".
+  const dir = makeWorkspace('>=0.2.2-rc.2 <0.3.0-0')
+  const r = run(dir)
+  assert.equal(r.status, 0, 'a bounded 0.2 interval is still the legacy line: ' + r.out)
+  assert.match(r.out, /still on the legacy 0\.2 line/)
+})
+
+test('a lower bound above the target is reported, not waved through', () => {
+  // The defect this file was rewritten for: `^0.3.1` mentions 0.3, so a
+  // minor-line regex passed it, but 0.3.0-rc.1 does not satisfy it and the host
+  // skips the bundle.
+  for (const range of ['^0.3.1', '>=0.3.1', '~0.3.1', '^0.3.0-rc.2', '^0.3.0-rc.10']) {
+    const dir = makeWorkspace(range)
+    const r = run(dir)
+    assert.equal(r.status, 1, range + ' must not satisfy the target 0.3.0-rc.1: ' + r.out)
+    assert.match(r.out, /admits neither the target/)
+  }
 })
 
 test('a declaration outside every targeted DSH line fails rule 1', () => {
-  // Reverting EXPECTED_DSH_RANGES to a single `^0.2.0` entry would let this case
-  // fail for the wrong reason only if it stopped being reported; the assertion
-  // names the rule-1 message so an unrelated failure cannot satisfy it.
   const dir = makeWorkspace('^0.1.0')
   const r = run(dir)
   assert.equal(r.status, 1, 'a stale line must be reported: ' + r.out)
-  assert.match(r.out, /does not admit any expected range/)
+  assert.match(r.out, /admits neither the target/)
+})
+
+test('an unparseable range is reported instead of silently passing', () => {
+  const dir = makeWorkspace('latest')
+  const r = run(dir)
+  assert.equal(r.status, 1, 'a non-SemVer range must fail: ' + r.out)
+  assert.match(r.out, /not a usable SemVer range/)
 })
 
 test('a missing engines.dsh is still reported', () => {

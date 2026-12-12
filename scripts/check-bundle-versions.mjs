@@ -6,9 +6,12 @@
  *
  *   1. **engines.dsh** (P1-9) - every bundle declares the DSH runtime it is
  *      built for, so the host fails at install instead of at activation. The
- *      declaration must cover at least one DSH line this workspace still
- *      targets (`EXPECTED_DSH_RANGES`); during a runtime migration both the old
- *      and the new line are accepted, so a bundle may move ahead of the rest.
+ *      declaration must ACCEPT the runtime this workspace is built against
+ *      (`DSH_TARGET_VERSION`), judged with real SemVer semantics: a range whose
+ *      lower bound sits above the target (`^0.3.1`, `^0.3.0-rc.2`) is reported,
+ *      because the host would skip that bundle exactly like an undeclared one.
+ *      Bundles still on a `LEGACY_DSH_LINES` line get a migration note instead
+ *      of a failure, so they can migrate one at a time.
  *   2. **a test script** (P1-8) - every bundle declares its own `test`, so
  *      `pnpm -r --if-present` cannot skip a package in silence.
  *   3. **a version bump** (P1-7) - a bundle whose SHIPPED files changed since its
@@ -50,6 +53,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isValidRange, satisfies as satisfiesRange } from './lib/semver-range.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_ROOT = resolve(HERE, '..')
@@ -72,15 +76,28 @@ function rootFromArgv(argv) {
 const ROOT = rootFromArgv(process.argv.slice(2))
 
 /**
- * The DSH lines this workspace still targets. A bundle must declare support for
- * at least one of them.
+ * The DSH runtime this workspace is built against. A bundle's `engines.dsh` must
+ * accept exactly this version, or the host skips the bundle at composition.
  *
- * `^0.2.0` stays listed while the workspace migrates to DSH 0.3.x: eight bundles
- * still declare the 0.2 line, and forcing them all in one change would hide a
- * real per-bundle migration behind a gate edit. A bundle that declares only a
- * line outside this list is still reported — that is the case rule 1 exists for.
+ * Bump it together with the DSH release the workspace moves to. The version is
+ * copied verbatim, prerelease suffix included: `^0.3.0` would reject a running
+ * `0.3.0-rc.1`.
  */
-const EXPECTED_DSH_RANGES = ['^0.2.0', '^0.3.0-rc.1']
+const DSH_TARGET_VERSION = '0.3.0-rc.1'
+
+/**
+ * The DSH line a bundle may still declare while it has not been migrated.
+ *
+ * A bundle that accepts this line gets a migration note rather than a failure,
+ * so the nine bundles can move one PR at a time without the gate going red for
+ * work that is queued. The line is probed at BOTH ends: `>=0.2.2-rc.2 <0.3.0-0`
+ * accepts 0.2.99 but not 0.2.0, and probing only the floor would call that
+ * range unmigrated-but-invalid instead of unmigrated.
+ *
+ * Delete this constant once every bundle declares `DSH_TARGET_VERSION`; until
+ * then the note is the only place the remaining migration is visible.
+ */
+const LEGACY_DSH_LINE = { name: '0.2', probes: ['0.2.0', '0.2.99'] }
 
 /** Directories under packages/ that are repository metadata, not bundles. */
 const META = new Set(['websearch-dsh-plugin'])
@@ -243,16 +260,6 @@ function changedSince(baseline, rel) {
   for (const line of others.split('\n').filter(Boolean)) out.add(line)
   return [...out]
 }
-function satisfiesRuntime(range) {
-  if (range === '*' || range === 'x') return true
-  return EXPECTED_DSH_RANGES.some((expected) => {
-    const target = expected.replace(/^[\^~]/, '')
-    const minorLine = target.split('.').slice(0, 2).join('\\.')
-    return range === expected
-      || range.includes(target)
-      || new RegExp('(\\^|~|>=)\\s*' + minorLine + '\\.').test(range)
-  })
-}
 
 /**
  * Does one `###` heading line actually document name@ver? A heading may bundle
@@ -303,8 +310,20 @@ async function main() {
     const dshRange = manifest.engines?.dsh
     if (typeof dshRange !== 'string' || dshRange.length === 0) {
       problems.push(label + ' (' + name + "): no engines.dsh - the host's compatibility check can never fire")
-    } else if (!satisfiesRuntime(dshRange)) {
-      problems.push(label + ' (' + name + '): engines.dsh "' + dshRange + '" does not admit any expected range (' + EXPECTED_DSH_RANGES.join(' or ') + ')')
+    } else if (!isValidRange(dshRange)) {
+      problems.push(label + ' (' + name + '): engines.dsh "' + dshRange + '" is not a usable SemVer range - the host rejects every version')
+    } else if (satisfiesRange(DSH_TARGET_VERSION, dshRange)) {
+      // The host accepts this bundle on the runtime the workspace targets.
+    } else {
+      const onLegacyLine = LEGACY_DSH_LINE.probes.some((probe) => satisfiesRange(probe, dshRange))
+      if (onLegacyLine) {
+        notes.push(label + ' (' + name + '): engines.dsh "' + dshRange + '" does not admit the target '
+          + DSH_TARGET_VERSION + ', still on the legacy ' + LEGACY_DSH_LINE.name
+          + ' line - migrate it, then delete LEGACY_DSH_LINE once every bundle has moved')
+      } else {
+        problems.push(label + ' (' + name + '): engines.dsh "' + dshRange + '" admits neither the target '
+          + DSH_TARGET_VERSION + ' nor a legacy line - the host would skip this bundle')
+      }
     }
 
     // 2. a test script

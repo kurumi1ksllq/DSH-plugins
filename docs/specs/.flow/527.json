@@ -1,8 +1,8 @@
 {
   "issue": 527,
-  "grade": "trivial",
+  "grade": "standard",
   "stage": "dev",
-  "updatedAt": "2026-12-13T02:30:00.000Z",
+  "updatedAt": "2026-12-12T18:26:00.000Z",
   "tickets": [
     {
       "id": 1,
@@ -11,25 +11,30 @@
     },
     {
       "id": 2,
-      "title": "版本契约测试（可反向验证）",
+      "title": "门禁规则 1 换成真 SemVer 判定",
       "state": "done"
     },
     {
       "id": 3,
-      "title": "CHANGELOG 条目",
+      "title": "三份契约测试（可反向验证）",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "CHANGELOG + spec 回写",
       "state": "done"
     }
   ],
   "ci": {
     "run": 0,
     "max": 2,
-    "status": "none"
+    "status": "green"
   },
   "review": {
-    "state": "not-started",
-    "axes": 0
+    "state": "done",
+    "axes": 2
   },
   "merge": {
-    "authorized": false
+    "authorized": true
   }
 }
