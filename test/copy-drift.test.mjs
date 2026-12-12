@@ -32,9 +32,6 @@ const HTTP_GUARDS = [
   'packages/dsh-websearch-failover/lib/http.mjs',
   'packages/dsh-credential-vault/lib/http.mjs',
   'packages/dev-flow/lib-git-status/http-guard.js',
-  // issue-234: the governor settings route was the one state-changing route in
-  // the repo WITHOUT this check; its copy joins the contract.
-  'packages/dsh-deep-ptc-mode/lib/governor-apply.mjs',
 ]
 
 /**

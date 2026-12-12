@@ -5306,7 +5306,7 @@ function apply(ctx, config) {
 		const leaf = selfName?.split("/").at(-1);
 		const isTeammate = Boolean(config?.nativeTeammate || leaf && isAgencyTeammateName(leaf));
 		if (!config && isTeammate) config = { toolFilter: { deny: [...EXPERT_TOOL_DENY] } };
-		if (!config) return void 0;
+		if (!config) { console.warn?.("[agency-agents] no subagent config for agent %s on agent/created", agent.id); return void 0; }
 		const childCtx = agent.ctx;
 		if (childCtx?.systemPrompt && config.persona && !isTeammate) childCtx.systemPrompt.section({
 			name: PERSONA_PREFIX_SECTION,
@@ -5318,7 +5318,7 @@ function apply(ctx, config) {
 		} catch (error) {
 			console.warn?.("[agency-agents] tools.restrict failed for agent %s:", agent.id, error);
 		}
-	});
+	}, { global: true });
 	ctx.on?.("tools/pre-execute", async (exec, next) => {
 		if (blocksNativeDelegation(ctx.get("agentTeams"), exec.agent, exec.name, ctx.get("subagents"))) return {
 			kind: "deny",

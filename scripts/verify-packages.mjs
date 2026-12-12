@@ -42,7 +42,6 @@ const EXPECTED = [
   ['dsh-credential-vault', 'dsh-credential-vault'],
   ['dsh-ecc-skills', 'dsh-ecc'],
   ['dsh-inventory', 'dsh-inventory'],
-  ['dsh-deep-ptc-mode', 'dsh-deep-ptc-mode'],
   ['dev-flow', 'dev-flow'],
   ['dsh-websearch-failover', 'dsh-websearch-failover'],
   ['dsh-task-dispatcher', 'dsh-task-dispatcher'],

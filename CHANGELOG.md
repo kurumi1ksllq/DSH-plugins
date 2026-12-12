@@ -1,6 +1,6 @@
 # CHANGELOG
 
-One repository, ten independently versioned bundles. Every entry names the
+One repository, nine independently versioned bundles. Every entry names the
 bundle it belongs to; the tag on each release is `<package-name>@<version>`
 (for example `dsh-inventory@0.2.0`).
 
@@ -11,7 +11,41 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 104 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 106 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### @michengai/dsh-agency-agents-fork 1.4.5 — 召唤的专家不再丢人设(#521)
+
+**问题**：`agent/created` 监听器注册在根 ctx 上，没有带 `{ global: true }`。宿主是用**子代理的 scope
+carrier** 发这个事件的（`ctx.serial(entry.carrier, 'agent/created', …)`），cordis 的 `_resolve` 按
+`hook.global || filter.call(thisArg, hook.ctx)` 过滤监听器，根 ctx 上的非全局监听器被直接滤掉——回调
+从不触发，人设 section 与工具过滤都到不了子代理，子代理拿到的是通用编码助手人设。整条链上一条日志
+都没有，失败完全静默。对照：宿主 `dsh-api-session-controller` 正是用 `{ global: true }` 注册才收得到
+子代理的 `agent/created`。
+
+**修法**：
+- `ctx.on?.('agent/created', handler, { global: true })`。
+- 注册表查不到子代理配置时打 `console.warn`——这是该链上唯一的静默失败点。
+
+**验证**：新增 `test/issue-521-persona-injection-global.test.mjs` 4 项，对**源码与构建产物**分别断言
+监听器注册为 global、且带可观测日志（本工作区不装 `@deepseek-ai/*` peer 包，无法 import 产物做行为
+测试，故用结构契约）。反向验证：去掉 `{ global: true }` 或删掉日志即变红。
+
+### dsh-deep-ptc-mode 退役 — 整个 bundle 删除(2026-12-13,用户要求)
+
+**变更**:按用户「可以删除了,以后不要了」的决定,删除 `packages/dsh-deep-ptc-mode` 整个 bundle,
+连同它的 8 个 cordis 行(deep-ptc-settings / ptc-runtime / bash-sandbox / pwsh-sandbox / tool-bash /
+tool-pwsh / dsh-stall-governor / git-bash-tool)。随包消失的行为:⓪ 命令执行纪律(order=20000)、
+执行环境/工具兼容/可达性三段注入、PTC 会话模式与失速治理双引擎、Windows 上的 Git Bash 工具替换。
+本仓库 bundle 数 10 → 9。
+
+**连带改动**:根 `README.md`(表格 / 安装片段 / 计数)、`AGENTS.md`(目录速览、纪律文本谱系段删除、
+退役注记)、根 `package.json` 描述、本文件头、`scripts/check-profile.mjs` 与
+`scripts/verify-packages.mjs` 的 bundle 清单、`pnpm-lock.yaml` importer、
+`test/docs-contract.test.mjs`(删 deep-ptc README 版本契约)、`test/copy-drift.test.mjs`、
+`test/locale-contract.test.mjs`、`test/scripts-test-globs.test.mjs`、`docs/update-scheme.md` 范围行、
+`docs/prompt-injection-inventory.md` 注入表、`docs/README.md` 维护规则。
+
+**验证**:`pnpm install --frozen-lockfile` 不改 `pnpm-lock.yaml`;`pnpm verify` + `pnpm test` 全绿。
 
 ### dsh-inventory 0.15.43 — 工具管理面板 UI 审查收尾(#510 #511 #512 #515 #516 #517 #518 #519)
 

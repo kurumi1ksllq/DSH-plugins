@@ -722,6 +722,10 @@ export function apply(ctx: Context, config: Config): void {
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => () => flushSubagentRegistrySync(ctx), 'agency-agents: flush subagent registry')
   }
+  // The host emits `agent/created` scoped to the *child* agent's carrier, so a
+  // listener registered on this (root) context is filtered out unless it is
+  // global. Without `{ global: true }` the listener never fires and the expert
+  // persona is never injected (#521).
   ctx.on?.('agent/created', (event: { agent: { id: string; ctx: Context } }) => {
     const agent = event.agent
     let config = getSubagentConfig(agent.id)
@@ -739,7 +743,13 @@ export function apply(ctx: Context, config: Config): void {
         toolFilter: { deny: [...EXPERT_TOOL_DENY] },
       }
     }
-    if (!config) return undefined
+    if (!config) {
+      // Observability: the registry lookup is the one silent failure point in
+      // this chain — a missing config means the persona and the tool filter
+      // never reach the child, and there is no other signal (#521).
+      console.warn?.('[agency-agents] no subagent config for agent %s on agent/created', agent.id)
+      return undefined
+    }
     const childCtx = agent.ctx
     // 队友的人设已完整嵌入首条任务 Prompt 中，Native 队友不再重复注入易失的 systemPrompt.section
     if (childCtx?.systemPrompt && config.persona && !isTeammate) {
@@ -757,7 +767,7 @@ export function apply(ctx: Context, config: Config): void {
       }
     }
     return undefined
-  })
+  }, { global: true })
   ctx.on?.('tools/pre-execute', async (exec, next) => {
     if (blocksNativeDelegation(ctx.get('agentTeams'), exec.agent, exec.name, ctx.get('subagents'))) return { kind: 'deny', reason: teamTx('专家团成员不能继续创建子代理或扩展专家团，请将缺口交给主理人。') }
     return next()

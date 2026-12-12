@@ -1,5 +1,9 @@
 # 更新日志
 
+## [1.4.5] - 2026-12-13
+
+- **修复：召唤的专家没有人设（issue-521）**：`agent/created` 监听器注册在根 ctx 上，没有带 `{ global: true }`。宿主是用**子代理的 scope carrier** 发这个事件的（`ctx.serial(entry.carrier, 'agent/created', …)`），cordis 的 `_resolve` 按 `hook.global || filter.call(thisArg, hook.ctx)` 过滤监听器，根 ctx 上的非全局监听器被直接滤掉，回调从不触发——人设 section 与工具过滤都到不了子代理，子代理拿到的是通用编码助手人设，而整条链上一条日志都没有。监听器改为 `{ global: true }` 注册，与宿主 `dsh-api-session-controller` 收子代理 `agent/created` 的写法一致；注册表查不到配置时改为打 `console.warn`，不再静默返回。`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步，`test/issue-521-persona-injection-global.test.mjs` 对两者都加了契约断言。
+
 ## [1.4.4] - 2026-12-08
 
 - **修复：三段提示词未渲染（issue-514）**：`agency:discipline`/`agency:experts`/`agency:teams` 三段此前经 `ctx.inject(['systemPrompt'], scope => scope.effect(() => scope.systemPrompt.section(...)))` 注册。`ctx.inject` 创建的 fiber 销毁时，其 `scope.effect` 注册的 section 的 disposer 绑在 fiber 上，一并被移除，导致"工具在场、三段全无"——agent 永远看不到"该召唤专家、该拆解任务"的说明书，因而从不自动把任务分配给 Agency 专家。三段改为 `ctx.effect(() => ctx.systemPrompt.section(...))` 直接注册，与宿主 `dsh-persona` 同款（`dsh-persona/lib/index.js:36`）；section 生命周期与插件自身一致，不再因 fiber 销毁而丢失。（注：`dsh-deep-ptc-mode` 的纪律段仍用 `ctx.inject` 包裹，不是同款；它是否同样受影响本次未验证。）`src/index.ts` 与构建产物 `lib/src-CPtSZfTc.js` 同步。`test/prompt-sections.test.mjs` 的注册方式结构契约从 `ctx.inject` 改为 `ctx.effect`（先红后绿）。
