@@ -1,0 +1,40 @@
+{
+  "issue": 527,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-12T18:26:00.000Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "engines.dsh 提到 ^0.3.0-rc.1 + 升版",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "门禁规则 1 换成真 SemVer 判定",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "三份契约测试（可反向验证）",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "CHANGELOG + spec 回写",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": true
+  }
+}

@@ -11,7 +11,40 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 106 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 107 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-inventory 0.15.44 — 适配 DSH 0.3.0-rc.1(#527)
+
+**问题**：`engines.dsh` 停在 `^0.2.0`，运行版本是 `0.3.0-rc.1`。DSH 在
+`engines.dsh` 存在时按它单独判定兼容性，于是整个 bundle 被判 `incompatible-version`
+跳过（`rows: []`）——Inventory 页、`inventory-gate` 的 MCP 挂载、`prompt-inject`
+行都没有加载。
+
+**修法**：`engines.dsh` 改为 `^0.3.0-rc.1`（下界按 `references/dsh-version.md` 取
+运行版本原文，含 prerelease 后缀），版本 0.15.43 → 0.15.44。
+
+**核查**：按 `dsh-upgrade-plugin` 分类为 stale declaration，不是 changed surface——
+`cordis.patch.yml` 的 insert 语法、`dsh.client`（platform / immediately / inject）、
+`@deepseek-ai/dsh-mcp-client` 包、client inject 的三个模块，以及 inventory 用到的
+`ctx.effect/on/emit/get/inject/plugin/logger` 与 `ctx.skills/systemPrompt/tools/webServer/workingDirectory`
+在 0.3.0-rc.1 里都还在。安装包内没有 `docs/upgrade-guide/`，故逐面核对。
+
+**门禁同步**：`scripts/check-bundle-versions.mjs` 规则 1 原本硬编码
+`EXPECTED_DSH_RANGE = '^0.2.0'`，inventory 的声明一改准确，`pnpm verify` 反而红。
+改为「声明必须接受目标运行时 `DSH_TARGET_VERSION`」，判定走新增的
+`scripts/lib/semver-range.mjs`（真 SemVer 语义：`^0.3.1`、`^0.3.0-rc.2` 这类下界高于
+目标的声明会被报错——中间一版按小版本行正则匹配会放行它们，而那正是本 issue 的
+失效模式，已被双轴 review 抓出并修掉）。未迁移的 0.2 线降级为迁移 note、不阻断，
+删除条件写在 `LEGACY_DSH_LINE` 注释里。
+
+**验证**：新增 `test/dsh-version-contract.test.mjs` 2 项、`test/semver-range.test.mjs`
+8 项、`test/check-bundle-versions-engines.test.mjs` 7 项。反向验证：`engines.dsh` 改回
+`^0.2.0` 即红；把 `DSH_TARGET_VERSION` 改回 `0.2.0` 即红；把判定换成小版本行正则，
+`^0.3.1` 用例即红。inventory 实测 713 tests / 702 pass / 11 fail，失败清单与改动前
+基线逐条相同（Windows chmod 权限位、skill-catalog CLI、git 可执行文件探测）。
+`pnpm verify` 绿：9 bundles ok，8 个未迁移包各一条 legacy note。
+`plugin_manager list_bundles` 中 dsh-inventory 不再带 `incompatible-version`，
+`rows` 展开为 inventory / inventory-gate / prompt-inject 三行。
 
 ### @michengai/dsh-agency-agents-fork 1.4.5 — 召唤的专家不再丢人设(#521)
 
