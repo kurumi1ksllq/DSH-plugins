@@ -79,12 +79,11 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 
 | 路径 | 内容 |
 | --- | --- |
-| `packages/*` | 十个可独立 `link:` 的 bundle，各自有 `package.json` / `cordis.patch.yml` / 版本号 / 测试 |
+| `packages/*` | 九个可独立 `link:` 的 bundle，各自有 `package.json` / `cordis.patch.yml` / 版本号 / 测试 |
 | `packages/dev-flow` | 开发流程规则源 `FLOW.md` + 常驻注入的流程图契约 + 任务板面板（读 `.flow` 状态） |
 | `packages/dsh-inventory` | 工具管理页（凭据 / 搜索提供方 / 提示词三个分段） |
 | `packages/dsh-credential-vault` | 凭据保险库（AES-256-GCM 存储 + `credential` 工具 + 管理 API） |
 | `packages/dsh-websearch-failover` | `web_search` 有序多提供方失败转移 |
-| `packages/dsh-deep-ptc-mode` | 深度 PTC 会话模式 + 失速治理双引擎（含 Git Bash 替换） |
 | `packages/dsh-task-dispatcher` | 任务调度器:委派纪律 + 子 agent 路由表 runtime-context 注入(Lead/teammate 同效) |
 | `packages/dsh-task-graph` | 并行任务拆分:plan_task 拆目标成依赖波次计划、run_plan 满并发执行并回写、plan_status 读计划文件;计划文件是跨会话契约 |
 | `packages/dsh-skill-surface` | 只把官方 skill 发现器(provider)补挂到宿主平面;加载器由本包自带且仅对没有官方 skill 的 agent 可见,并支持委派时 `skills: a,b` 点名注入 |
@@ -99,17 +98,9 @@ node scripts/verify-clean.mjs -- <command…>   # 或只跑自定义命令（同
 | `docs/README.md` | 文档地图：现行文档与历史 spec 的边界 |
 | `README.md` / `CHANGELOG.md` | 使用者入口，以及每个 bundle 的发布记录与版本纪律 |
 
-## 纪律文本谱系（防误归因，#144）
-
-会话里注入的「⓪ 命令执行纪律（order=20000 固定段）」的本体在本仓库：
-
-- **真源**：`packages/dsh-deep-ptc-mode/lib/governor-copy.mjs`（discipline0..9 双语字典，单源）+ `lib/governor-anchor.mjs`（拼装与导出，EXEC_DISCIPLINE_TEXT 为 zh 派生值）。zh/en 同构由 `test/discipline-copy.test.mjs` 契约守护。
-- **谱系**：上游 dsh-cot-anchor v0.4.2（JiewiW，411cb74/005bb91，/tmp 调研克隆已删）→ #96 b2474a6 首次引入⑨宿主条款 → #115 吸收进 dsh-deep-ptc-mode → #120 拆模块 → #138 locale 字典化 → #144 单源化。
-- **安装位**：link: 装入 `~/.dsh/profiles/web/node_modules/dsh-deep-ptc-mode`（符号链接指向本仓库，改代码需 DSH 侧重载生效）。
-- 详见 `docs/specs/issue-144-discipline-single-source.md`。
-
 ## 注意
 
-- 根 `package.json` 不声明 `dsh.bundle`，否则它会变成第十一个 bundle
+- 根 `package.json` 不声明 `dsh.bundle`，否则它会变成第十个 bundle
+- **`dsh-deep-ptc-mode` 已于 2026-12-13 按用户要求整体删除，不要加回来**：它的 8 个 cordis 行（PTC 会话模式、失速治理、bash/pwsh 沙箱与工具、Git Bash 替换、⓪ 命令执行纪律注入）随包一起消失。历史记录见 `docs/specs/issue-144-discipline-single-source.md` 与 `CHANGELOG.md`。
 - 各包的包名、行 id、`cordis.patch.yml` 里的 `- id:` 一律不动，DSH 靠这些识别插件
 - **未经用户明确批准，严禁重启 DSH 进程**（详见全局 `~/.dsh/AGENTS.md`）

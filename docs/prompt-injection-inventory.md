@@ -9,10 +9,6 @@
 
 | 来源插件 | 段名 / 通道 | order | 内容 |
 |---|---|---|---|
-| `dsh-deep-ptc-mode` | `⓪ 命令执行纪律`(systemPrompt.context) | 20000 | 命令执行九条:不盲等、增长型标量、僵死判定、PID 落盘、核验退出码、重试上限、宿主进程不重启 |
-| `dsh-deep-ptc-mode` | `deep-ptc:execution-environment` | 10190 | 执行环境(WSL / PowerShell / zsh / bash) |
-| `dsh-deep-ptc-mode` | `deep-ptc:tool-compatibility` | 10194 | 工具兼容与恢复 |
-| `dsh-deep-ptc-mode` | `deep-ptc:reachability` | 10195 | 可达性说明 |
 | `dsh-inventory` | `demo:prompt-inject`(section,`interpolate: false`) | 3500 | 工具管理页「提示词注入」分段里用户自己编辑的文本;默认段名/order 可被 profile 的 patch 覆盖 |
 | `dsh-skill-surface` | `dsh:skill-surface-handoff`(section) | 20100 | 技能目录与加载协议(仅对**没有**官方 skill 工具的 agent 出现) |
 | `dsh-skill-surface` | `dsh:skill-surface-fallback-hint`(context) | 21100 | 领域触发提示:开工时点名相关技能 |
@@ -27,7 +23,7 @@
 
 order 只决定拼接顺序(数值小的在前),不是唯一性约束。**以上为代码里的默认值**;profile 的 `cordis.patch.yml` 可覆盖 `demo:prompt-inject` 的段名与 order。
 
-> **本机实况(2026-11-29,#314 复核;2026-12-03 补 dsh-task-graph)**:表里每一行都要 profile 真的 link 并列入 `dsh.profile.bundles` 才会出现。全仓会注入系统提示词的包共 8 个(deep-ptc / inventory / skill-surface / vault / dev-flow / task-dispatcher / task-graph / agency-fork);`dsh-websearch-failover` 只注册工具与面板,不注入。当时 `/root/.dsh/profiles/web` 唯独 **`dsh-task-dispatcher` 未装**,所以下面「二」那段当时并不在本机上下文里——换机器时以 profile 实况为准,不要直接以本表为实况。
+> **本机实况(2026-11-29,#314 复核;2026-12-03 补 dsh-task-graph;2026-12-13 删 dsh-deep-ptc-mode)**:表里每一行都要 profile 真的 link 并列入 `dsh.profile.bundles` 才会出现。全仓会注入系统提示词的包共 7 个(inventory / skill-surface / vault / dev-flow / task-dispatcher / task-graph / agency-fork);`dsh-websearch-failover` 只注册工具与面板,不注入。当时 `/root/.dsh/profiles/web` 唯独 **`dsh-task-dispatcher` 未装**,所以下面「二」那段当时并不在本机上下文里——换机器时以 profile 实况为准,不要直接以本表为实况。
 
 ## 二、`dsh-task-dispatcher` 注入段包含什么(#211 补齐后)
 
@@ -54,7 +50,7 @@ order 只决定拼接顺序(数值小的在前),不是唯一性约束。**以上
 
 | 全局段 | 状态 | 建议 |
 |---|---|---|
-| 进程管理(禁止重启宿主) | 已被 deep-ptc 的 ⓪⑨ 覆盖 | 可从全局删除 |
+| 进程管理(禁止重启宿主) | 原由 deep-ptc 的 ⓪⑨ 覆盖,该包 2026-12-13 已删除 | 必须留在全局 AGENTS.md |
 | 工作方式:速度与质量优先 | 与 dispatcher 注入**重复**;缺失的子项已在 #211 补进插件 | 可从全局删除 |
 | 检索纪律 | #211 前**只存在于全局**,现已进插件 | 可从全局删除 |
 | 迁移规则附加层 · 危险操作 | 已进插件(「扇出不改变授权」) | 可从全局删除 |

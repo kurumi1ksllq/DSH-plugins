@@ -1,6 +1,6 @@
 # DSH-plugins
 
-一个仓库，十个独立插件。每个目录都是可以直接被 DeepSeek Harness profile `link:` 的 bundle，各自有自己的 `package.json`、`cordis.patch.yml`、版本号和测试。
+一个仓库，九个独立插件。每个目录都是可以直接被 DeepSeek Harness profile `link:` 的 bundle，各自有自己的 `package.json`、`cordis.patch.yml`、版本号和测试。
 
 **这个仓库只放插件。** 服务器怎么配 DSH、密钥怎么管，都不在这里；这里只说 profile 接上去所需的最小接线。
 
@@ -20,7 +20,6 @@
 | [`packages/dev-flow`](packages/dev-flow) | `dev-flow` | 开发流程规则（常驻注入系统上下文）+ 任务板：issue → 分支 → TDD → PR → CI → 双轴 review → merge；并内置只读 Git 任务板面板（原 `dsh-git-status`：分支与最近提交、改动文件、PR/issue 概览 + dev-flow 任务板，一列 = 一个流程节点）；**挂在右侧栏**作为标签页（与文件树、终端并列），任务板纵向堆叠以适配窄栏 |
 | [`packages/dsh-inventory`](packages/dsh-inventory) | `dsh-inventory` | 安装清单 + 工作区 MCP/skill 开关 + 工具归属反查（含 `inventory-gate` 第二行）；**插件页上每个本仓库插件的详情页头部有「更新」按钮**（免重启生效） |
 | [`packages/dsh-websearch-failover`](packages/dsh-websearch-failover) | `dsh-websearch-failover` | `web_search` 有序多提供方失败转移，提供方管理器在 dsh-inventory 的工具管理页 |
-| [`packages/dsh-deep-ptc-mode`](packages/dsh-deep-ptc-mode) | `dsh-deep-ptc-mode` | 深度 PTC 会话模式（preset 插件）：执行环境选择（含 Git Bash 替换）、失速治理双引擎（结论锚点/软切拦截） |
 | [`packages/dsh-task-dispatcher`](packages/dsh-task-dispatcher) | `dsh-task-dispatcher` | 委派纪律 + 角色表注入（主 agent 与 teammate 同效），用 `role_search` 找角色、`delegate_role` 派出带专才人格且工具齐全的子 agent |
 | [`packages/dsh-task-graph`](packages/dsh-task-graph) | `dsh-task-graph` | 并行任务拆分：`plan_task` 把目标拆成带依赖波次的单元计划，`run_plan` 按波次满并发执行并回写结果，`plan_status` 读计划文件报状态；计划文件是跨会话契约 |
 | [`packages/dsh-skill-surface`](packages/dsh-skill-surface) | `dsh-skill-surface` | 只把官方 skill 发现器(provider)补挂到宿主平面;加载器由本包自带且仅对没有官方 skill 的 agent 可见,并支持委派时 `skills: a,b` 点名注入 |
@@ -40,7 +39,7 @@ cd ~/DSH-plugins && pnpm install
 
 ### 2. 在 profile 的 `package.json` 里逐个 link
 
-本仓库共 10 个 bundle,下面全部必装。包名不需要改;路径写 clone 到的绝对路径(把 `/path/to/DSH-plugins` 换成你的 `~/DSH-plugins`):
+本仓库共 9 个 bundle,下面全部必装。包名不需要改;路径写 clone 到的绝对路径(把 `/path/to/DSH-plugins` 换成你的 `~/DSH-plugins`):
 
 ```json
 "dependencies": {
@@ -48,7 +47,6 @@ cd ~/DSH-plugins && pnpm install
   "dsh-inventory": "link:/path/to/DSH-plugins/packages/dsh-inventory",
   "dsh-websearch-failover": "link:/path/to/DSH-plugins/packages/dsh-websearch-failover",
   "dev-flow": "link:/path/to/DSH-plugins/packages/dev-flow",
-  "dsh-deep-ptc-mode": "link:/path/to/DSH-plugins/packages/dsh-deep-ptc-mode",
   "dsh-task-dispatcher": "link:/path/to/DSH-plugins/packages/dsh-task-dispatcher",
   "dsh-task-graph": "link:/path/to/DSH-plugins/packages/dsh-task-graph",
   "dsh-skill-surface": "link:/path/to/DSH-plugins/packages/dsh-skill-surface",
@@ -59,7 +57,7 @@ cd ~/DSH-plugins && pnpm install
 
 ### 3. 把包名写进 `dsh.profile.bundles`
 
-**只加 dependencies 不会加载。** 同一个 `package.json` 的 `dsh.profile.bundles` 数组里也必须出现包名，否则 `pnpm install` 一切正常、DSH 里却看不到这个插件。关系是「包含」而不是「相等」：`bundles` 里通常还有 registry 插件和 `@deepseek-ai/*` 宿主行，**只要保证你 link 的每个包名都在里面**。下面只列本仓库的 10 个（不装的可选项删掉）：
+**只加 dependencies 不会加载。** 同一个 `package.json` 的 `dsh.profile.bundles` 数组里也必须出现包名，否则 `pnpm install` 一切正常、DSH 里却看不到这个插件。关系是「包含」而不是「相等」：`bundles` 里通常还有 registry 插件和 `@deepseek-ai/*` 宿主行，**只要保证你 link 的每个包名都在里面**。下面只列本仓库的 9 个（不装的可选项删掉）：
 
 ```json
 "dsh": {
@@ -69,7 +67,6 @@ cd ~/DSH-plugins && pnpm install
       "dsh-websearch-failover",
       "dsh-credential-vault",
       "dev-flow",
-      "dsh-deep-ptc-mode",
       "dsh-task-dispatcher",
       "dsh-task-graph",
       "dsh-skill-surface",
@@ -99,7 +96,7 @@ N 等于你实际留下的 link 条数（本仓库 9 条必装 + profile 里原�
 
 ```bash
 pnpm install          # 一次装齐 workspace 依赖
-pnpm test             # 十个包全部测试
+pnpm test             # 九个包全部测试
 pnpm verify           # 校验每个包仍是合法 bundle
 ```
 
@@ -117,7 +114,7 @@ pnpm verify           # 校验每个包仍是合法 bundle
 ## 边界
 
 - `dsh-lsp-actions` 不在本仓库。它是 PerryLink 上游的 fork，有自己的 workspace、lockfile 和发布流水线，跟着上游走。
-- 根 `package.json` 不声明 `dsh.bundle`，否则它会变成第十一个 bundle。
+- 根 `package.json` 不声明 `dsh.bundle`，否则它会变成第十个 bundle。
 - 各包的包名、行 id、`cordis.patch.yml` 里的 `- id:` 一律不动，DSH 靠这些识别插件。
 - `scripts/verify-packages.mjs` 只校验 `packages/` 内部，不检查任何 profile。宿主怎么接线是宿主的事。
 

@@ -60,7 +60,6 @@ const BUNDLES = [
   { pkg: 'dev-flow', path: 'packages/dev-flow/client.js', zh: 'const zh = {', en: 'const en = {' },
   { pkg: 'dsh-websearch-failover', path: 'packages/dsh-websearch-failover/client.js', zh: 'const zh = {', en: 'const en = {' },
   { pkg: 'dsh-credential-vault', path: 'packages/dsh-credential-vault/client.js', zh: 'const zh = {', en: 'const en = {' },
-  { pkg: 'dsh-deep-ptc-mode', path: 'packages/dsh-deep-ptc-mode/lib/client.js', zh: 'zh: {', en: 'en: {' },
 ]
 
 for (const { pkg, path, zh, en } of BUNDLES) {

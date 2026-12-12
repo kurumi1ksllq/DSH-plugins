@@ -217,8 +217,8 @@ test('moving a published file into test/ is still a shipped change', () => {
 })
 
 test('a shipped fixture under a test-like directory still needs a bump', () => {
-  // `files` decides what ships. dsh-deep-ptc-mode publishes test-governor/, so its
-  // old-keys-baseline.json is a SHIPPED file even though the path says test. A
+  // `files` decides what ships. A bundle that publishes a test-like folder ships
+  // its contents too, so old-keys-baseline.json is a SHIPPED file even though the path says test. A
   // path-only exemption would let it change without a bump.
   const ws = makeWorkspace({ manifest: { files: ['lib', 'test-governor'] } })
   try {

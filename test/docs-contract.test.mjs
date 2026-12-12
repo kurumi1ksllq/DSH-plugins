@@ -699,21 +699,3 @@ test('docs/README.md maps the live documents and their links resolve', () => {
   }
   assert.match(map, /历史/, 'docs/README.md must mark specs/ as the historical record')
 })
-
-test('the deep-ptc READMEs state the version the package actually has', () => {
-  // The English and Chinese READMEs stayed at 1.7.3 through six minor releases;
-  // the install snippet therefore told a reader to install a version that no
-  // longer matches the code in this repository.
-  const pkg = JSON.parse(
-    readFileSync(join(ROOT, 'packages', 'dsh-deep-ptc-mode', 'package.json'), 'utf8'),
-  )
-  for (const file of ['README.md', 'README.zh.md']) {
-    const text = readFileSync(join(ROOT, 'packages', 'dsh-deep-ptc-mode', file), 'utf8')
-    const head = text.split('\n').slice(0, 8).join('\n')
-    assert.ok(head.includes(pkg.version), `${file} header must state ${pkg.version}`)
-    assert.ok(
-      text.includes(`dsh-deep-ptc-mode@${pkg.version}`),
-      `${file} install snippet must target dsh-deep-ptc-mode@${pkg.version}`,
-    )
-  }
-})

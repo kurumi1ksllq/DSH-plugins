@@ -1,6 +1,6 @@
 # CHANGELOG
 
-One repository, ten independently versioned bundles. Every entry names the
+One repository, nine independently versioned bundles. Every entry names the
 bundle it belongs to; the tag on each release is `<package-name>@<version>`
 (for example `dsh-inventory@0.2.0`).
 
@@ -11,7 +11,24 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 104 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+> 本段现有 105 个条目(计数由 `test/docs-contract.test.mjs` 对 Unreleased 段逐条 `### ` 标题比对,不手算)。#314(2026-11-29)归档后从零累计,新条目随版本提升写在下方。
+
+### dsh-deep-ptc-mode 退役 — 整个 bundle 删除(2026-12-13,用户要求)
+
+**变更**:按用户「可以删除了,以后不要了」的决定,删除 `packages/dsh-deep-ptc-mode` 整个 bundle,
+连同它的 8 个 cordis 行(deep-ptc-settings / ptc-runtime / bash-sandbox / pwsh-sandbox / tool-bash /
+tool-pwsh / dsh-stall-governor / git-bash-tool)。随包消失的行为:⓪ 命令执行纪律(order=20000)、
+执行环境/工具兼容/可达性三段注入、PTC 会话模式与失速治理双引擎、Windows 上的 Git Bash 工具替换。
+本仓库 bundle 数 10 → 9。
+
+**连带改动**:根 `README.md`(表格 / 安装片段 / 计数)、`AGENTS.md`(目录速览、纪律文本谱系段删除、
+退役注记)、根 `package.json` 描述、本文件头、`scripts/check-profile.mjs` 与
+`scripts/verify-packages.mjs` 的 bundle 清单、`pnpm-lock.yaml` importer、
+`test/docs-contract.test.mjs`(删 deep-ptc README 版本契约)、`test/copy-drift.test.mjs`、
+`test/locale-contract.test.mjs`、`test/scripts-test-globs.test.mjs`、`docs/update-scheme.md` 范围行、
+`docs/prompt-injection-inventory.md` 注入表、`docs/README.md` 维护规则。
+
+**验证**:`pnpm install --frozen-lockfile` 不改 `pnpm-lock.yaml`;`pnpm verify` + `pnpm test` 全绿。
 
 ### dsh-inventory 0.15.43 — 工具管理面板 UI 审查收尾(#510 #511 #512 #515 #516 #517 #518 #519)
 

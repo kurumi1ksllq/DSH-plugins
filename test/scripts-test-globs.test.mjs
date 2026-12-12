@@ -39,9 +39,6 @@ const VALUE_FLAGS = new Set([
 const NOT_TESTS = new Set([
   'packages/dsh-websearch-failover/test/probe-bundle.mjs',
   'packages/dsh-credential-vault/test/owner-mode.mjs',
-  'packages/dsh-deep-ptc-mode/test-governor/fixtures.mjs',
-  'packages/dsh-deep-ptc-mode/test-governor/eval-module.mjs',
-  'packages/dsh-deep-ptc-mode/test-governor/integrity-runner.mjs',
 ])
 
 /**

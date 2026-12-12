@@ -171,7 +171,7 @@ function isHigherVersion(a, b) {
 /**
  * Is this path a test artefact that needs no version bump?
  *
- * `files` wins: a directory that ships (dsh-deep-ptc-mode publishes test-governor/)
+ * `files` wins: a directory that ships (a bundle may publish a test-like folder)
  * carries its tests with it, so "it lives under test/" is not enough to be exempt.
  */
 function isTestPath(path, manifest) {

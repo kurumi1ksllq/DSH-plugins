@@ -26,6 +26,6 @@
 
 ## 维护规则
 
-- 现行文档的事实由 `test/docs-contract.test.mjs` 钉住:插件数、README 表格覆盖、安装片段的 `link:` 行、CHANGELOG 条目与计数、update 文档校准块、`dsh-deep-ptc-mode` 的中英 README 版本。其他包 README 目前没有版本/安装入口契约。
+- 现行文档的事实由 `test/docs-contract.test.mjs` 钉住:插件数、README 表格覆盖、安装片段的 `link:` 行、CHANGELOG 条目与计数、update 文档校准块。其他包 README 目前没有版本/安装入口契约。
 - 改 `packages/` 下任何文件(含包内 README)→ 升该包版本 + 写 CHANGELOG 条目;只改仓库级文档(根 README、AGENTS、`docs/`)→ 不需要升包版本。
 - 历史 spec 不追改正文;需要更正时,在对应 spec 末尾追加「变更点 + 理由」。
