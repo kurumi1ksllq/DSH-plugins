@@ -78,6 +78,10 @@ const NON_FOCUSABLE = new Set([
   'inv-section',
   'inv-toast',
   'inv-notice',
+  // D6: the persistent live hosts toggle with a class instead of an inline
+  // display swap; a host is a container, not a control.
+  'inv-host',
+  'inv-hidden',
 ])
 
 /** Classes whose look (background/colour) must come from CSS, not inline. */

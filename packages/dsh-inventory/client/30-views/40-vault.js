@@ -62,13 +62,6 @@
         cache: 'no-store',
       })
 
-    // Geometry only: the field surface (translucent fill + hairline + 12px
-    // radius) is `S.field`, and `.inv-field` adds the focus ring.
-    const CREDENTIAL_INPUT = {
-      ...S.field,
-      padding: '8px 10px',
-      fontSize: '14px',
-    }
 
     function CredentialField({ label, value }) {
       return h(
@@ -119,7 +112,7 @@
             'label',
             { key: 'name', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialName')),
-            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
+            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
             form.name.trim().length > 0
               ? h(
                   'span',
@@ -134,7 +127,7 @@
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialKind')),
             h(
               'select',
-              { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('kind') },
+              { className: 'inv-field', style: S.field, ...bind('kind') },
               ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind))),
             ),
           ),
@@ -142,20 +135,20 @@
             'label',
             { key: 'service', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialService')),
-            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
+            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
           ),
           h(
             'label',
             { key: 'aliases', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialAliases')),
-            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
+            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
           ),
           h(
             'label',
             { key: 'secret', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret')),
             h('input', {
-              className: 'inv-field', style: CREDENTIAL_INPUT,
+              className: 'inv-field', style: S.field,
               type: 'password',
               placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
               autoComplete: 'off',
@@ -166,19 +159,19 @@
             'label',
             { key: 'username', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUsername')),
-            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('username') }),
+            h('input', { className: 'inv-field', style: S.field, ...bind('username') }),
           ),
           h(
             'label',
             { key: 'url', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUrl')),
-            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('url') }),
+            h('input', { className: 'inv-field', style: S.field, ...bind('url') }),
           ),
           h(
             'label',
             { key: 'note', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialNote')),
-            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('note') }),
+            h('input', { className: 'inv-field', style: S.field, ...bind('note') }),
           ),
           h(
             'div',
@@ -218,12 +211,12 @@
           h('span', { key: 'caption', style: S.sectionTitle }, t('credentialExportTitle')),
           h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialExportHint')),
           h('input', {
-            key: 'passphrase', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
+            key: 'passphrase', type: 'password', className: 'inv-field', style: S.field,
             autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
             value: passphrase, onChange: (event) => setPassphrase(event.target.value),
           }),
           h('input', {
-            key: 'confirm', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
+            key: 'confirm', type: 'password', className: 'inv-field', style: S.field,
             autoComplete: 'new-password', placeholder: t('credentialPassphraseConfirm'),
             value: confirmPassphrase, onChange: (event) => setConfirmPassphrase(event.target.value),
           }),
@@ -261,14 +254,14 @@
           h('span', { key: 'caption', style: S.sectionTitle }, t('credentialImportTitle')),
           h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialImportHint')),
           h('input', {
-            key: 'passphrase', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
+            key: 'passphrase', type: 'password', className: 'inv-field', style: S.field,
             autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
             value: passphrase, onChange: (event) => setPassphrase(event.target.value),
           }),
           h('textarea', {
             key: 'content',
             className: 'inv-field',
-            style: { ...CREDENTIAL_INPUT, minHeight: '120px', fontFamily: 'monospace', resize: 'vertical' },
+            style: { ...S.field, height: 'auto', minHeight: '120px', fontFamily: 'monospace', resize: 'vertical' },
             placeholder: t('credentialImportContentPlaceholder'),
             value: content,
             onChange: (event) => setContent(event.target.value),
@@ -323,6 +316,7 @@
      * masked preview the host sent.
      */
     function CredentialVault(props) {
+      const { S, C, T, FONT_MONO } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const confirm = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm.bind(window) : () => true
       // The export download is injectable so tests can drive it without a DOM
@@ -477,9 +471,9 @@
       const busy = phase === 'busy'
 
       let status = null
-      if (phase === 'loading') status = h('span', { style: S.feedback }, t('credentialLoading'))
-      else if (phase === 'error') status = h('span', { style: { ...S.feedback, color: C.danger } }, `${t('credentialError')}${failure ? ` (${failure})` : ''}`)
-      else if (phase === 'busy') status = h('span', { style: S.feedback }, t('credentialSaving'))
+      if (phase === 'loading') status = h('span', { style: S.noticeInline }, t('credentialLoading'))
+      else if (phase === 'error') status = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('credentialError')}${failure ? ` (${failure})` : ''}`)
+      else if (phase === 'busy') status = h('span', { style: S.noticeInline }, t('credentialSaving'))
 
       const list =
         entries.length === 0
@@ -716,29 +710,40 @@
         details,
         auditPanel,
         notice !== ''
-          ? h(
-              'div',
-              { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, role: 'status' },
-              h('span', { style: { flex: '1 1 auto' } }, notice),
+          ? h(Notice, {
+              t,
+              tone: 'info',
+              icon: false,
+              text: notice,
               // Only the long-form notice needs a dismiss: the short ones
               // clear themselves (#513).
-              noticeIsLongForm
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'inv-btn',
-                      style: S.toastBtn,
-                      'aria-label': t('wsDismiss'),
-                      onClick: () => {
-                        setNotice('')
-                        setImportSummary('')
-                      },
+              dismiss: noticeIsLongForm
+                ? {
+                    label: t('wsDismiss'),
+                    onClick: () => {
+                      setNotice('')
+                      setImportSummary('')
                     },
-                    t('wsDismiss'),
-                  )
-                : null,
-            )
+                  }
+                : undefined,
+            })
           : null,
       )
     }
+
+    // ---- view declaration ----------------------------------------------------
+    // Live view: the panel is the persistent host, so the toolbar declares
+    // nothing at all (no refresh, no snapshot search, no stamp).
+    const credentialsView = defineView({
+      id: 'credentials',
+      header(ctx) {
+        const { t, ui } = ctx
+        return { title: t('credentialSection'), subtitle: h('p', { style: ui.S.subtitle }, t('credentialHint')) }
+      },
+      toolbar() {
+        return { actions: [] }
+      },
+      render() {
+        return []
+      },
+    })

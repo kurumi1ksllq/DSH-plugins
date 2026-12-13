@@ -74,31 +74,19 @@
       const state = useUpdateState()
       const row = updateRowFor(state, subject)
       if (row === null || row.updatable !== true) return null
-      return h(
-        'span',
-        {
-          style: {
-            display: 'inline-flex',
-            alignItems: 'center',
-            height: '20px',
-            padding: '0 8px',
-            borderRadius: '999px',
-            background: C.fill,
-            color: C.secondary,
-            fontSize: '11px',
-            fontWeight: 600,
-          },
-        },
-        `${t('updateBadge')} ${row.version} → ${row.nextVersion}`,
-      )
+      // D9: this was a hand-rolled pill (20px tall, 999px radius, its own fill)
+      // sitting next to the panel's Badge. It is the same semantic object, so it
+      // IS the Badge: one height, one radius token, one surface.
+      return h(Badge, { label: `${t('updateBadge')} ${row.version} → ${row.nextVersion}`, tone: 'info' })
     }
 
-    function PluginUpdateAction({ subject, t }) {
+    function PluginUpdateAction({ subject, t, ui }) {
       if (mayBeOurs(subject) !== true) return null
-      return h(ActionBody, { subject, t })
+      return h(ActionBody, { subject, t, ui })
     }
 
-    function ActionBody({ subject, t }) {
+    function ActionBody({ subject, t, ui }) {
+      const { S, C, T } = ui ?? UI
       const state = useUpdateState()
       const [busy, setBusy] = React.useState(false)
       const [note, setNote] = React.useState(null)

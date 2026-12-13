@@ -34,7 +34,9 @@
      * rows show their reason instead — that distinction is the entire reason
      * blocked is not folded into missing.
      */
-    function SyncPanel({ t, onReloadSnapshot }) {
+    function SyncPanel({ t, onReloadSnapshot, ui }) {
+      // Design layer through props (#531); the ambient tokens are shell-only.
+      const { S, C, T } = ui ?? UI
       const [payload, setPayload] = React.useState(null)
       const [error, setError] = React.useState('')
       const [notice, setNotice] = React.useState('')
@@ -222,7 +224,7 @@
           h('span', { style: S.rowSub }, label),
           h('input', {
             className: 'inv-field',
-            style: { ...S.field, height: '34px', padding: '0 10px', fontSize: '14px' },
+            style: S.field,
             value,
             placeholder,
             type: isSecret === true ? 'password' : 'text',
@@ -245,7 +247,7 @@
               'select',
               {
                 className: 'inv-field',
-                style: { ...S.field, height: '34px', padding: '0 10px', fontSize: '14px' },
+                style: S.field,
                 value: mode,
                 onChange: (event) => setMode(event.target.value),
               },
@@ -437,3 +439,32 @@
         actionsCard,
       )
     }
+
+    // ---- view declaration ----------------------------------------------------
+    //
+    // The panel has no body of its own for this view: SyncPanel lives in the
+    // shell's persistent host (single mount point, #509), so `render` returns
+    // nothing and the view only declares the chrome and the toolbar.
+    const syncView = defineView({
+      id: 'sync',
+      header(ctx) {
+        const { t, ui } = ctx
+        return { title: t('syncTitle'), subtitle: h('p', { style: ui.S.subtitle }, t('syncSubtitle')) }
+      },
+      toolbar(ctx) {
+        const { t, actions, state } = ctx
+        return {
+          actions: [
+            { id: 'refresh', kind: 'icon', icon: 'refresh', label: t('refresh'), title: t('refresh'), busy: state.status === 'loading', onClick: () => actions.load(true) },
+            {
+              id: 'stamp',
+              kind: 'stamp',
+              label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
+            },
+          ],
+        }
+      },
+      render() {
+        return []
+      },
+    })

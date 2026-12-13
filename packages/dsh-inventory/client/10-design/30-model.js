@@ -80,6 +80,26 @@
         return delta !== 0 ? delta : label(left).localeCompare(label(right))
       })
     }
+
+    /**
+     * Pre-filter totals for the stats card and the rail (#516).
+     *
+     * The server already returns the unfiltered counts, so the numbers do not
+     * shrink when the user searches or hides official bundles; the raw arrays
+     * are only a fallback for a payload without `counts`.
+     *
+     * One function, two consumers (the overview's stats card and the shell's
+     * rail counts): the two used to be derived separately in the shell, which is
+     * how the rail and the card could disagree.
+     */
+    function snapshotTotals(data) {
+      const counts = data?.counts ?? {}
+      return {
+        packages: typeof counts.packages === 'number' ? counts.packages : (data?.packages ?? []).length,
+        mcp: typeof counts.mcp === 'number' ? counts.mcp : (data?.mcp ?? []).length,
+        skills: typeof counts.skills === 'number' ? counts.skills : (data?.skills ?? []).length,
+      }
+    }
     function sourceLabel(t, source) {
       if (source === 'project-dsh') return t('wsSourceProjectDsh')
       if (source === 'project-agents') return t('wsSourceProjectAgents')

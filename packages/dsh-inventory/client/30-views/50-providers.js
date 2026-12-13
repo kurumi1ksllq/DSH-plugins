@@ -228,6 +228,7 @@
      * explicit refresh hits `/refresh`.
      */
     function WebSearchProviders(props) {
+      const { S, C, T } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const [snapshot, setSnapshot] = React.useState(null)
       const [phase, setPhase] = React.useState('loading')
@@ -384,10 +385,10 @@
       const maxRemaining = providerMaxRemaining(providers)
 
       let status = null
-      if (phase === 'loading' || (failure === '' && snapshot === null)) status = h('span', { style: S.feedback }, t('providerLoading'))
-      else if (phase === 'refreshing') status = h('span', { style: S.feedback }, t('providerRefreshing'))
-      else if (phase === 'saving') status = h('span', { style: S.feedback }, t('providerSaving'))
-      else if (phase === 'error') status = h('span', { style: { ...S.feedback, color: C.danger } }, `${t('providerFailed')} (${failure})`)
+      if (phase === 'loading' || (failure === '' && snapshot === null)) status = h('span', { style: S.noticeInline }, t('providerLoading'))
+      else if (phase === 'refreshing') status = h('span', { style: S.noticeInline }, t('providerRefreshing'))
+      else if (phase === 'saving') status = h('span', { style: S.noticeInline }, t('providerSaving'))
+      else if (phase === 'error') status = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('providerFailed')} (${failure})`)
 
       const card =
         providers.length === 0
@@ -584,3 +585,18 @@
         detail,
       )
     }
+
+    // ---- view declaration ----------------------------------------------------
+    const providersView = defineView({
+      id: 'providers',
+      header(ctx) {
+        const { t, ui } = ctx
+        return { title: t('providerSection'), subtitle: h('p', { style: ui.S.subtitle }, `${t('providerPriorityHint')} ${t('providerHint')}`) }
+      },
+      toolbar() {
+        return { actions: [] }
+      },
+      render() {
+        return []
+      },
+    })

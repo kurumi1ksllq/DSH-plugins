@@ -2,6 +2,7 @@
 
     /** Prompt injection: the text every agent system prompt carries, edited live. */
     function PromptInjector(props) {
+      const { S, C, T, FONT_MONO } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const [text, setText] = React.useState('')
       const [status, setStatus] = React.useState('loading')
@@ -56,13 +57,13 @@
       }
 
       let hint = null
-      if (status === 'loading') hint = h('span', { style: S.feedback }, t('promptLoading'))
-      else if (status === 'saving') hint = h('span', { style: S.feedback }, t('promptSaving'))
+      if (status === 'loading') hint = h('span', { style: S.noticeInline }, t('promptLoading'))
+      else if (status === 'saving') hint = h('span', { style: S.noticeInline }, t('promptSaving'))
       else if (status === 'saved')
         // The saved hint stays until the user types again; give it a dismiss
         // control so it can be cleared without touching the textarea (#519).
         hint = [
-          h('span', { style: { ...S.feedback, color: C.success } }, t('promptSaved')),
+          h('span', { style: { ...S.noticeInline, color: C.success } }, t('promptSaved')),
           h(
             'button',
             {
@@ -75,9 +76,9 @@
             t('wsDismiss'),
           ),
         ]
-      else if (status === 'empty') hint = h('span', { style: { ...S.feedback, color: C.danger } }, t('promptErrorEmpty'))
-      else if (status === 'load-error') hint = h('span', { style: { ...S.feedback, color: C.danger } }, t('promptErrorLoad'))
-      else if (status === 'error') hint = h('span', { style: { ...S.feedback, color: C.danger } }, `${t('promptErrorSave')}${detail ? ` (${detail})` : ''}`)
+      else if (status === 'empty') hint = h('span', { style: { ...S.noticeInline, color: C.danger } }, t('promptErrorEmpty'))
+      else if (status === 'load-error') hint = h('span', { style: { ...S.noticeInline, color: C.danger } }, t('promptErrorLoad'))
+      else if (status === 'error') hint = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('promptErrorSave')}${detail ? ` (${detail})` : ''}`)
 
       return h(
         'div',
@@ -89,11 +90,14 @@
           h('textarea', {
             className: 'inv-field inv-textarea',
             style: {
+              // S.field owns the box; a multi-line editor only names what is
+              // genuinely different (mono, taller, resizable).
               ...S.field,
+              height: 'auto',
               minHeight: '180px',
               resize: 'vertical',
               margin: 0,
-              padding: '10px 12px',
+              padding: `${space(SPACE.sm)} ${space(SPACE.md)}`,
               fontFamily: FONT_MONO,
               fontSize: '12.5px',
               lineHeight: 1.6,
@@ -130,3 +134,18 @@
         ),
       )
     }
+
+    // ---- view declaration ----------------------------------------------------
+    const promptView = defineView({
+      id: 'prompt',
+      header(ctx) {
+        const { t, ui } = ctx
+        return { title: t('promptSection'), subtitle: h('p', { style: ui.S.subtitle }, t('promptDescription')) }
+      },
+      toolbar() {
+        return { actions: [] }
+      },
+      render() {
+        return []
+      },
+    })

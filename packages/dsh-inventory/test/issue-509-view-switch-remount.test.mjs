@@ -26,6 +26,9 @@ import { makeReactRuntime } from './support/react-runtime.mjs'
  */
 
 const PANEL = readFileSync(new URL('../client/20-shell/20-panel.js', import.meta.url), 'utf8')
+// #531: the overview's live-settings rows moved into the overview view module.
+// The mount points stayed in the shell; the row builders went with their view.
+const OVERVIEW = readFileSync(new URL('../client/30-views/10-overview.js', import.meta.url), 'utf8')
 
 /** Count how many times `h(Component,` appears at a render site. */
 function mountCount(component) {
@@ -56,20 +59,22 @@ test('#509 挂载点由常驻宿主承载，按视图切显隐而非增删', () 
     )
   }
 
-  // persistentHost 必须真的用 display:none 而不是从树里移除。
+  // persistentHost 必须真的隐藏而不是从树里移除（#531：显隐走 inv-hidden 类，
+  // 不再用三份内联样式表达可见性）。
   assert.match(PANEL, /const persistentHost = \(key, visible, node\) =>/, 'persistentHost 定义缺失')
-  assert.match(PANEL, /display: 'none'/, 'persistentHost 隐藏时必须用 display:none，不能返回 null')
+  assert.match(PANEL, /className: visible \? 'inv-host' : 'inv-host inv-hidden'/, 'persistentHost 隐藏时必须用 inv-hidden 类，不能返回 null')
   assert.match(PANEL, /hidden: visible \? undefined : true/, 'persistentHost 必须同时设 hidden 属性')
 })
 
 test('#509 总览里的 live 入口改成导航，不再原地展开同一组件', () => {
   // 总览里允许出现的是「跳转行」，不是组件本身。
-  assert.match(PANEL, /const liveSectionRow = \(key, title, hint, target\) =>/, '总览 live 行构造器缺失')
-  assert.match(PANEL, /onClick: \(\) => setView\(target\)/, '总览 live 行必须跳转到目标视图')
+  // #531：这个构造器属于总览视图（30-views/10-overview.js），不再是壳的一部分。
+  assert.match(OVERVIEW, /const liveSectionRow = \(key, title, hint, target\) =>/, '总览 live 行构造器缺失')
+  assert.match(OVERVIEW, /onClick: \(\) => state\.setView\(target\)/, '总览 live 行必须跳转到目标视图')
 
-  const liveSectionRowBlock = PANEL.slice(
-    PANEL.indexOf('const liveSectionRow'),
-    PANEL.indexOf('const liveSections'),
+  const liveSectionRowBlock = OVERVIEW.slice(
+    OVERVIEW.indexOf('const liveSectionRow'),
+    OVERVIEW.indexOf('const liveSections'),
   )
   for (const component of ['WebSearchProviders', 'CredentialVault', 'PromptInjector']) {
     assert.doesNotMatch(
@@ -204,10 +209,13 @@ function hostsOf(tree) {
       for (const child of node) walk(child)
       return
     }
-    const key = node.props?.key
+    // #531：宿主带 data-host 标记（React key 现在加了命名空间前缀，避免与总览
+    // 的 live 跳转行同名——两者是同一个父级下的兄弟，同名 key 会让 React 复用
+    // 行节点当宿主，隐藏的宿主不再是「隐藏」，而是被换成了另一棵子树）。
+    const key = node.props?.['data-host']
     if (key === 'providers' || key === 'credentials' || key === 'prompt' || key === 'sync') {
       // 只认宿主：它是带 hidden 或 display 控制的那层 div。
-      if (node.props?.hidden === true || node.props?.style?.display !== undefined) {
+      if (node.props?.hidden === true || node.props?.style?.display !== undefined || node.props?.className !== undefined) {
         found[key] = { present: true, hasContent: textOf509(node).length > 0 || (node.children ?? []).length > 0 }
       }
     }

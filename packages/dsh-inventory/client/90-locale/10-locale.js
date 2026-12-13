@@ -1,8 +1,11 @@
     // ---- locale: zh/en -------------------------------------------------------
     //
-    // Kept in the artifact in this exact shape: "    const zh = {", keys at six
-    // spaces, en closing with "\n    }\n". test/client.test.mjs locates the
-    // dictionaries by those strings and the repo locale contract reads this file.
+    // The two dictionaries keep their original source SHAPE, and the repo
+    // contracts address it: four-space declarations, six-space keys, a closing
+    // brace at four spaces. test/client.test.mjs locates both blocks by that
+    // shape and test/locale-contract.test.mjs brace-walks them, so the comment
+    // itself must not spell the declarations out — naming them here would move
+    // the anchor a locator looks for.
     const zh = {
       tab: '工具管理',
       panel: '工具管理',
@@ -24,6 +27,9 @@
       skills: '技能',
       skillsHint: '磁盘扫描（含被屏蔽的桩）+ 运行时注册',
       warnings: '注意事项',
+      // Notice (D4): the fold above the eighth entry says how many are left.
+      warningsMore: '还有 {count} 条',
+      warningsCollapse: '收起',
       orphan: '未安装',
       loaded: '已加载',
       inactive: '未激活',
@@ -359,6 +365,8 @@
       skills: 'Skills',
       skillsHint: 'Disk scan (including shadowed stubs) plus runtime registrations',
       warnings: 'Notes',
+      warningsMore: '{count} more',
+      warningsCollapse: 'Show less',
       orphan: 'missing',
       loaded: 'loaded',
       inactive: 'not active',

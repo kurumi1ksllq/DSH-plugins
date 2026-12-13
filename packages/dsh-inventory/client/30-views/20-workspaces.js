@@ -1,6 +1,9 @@
     // ---- view: workspaces (list + per-workspace detail) ----------------------
     /** Workspace list: one grouped card, one row per workspace. */
-    function WorkspaceList({ t, data, onEnter, query, hiddenSkills, showHiddenSkills }) {
+    function WorkspaceList({ t, data, onEnter, query, hiddenSkills, showHiddenSkills, ui }) {
+      // Design layer through props (#531): a view module never reads the ambient
+      // token objects, so its layout dependency is visible in its signature.
+      const { S, T } = ui ?? UI
       const all = Array.isArray(data?.workspaces) ? data.workspaces : []
       const installed = Array.isArray(data?.skills) ? data.skills : []
       const hidden = Array.isArray(hiddenSkills) ? hiddenSkills : []
@@ -68,7 +71,8 @@
      * showing a disabled switch that still looks "on".
      */
     function WorkspaceDetail(props) {
-      const { t, data, workspace, busy, onAssign, query } = props
+      const { t, data, workspace, busy, onAssign, query, ui } = props
+      const { S, T } = ui
       // Global-reachable skills are already on everywhere, so they sit behind
       // one collapsed header instead of padding the switchable rows.
       const [showGlobalSkills, setShowGlobalSkills] = React.useState(false)
@@ -361,3 +365,132 @@
         ),
       )
     }
+
+    // ---- view declarations ----------------------------------------------------
+    //
+    // Two view ids share this module: the workspace LIST and one workspace's
+    // DETAIL. Both are pure props components; the shell owns the state
+    // (currentWorkspace, wsQuery, detailOpen) and hands it over.
+
+    const workspacesView = defineView({
+      id: 'workspaces',
+      header(ctx) {
+        const { t, ui } = ctx
+        return { title: t('title'), subtitle: h('p', { style: ui.S.subtitle }, t('subtitle')) }
+      },
+      toolbar(ctx) {
+        const { t, actions, hidden, state } = ctx
+        const specs = []
+        if (hidden.hiddenSkills.length > 0) {
+          specs.push({
+            id: 'hiddenSkills',
+            kind: 'chip',
+            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
+            title: t('hiddenSkillsHint'),
+            active: hidden.showHiddenSkills,
+            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
+          })
+        }
+        specs.push({
+          id: 'refresh',
+          kind: 'icon',
+          icon: 'refresh',
+          label: t('refresh'),
+          title: t('refresh'),
+          busy: state.status === 'loading',
+          onClick: () => actions.load(true),
+        })
+        specs.push({
+          id: 'stamp',
+          kind: 'stamp',
+          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
+        })
+        return {
+          actions: specs,
+          search: { value: state.wsQuery, placeholder: t('wsSearchList'), label: t('wsSearchList'), onChange: state.setWsQuery },
+        }
+      },
+      render(ctx) {
+        const { t, data, hidden, state } = ctx
+        return [
+          h(WorkspaceList, {
+            key: 'ws-list',
+            t,
+            data,
+            onEnter: state.openWorkspace,
+            query: state.wsQuery,
+            hiddenSkills: hidden.hiddenSkills,
+            showHiddenSkills: hidden.showHiddenSkills,
+            ui: ctx.ui,
+          }),
+        ]
+      },
+    })
+
+    const workspaceView = defineView({
+      id: 'workspace',
+      header(ctx) {
+        const { t, ui, state } = ctx
+        const workspace = state.activeWorkspace
+        return {
+          title: workspace ? workspace.title : t('title'),
+          subtitle: workspace
+            ? h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                h('span', { style: ui.S.groupDir }, workspace.path),
+                workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
+                workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
+              )
+            : h('p', { style: ui.S.subtitle }, t('subtitle')),
+        }
+      },
+      toolbar(ctx) {
+        const { t, actions, hidden, state } = ctx
+        const specs = []
+        if (hidden.hiddenSkills.length > 0) {
+          specs.push({
+            id: 'hiddenSkills',
+            kind: 'chip',
+            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
+            title: t('hiddenSkillsHint'),
+            active: hidden.showHiddenSkills,
+            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
+          })
+        }
+        specs.push({ id: 'refresh', kind: 'icon', icon: 'refresh', label: t('refresh'), title: t('refresh'), busy: state.status === 'loading', onClick: () => actions.load(true) })
+        specs.push({
+          id: 'stamp',
+          kind: 'stamp',
+          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
+        })
+        return {
+          actions: specs,
+          search: { value: state.wsQuery, placeholder: t('wsSearch'), label: t('wsSearch'), onChange: state.setWsQuery },
+        }
+      },
+      render(ctx) {
+        const { t, data, hidden, state, actions } = ctx
+        const workspace = state.activeWorkspace
+        if (workspace === null) return []
+        return [
+          h(WorkspaceDetail, {
+            key: 'ws-detail',
+            t,
+            data,
+            workspace,
+            busy: state.wsBusy,
+            query: state.wsQuery,
+            onAssign: actions.workspace,
+            hiddenSkills: hidden.hiddenSkills,
+            showHiddenSkills: hidden.showHiddenSkills,
+            onSetSkillHidden: hidden.setSkillHidden,
+            mcpOpen: state.detailOpen.mcp,
+            skillsOpen: state.detailOpen.skills,
+            onToggleMcp: () => state.toggleDetail('mcp'),
+            onToggleSkills: () => state.toggleDetail('skills'),
+            ui: ctx.ui,
+          }),
+        ]
+      },
+    })

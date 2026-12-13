@@ -9,6 +9,54 @@
     //
     // evaluate: C and T are read by the object literals in 10-styles, so they
     // must be initialised first. That is the only hard ordering rule in client/.
+    /**
+     * ---- the ONE spacing scale ------------------------------------------------
+     *
+     * A 4px base, six steps: 4 / 8 / 12 / 16 / 24 / 32. Both outlets read this
+     * object, so the JS half and the CSS half cannot drift:
+     *
+     *   JS   S.page / S.card / S.sectionHead … use space(SPACE.lg)
+     *   CSS  --inv-space-lg: 16px; emitted from SPACE_VARS below, once
+     *
+     * A number that is not on this scale is a bug, not a taste: the section
+     * rhythm (8 inside a group, 16 between groups) is SPACE.sm / SPACE.lg, and
+     * that is what made the old `margin-block-start: 8px !important` override a
+     * defect — it was a second, hidden definition of the same gap.
+     */
+    const SPACE = Object.freeze({ xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 })
+    /** `space(SPACE.lg)` -> '16px'. Keeps the inline styles on the scale. */
+    const space = (step) => `${step}px`
+    /** The CSS outlet of SPACE: `--inv-space-xs: 4px; …` with a two-space indent. */
+    const SPACE_VARS = Object.keys(SPACE)
+      .map((key) => `--inv-space-${key}: ${SPACE[key]}px;`)
+      .join('\n  ')
+
+    /**
+     * ---- the ONE corner scale ------------------------------------------------
+     *
+     * Compact controls 12, containers 22, full-width bars 18, pill 999 (only
+     * where the shape is the meaning: the switch track and the status dot).
+     * Emitted into the stylesheet from this object as --inv-radius-*.
+     */
+    const RADIUS = Object.freeze({ control: 12, container: 22, bar: 18, pill: 999 })
+
+    /**
+     * ---- the ONE motion definition -------------------------------------------
+     *
+     * One curve (EASE above), three durations. Every transition in the panel
+     * picks a duration and that curve; no view invents its own timing.
+     */
+    const MOTION = Object.freeze({ fast: '120ms', base: '180ms', slow: '260ms' })
+
+    /**
+     * ---- the two widths the panel is allowed to have -------------------------
+     *
+     * `page` is the content column (the comment in the shell said 780px while
+     * the code used 820px — one of the two had to go, and the code was right);
+     * `toast` is the floating status bar.
+     */
+    const WIDTH = Object.freeze({ page: 820, toast: 720 })
+
     const FONT_MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Consolas, "Cascadia Mono", Menlo, monospace'
     // Spring-like finish: fast attack, long settle. Every transition in the
     // panel uses this one curve so motion reads as one material (issue 499).

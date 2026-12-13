@@ -20,14 +20,14 @@
         // stay crisp without touching the global html element.
         WebkitFontSmoothing: 'antialiased',
         MozOsxFontSmoothing: 'grayscale',
-        padding: '12px',
-        gap: '12px',
+        padding: space(SPACE.md),
+        gap: space(SPACE.md),
         overflow: 'hidden',
       },
       body: {
         display: 'flex',
         flexDirection: 'row',
-        gap: '12px',
+        gap: space(SPACE.md),
         flex: '1 1 auto',
         minHeight: 0,
         alignItems: 'stretch',
@@ -49,7 +49,7 @@
         alignItems: 'center',
         gap: '2px',
         height: '52px',
-        padding: '0 8px',
+        padding: `0 ${space(SPACE.sm)}`,
         flexShrink: 0,
       },
       navTitle: { ...T.nav, flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 6px' },
@@ -58,7 +58,7 @@
         alignItems: 'center',
         gap: '2px',
         height: '40px',
-        padding: '0 8px 0 4px',
+        padding: `0 ${space(SPACE.sm)} 0 ${space(SPACE.xs)}`,
         border: 'none',
         color: C.text,
         fontSize: '15px',
@@ -79,9 +79,9 @@
       },
       page: {
         width: '100%',
-        maxWidth: '820px',
+        maxWidth: `${WIDTH.page}px`,
         margin: '0 auto',
-        padding: '4px 20px 40px',
+        padding: `${space(SPACE.xs)} ${space(SPACE.xl)} ${space(SPACE.xxl)}`,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -90,13 +90,20 @@
       // `paddingBottom` is 0 on purpose: the hero's bottom edge and the controls'
       // top padding were both "the gap after the title", and their sum (2 + 16)
       // made the first band 12px instead of the 16px rhythm.
-      hero: { display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px 0 0', flexShrink: 0 },
+      hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), padding: `${space(SPACE.lg)} 0 0`, flexShrink: 0 },
       h1: { ...T.large },
       subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '64ch', lineHeight: 1.5, textWrap: 'pretty' },
-      // Vertical rhythm of the centre column. It used to be ad-hoc (10 / 14 / 12 /
-      // 14 / 16), so the gaps read as 12, 10, 11, 9, 8 px — no two the same. One
-      // 16px block rhythm now, applied at the four places that separate blocks.
-      controls: { display: 'flex', alignItems: 'center', gap: '10px', padding: '0', flexWrap: 'wrap', flexShrink: 0 },
+      /**
+       * The toolbar model's row (Toolbar primitive). Two groups, because they
+       * behave differently: the action chips may wrap on a narrow column, the
+       * right group (the "generated at" stamp) may not — when both lived in one
+       * wrapping flex row, a wrapping chip pushed the stamp to a second line in
+       * an order nobody chose. `marginLeft: 'auto'` now belongs to the right
+       * group only.
+       */
+      toolbar: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), padding: 0, flexShrink: 0, minWidth: 0 },
+      toolbarGroup: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', flexShrink: 1, minWidth: 0 },
+      toolbarEnd: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexShrink: 0, marginLeft: 'auto' },
       // Left navigation rail (issue #91): a glass pane floating beside the
       // content column. Groups are caption-styled headers, the active item is
       // the inverted pill (the only selected treatment that survives the accent
@@ -154,13 +161,13 @@
       searchWrap: {
         display: 'flex',
         alignItems: 'center',
-        gap: '8px',
+        gap: space(SPACE.sm),
         height: '40px',
-        padding: '0 12px',
+        padding: `0 ${space(SPACE.md)}`,
         boxSizing: 'border-box',
         flexShrink: 0,
-        // One rhythm step above the toolbar row (see --inv-rhythm).
-        marginTop: '16px',
+        // One rhythm step above the toolbar row (SPACE.lg == --inv-rhythm).
+        marginTop: space(SPACE.lg),
       },
       search: {
         flex: '1 1 auto',
@@ -184,7 +191,7 @@
         gap: 0,
         flexShrink: 0,
       },
-      statCell: { display: 'flex', flexDirection: 'column', gap: '2px', padding: '12px 16px', flexShrink: 0 },
+      statCell: { display: 'flex', flexDirection: 'column', gap: '2px', padding: `${space(SPACE.md)} ${space(SPACE.lg)}`, flexShrink: 0 },
       statLabel: { ...T.caption, color: C.secondary },
       statValue: { ...T.stat },
       sectionHead: {
@@ -198,8 +205,11 @@
         alignItems: 'center',
         gap: '8px',
         width: '100%',
-        padding: '12px',
-        marginTop: '16px',
+        padding: space(SPACE.md),
+        // The group separator. `.inv-section` no longer adds a second, wrapper
+        // margin on top of this one — that stacking (16 + 16) is what read as
+        // 32px between sections while the bar-to-pane gap was 8px.
+        marginTop: space(SPACE.lg),
         // Two flex rules, both measured:
         //   minWidth 0 — the row may shrink below its children's summed
         //     min-content, so a long hint truncates instead of overflowing;
@@ -269,14 +279,13 @@
         flexShrink: 0,
       },
       providerFill: { height: '100%', borderRadius: '999px', transition: `width 180ms ${EASE}` },
-      feedback: { ...T.caption, color: C.secondary },
       chev: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: C.secondary, transition: `transform 200ms ${EASE}`, flexShrink: 0 },
       row: {
         display: 'flex',
         alignItems: 'center',
-        gap: '12px',
+        gap: space(SPACE.md),
         minHeight: '44px',
-        padding: '10px 16px',
+        padding: `10px ${space(SPACE.lg)}`,
         boxSizing: 'border-box',
         borderBottom: `1px solid ${C.hairline}`,
         flexShrink: 0,
@@ -362,42 +371,26 @@
       },
       edge: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px' },
       evidence: { ...T.caption, color: C.secondary, wordBreak: 'break-word' },
-      // Warnings and errors are not glass: they must stay legible over any
-      // backdrop, so they carry their own tinted fill.
-      warn: {
-        display: 'flex',
-        gap: '10px',
-        padding: '12px 14px',
-        border: '1px solid color-mix(in srgb, var(--dsw-static-amber-500, #b7791f) 26%, transparent)',
-        background: 'color-mix(in srgb, var(--dsw-static-amber-500, #b7791f) 12%, var(--dsw-alias-bg-layer-2, #fff))',
-        color: C.text,
-        ...T.caption,
-        flexShrink: 0,
-      },
-      errorBox: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-        padding: '12px 14px',
-        border: '1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #d14343) 24%, transparent)',
-        background: 'color-mix(in srgb, var(--dsw-alias-state-error-primary, #d14343) 10%, var(--dsw-alias-bg-layer-2, #fff))',
-        color: C.text,
-        ...T.caption,
-        flexShrink: 0,
-      },
-      // Sticky toast / quiet notice. Surface (fill + rim) lives in the
-      // stylesheet under .inv-toast / .inv-notice.
+      /**
+       * One body for every "here is what happened" block — the warning list, a
+       * failed load, the four action toasts and the quiet one-line notes. Tone
+       * is an attribute (`data-tone`), not a separate style object: the shape,
+       * the padding and the material stay identical, and only the fill is
+       * retinted by the stylesheet. Before this, four near-identical objects
+       * (`warn` / `errorBox` / `toast` / `notice`) each invented their own
+       * numbers, so the notice block did not look like the controls around it.
+       */
       toast: {
         position: 'sticky',
-        bottom: '16px',
+        bottom: space(SPACE.lg),
         alignSelf: 'center',
         zIndex: 20,
         display: 'flex',
         alignItems: 'center',
-        gap: '10px',
-        width: 'min(720px, calc(100% - 24px))',
-        margin: '16px auto 0',
-        padding: '12px 14px',
+        gap: space(SPACE.md),
+        width: `min(${WIDTH.toast}px, calc(100% - ${space(SPACE.xl)}))`,
+        margin: `${space(SPACE.lg)} auto 0`,
+        padding: `${space(SPACE.md)} 14px`,
         color: C.text,
         ...T.caption,
         flexShrink: 0,
@@ -417,27 +410,36 @@
         boxSizing: 'border-box',
         fontSize: '13px',
         fontWeight: 600,
-        padding: '8px 16px',
+        padding: `${space(SPACE.sm)} ${space(SPACE.lg)}`,
         minHeight: '32px',
         cursor: 'pointer',
         flexShrink: 0,
       },
       // Fill + shimmer live in .inv-skeleton: an inline background would outrank
       // the keyframes that move it.
-      skeleton: { height: '14px', borderRadius: '10px', flexShrink: 0 },
-      // Quiet one-line note for "written to cordis.patch.yml, applies next start".
+      skeleton: { height: '14px', flexShrink: 0 },
+      /**
+       * The Notice body (see the `toast` note above): one geometry for every
+       * tone, block or inline. `margin` comes from the caller's container gap,
+       * never from the block itself, so a notice can never re-introduce the
+       * off-scale 14px it used to carry.
+       */
       notice: {
         display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-        alignSelf: 'center',
-        margin: '10px auto 0',
-        padding: '6px 12px',
-        color: C.secondary,
+        alignItems: 'flex-start',
+        gap: space(SPACE.md),
+        padding: `${space(SPACE.md)} 14px`,
+        color: C.text,
         ...T.caption,
         flexShrink: 0,
       },
-      empty: { ...T.caption, color: C.secondary, padding: '16px' },
+      noticeBody: { display: 'flex', flexDirection: 'column', gap: space(SPACE.xs), flex: '1 1 auto', minWidth: 0 },
+      noticeTitle: { fontWeight: 600 },
+      noticeList: { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: space(SPACE.xs) },
+      noticeItem: { overflowWrap: 'anywhere' },
+      /** The inline one-liner (form status, "saved", "loading"): same type, no box. */
+      noticeInline: { ...T.caption, color: C.secondary },
+      empty: { ...T.caption, color: C.secondary, padding: space(SPACE.lg) },
       // Small text button for row-level actions (vault moves); no fill, so it
       // reads as a link next to the row title instead of a second control.
       linkBtn: {
@@ -487,17 +489,27 @@
     // editor, the provider stat grid). It keeps the card geometry but is
     // deliberately NOT glass — glass on glass reads as a dirty smudge and the
     // refraction has nothing left to refract. The surface is `.inv-inset`.
-    S.insetCard = { flexShrink: 0 }
+    S.insetCard = { flexShrink: 0, padding: `${space(SPACE.sm)} ${space(SPACE.md)}` }
 
-    // Field surface for the forms that live on a flat inset block (sync config,
-    // credential editor, prompt editor). Inline, because these sit on the inset
-    // fill rather than on glass; `.inv-field` adds the focus ring and the
-    // placeholder colour, which inline styles cannot express.
+    /**
+     * The field surface for every form control (sync config, credential editor,
+     * prompt editor). Inline geometry, because these sit on the inset fill
+     * rather than on glass; `.inv-field` adds the surface, the focus ring and
+     * the placeholder colour, which inline styles cannot express.
+     *
+     * height / padding / font-size live HERE and not at the nine call sites:
+     * each view used to re-declare `height: 34px; padding: 0 10px; font-size:
+     * 14px` inline, which is how three forms ended up three different heights.
+     */
     S.field = {
       boxSizing: 'border-box',
       width: '100%',
+      height: '34px',
+      padding: `0 ${space(SPACE.md)}`,
       color: C.text,
       font: 'inherit',
+      // After `font`, which is a shorthand and would otherwise reset it.
+      fontSize: '14px',
     }
 
     /**
@@ -600,10 +612,14 @@
     0 1px 4px -2px var(--inv-glass-outer);
 
   /* ---- ONE vertical rhythm -----------------------------------------------
-     Every block separator in the content column is this one value. Measured on
-     the real render, the old ad-hoc spacing (10 / 14 / 12 / 14 / 16) produced
-     gaps of 12, 10, 11, 9 and 8 px, plus a 2px sliver under the section bar. */
-  --inv-rhythm: 16px;
+     Generated from SPACE (10-design/00-tokens.js): the JS half and this half are
+     the same object, so a view cannot introduce a number the stylesheet does not
+     know about. 4 / 8 / 12 / 16 / 24 / 32, nothing else. */
+  ${SPACE_VARS}
+  /* The block rhythm the content column still names explicitly: one group step
+     between blocks. It IS --inv-space-lg; the alias exists so the intent is
+     readable in the rules below. */
+  --inv-rhythm: var(--inv-space-lg);
 
   /* ---- TWO radii, and that is the whole scale ----------------------------
      Fifth review pass: the controls carried seven different radii (9 / 10 / 12 /
@@ -613,12 +629,12 @@
        · large containers — cards, the toolbar, the rail, the scroll host: 22px
      999px stays ONLY where the shape is the meaning: the switch track and knob
      (a square switch is not a switch) and the 7px status dot. Nothing else. */
-  --inv-radius-control: 12px;
-  --inv-radius-container: 22px;
+  --inv-radius-control: ${RADIUS.control}px;
+  --inv-radius-container: ${RADIUS.container}px;
   /* Full-width bars (section headers). NOT a third value by taste: measured on
      the real render, a 12px arc on this 45px-tall bar reads as a hairline next to
      a 22px card, so it shares the card's arc instead of inventing one. */
-  --inv-radius-bar: 18px;
+  --inv-radius-bar: ${RADIUS.bar}px;
   /* Rail tabs: ONE radius with the rail they sit in. Measured at 1.25× on the
      real render, an 8px tab inside a 22px rail produced two different arcs in one
      30px-wide column — the user sees "the left panel is not unified". The tab and
@@ -1009,7 +1025,7 @@
 .inv-rail-group { background: transparent; }
 
 /* Section entrance + fold chevron --------------------------------------- */
-.inv-section-body { animation: inv-section-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.inv-section-body { animation: inv-section-in ${MOTION.slow} ${EASE}; }
 @keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .inv-chev { display: inline-flex; }
 /* A fold header is a row inside a card, so it wears the shared body at the
@@ -1019,20 +1035,21 @@
   .inv-fold-header:hover { background: var(--inv-body-bg-hover); box-shadow: var(--inv-body-shadow-hover); }
 }
 
-/* A section's own wrapper: the bar and its body pane sit this close, and the
-   NEXT section starts a full rhythm below. A margin on the bar alone would
-   collapse into the wrapper's edge and render as 2px. */
+/* A section is ONE group: a bar and its pane, SPACE.sm apart. The wrapper adds
+   NO spacing of its own — the bar carries the group separator (S.sectionHead's
+   marginTop = SPACE.lg), so "between groups" is defined exactly once.
+
+   History: the wrapper used to add --inv-rhythm (16px) *and* the bar carried an
+   inline marginTop of 16px. The two do not collapse (a flex container's child
+   margins never do), so sections were 32px apart while the bar-to-pane gap was
+   forced to 8px by an !important override — two definitions of the same gap,
+   and the visible symptom was a bar floating away from its own panel. */
 .inv-section {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  margin-block-start: var(--inv-rhythm);
 }
-.inv-section-body { margin-block-start: var(--inv-rhythm); }
-/* A section's body pane is flush under its bar: air between a bar and its own
-   contents reads as "two unrelated cards". The bar and the pane are ONE group,
-   so the group owns the rhythm (8px inside, 16px between groups). */
-.inv-section .inv-section-body { margin-block-start: 8px !important; }
+.inv-section-body { margin-block-start: var(--inv-space-sm); }
 
 /* Section header ---------------------------------------------------------
    The complaint this pass started from: on the page it read as a "glass bar"
@@ -1070,6 +1087,24 @@
   border: 1px solid var(--inv-hairline);
   box-shadow: var(--inv-body-shadow);
 }
+/* Notice tones (D4): the SHAPE and the material above are shared; only the fill
+   and the rim are retinted, so a warning, a failure and a confirmation read as
+   the same object in different states instead of three hand-made blocks. */
+.inv-notice[data-tone='warning'], .inv-toast[data-tone='warning'] {
+  background: color-mix(in srgb, var(--inv-warning) 16%, rgba(20, 22, 28, 0.86));
+  border-color: color-mix(in srgb, var(--inv-warning) 34%, transparent);
+}
+.inv-notice[data-tone='success'] {
+  background: color-mix(in srgb, var(--inv-success) 14%, rgba(20, 22, 28, 0.86));
+  border-color: color-mix(in srgb, var(--inv-success) 30%, transparent);
+}
+.inv-notice[data-tone='danger'], .inv-toast[data-tone='danger'] {
+  background: color-mix(in srgb, var(--inv-danger) 22%, rgba(20, 22, 28, 0.86));
+  border-color: color-mix(in srgb, var(--inv-danger) 26%, transparent);
+}
+/* The one visibility utility (D6): a persistent host toggles with a class, so
+   "hidden" is inspectable and themeable instead of an inline display swap. */
+.inv-hidden { display: none; }
 
 /* Skeleton -------------------------------------------------------------- */
 .inv-skeleton {

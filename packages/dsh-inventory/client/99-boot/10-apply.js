@@ -54,13 +54,13 @@
       // list, so a foreign package renders nothing.
       ctx.slots.inject('plugins.detail.actions', () =>
         ctx.slots.register(
-          { name: 'plugins.detail.actions', id: 'inventory-update', order: 10, locale: NS, inject: () => ({ t }) },
+          { name: 'plugins.detail.actions', id: 'inventory-update', order: 10, locale: NS, inject: () => ({ t, ui: UI }) },
           PluginUpdateAction,
         ),
       )
       ctx.slots.inject('plugins.detail.badge', () =>
         ctx.slots.register(
-          { name: 'plugins.detail.badge', id: 'inventory-update-badge', order: 10, locale: NS, inject: () => ({ t }) },
+          { name: 'plugins.detail.badge', id: 'inventory-update-badge', order: 10, locale: NS, inject: () => ({ t, ui: UI }) },
           PluginUpdateBadge,
         ),
       )
