@@ -264,11 +264,11 @@
       const shell = (navNode, children, rails) =>
         h(
           'div',
-          { style: S.root },
+          { style: S.root, className: 'inv-page' },
           navNode,
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'row', flex: '1 1 auto', minHeight: 0, alignItems: 'stretch' } },
+            { style: S.body, className: 'inv-body' },
             navRailFor(rails),
             h(
               'div',
@@ -291,7 +291,7 @@
         return shell(
           h(
             'div',
-            { style: S.nav, className: 'inv-nav' },
+            { style: S.nav, className: 'inv-nav inv-glass inv-glass-nav' },
             backToChat,
             h('span', { className: 'inv-nav-title', style: S.navTitle, 'aria-hidden': 'true' }, t('title')),
             h(
@@ -311,7 +311,7 @@
           h('div', { style: S.hero }, h('h3', { style: S.h1 }, t('title')), h('p', { style: S.subtitle }, t('loading'))),
           h(
             'div',
-            { className: 'inv-card', style: { ...S.card, padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+            { className: 'inv-card inv-glass', style: { ...S.card, padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
             h('div', { className: 'inv-skeleton', style: S.skeleton }),
             h('div', { className: 'inv-skeleton', style: { ...S.skeleton, width: '70%' } }),
             h('div', { className: 'inv-skeleton', style: { ...S.skeleton, width: '85%' } }),
@@ -324,7 +324,7 @@
         return shell(
           h(
             'div',
-            { style: S.nav, className: 'inv-nav' },
+            { style: S.nav, className: 'inv-nav inv-glass inv-glass-nav' },
             backToChat,
             h('span', { className: 'inv-nav-title', style: S.navTitle, 'aria-hidden': 'true' }, t('title')),
             h(
@@ -410,7 +410,7 @@
 
       const nav = h(
         'div',
-        { style: S.nav, className: 'inv-nav' },
+        { style: S.nav, className: 'inv-nav inv-glass inv-glass-nav' },
         view === 'workspace'
           ? h(
               'button',
@@ -480,7 +480,7 @@
 
       const stats = h(
         'div',
-        { className: 'inv-card', style: { ...S.card, ...S.stats } },
+        { className: 'inv-card inv-glass', style: { ...S.card, ...S.stats } },
         ...[
           [t('packages'), totalPackages],
           [t('mcp'), totalMcp],
@@ -780,7 +780,7 @@
             'button',
             {
               type: 'button',
-              className: 'inv-btn',
+              className: 'inv-section-head',
               style: S.sectionHead,
               onClick: () => setView(target),
             },
@@ -947,7 +947,7 @@
             wsError.length > 0
               ? h(
                   'div',
-                  { style: S.toast, role: 'alert' },
+                  { style: S.toast, className: 'inv-toast', role: 'alert' },
                   h(Icon, { name: 'alert', size: 18, style: { color: C.danger } }),
                   h('span', { style: { flex: '1 1 auto' } }, `${t('wsActionFailed')}: ${wsError}`),
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setWsError('') }, t('wsDismiss')),
@@ -956,7 +956,7 @@
             globalError.length > 0
               ? h(
                   'div',
-                  { style: S.toast, role: 'alert' },
+                  { style: S.toast, className: 'inv-toast', role: 'alert' },
                   h(Icon, { name: 'alert', size: 18, style: { color: C.danger } }),
                   h('span', { style: { flex: '1 1 auto' } }, `${t('globalToggleFailed')}: ${globalError}`),
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setGlobalError('') }, t('wsDismiss')),
@@ -965,7 +965,7 @@
             globalNotice.length > 0
               ? h(
                   'div',
-                  { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, role: 'status' },
+                  { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, className: 'inv-notice', role: 'status' },
                   h('span', { style: { flex: '1 1 auto' } }, globalNotice),
                   // Informational, but the user may want it gone before the next
                   // global action clears it; give it the same dismiss control the
@@ -986,7 +986,7 @@
             vaultError.length > 0
               ? h(
                   'div',
-                  { style: S.toast, role: 'alert' },
+                  { style: S.toast, className: 'inv-toast', role: 'alert' },
                   h(Icon, { name: 'alert', size: 18, style: { color: C.danger } }),
                   h('span', { style: { flex: '1 1 auto' } }, `${t('vaultFailed')}: ${vaultError}`),
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setVaultError('') }, t('wsDismiss')),

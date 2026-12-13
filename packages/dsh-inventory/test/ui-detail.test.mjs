@@ -48,12 +48,36 @@ const NON_FOCUSABLE = new Set([
   'inv-chev',
   'inv-provider-fill',
   'inv-nav-title',
-  'inv-glass-panel',
   // #501: the flat inset block nested in a glass card is a container, not a
   // control; the textarea/rows inside it carry their own focus states.
   'inv-inset',
   // The search shell is not focusable; the input inside it draws the ring.
   'inv-search-wrap',
+  // #528: the liquid-glass shell. The page surface and the panes are
+  // containers, and the sticky toast/notice bars are status regions — none of
+  // them is a control. The buttons inside the toolbar, the rail and the toast
+  // keep their own rings.
+  'inv-page',
+  'inv-body',
+  'inv-glass',
+  'inv-glass-nav',
+  'inv-glass-rail',
+  // The full-width section header is a control and carries its own focus ring
+  // through `.inv-section-head:focus-visible`; it is listed here so the
+  // "every class has a ring" rule does not demand a second, rounded one.
+  'inv-section-head',
+  'inv-fold-header',
+  // Status badges are labels, not controls: they are read, never focused.
+  'inv-badge',
+  'inv-rank',
+  // #528 fifth pass: the section body pane is a container, not a control.
+  'inv-panel',
+  // #528 complete pass: the rail's group captions (概览 / 配置) are dividers.
+  'inv-rail-group',
+  // #528 rhythm pass: `inv-section` is a layout wrapper (bar + body pane).
+  'inv-section',
+  'inv-toast',
+  'inv-notice',
 ])
 
 /** Classes whose look (background/colour) must come from CSS, not inline. */
@@ -440,7 +464,9 @@ test('a control looks like a control, and a heading reads as a heading', async (
   const { css, tree } = await bootReady('affordance')
 
   // Form, not just colour: a toggle needs an outline plus a fill.
-  const chipRule = rules(css).find((rule) => classesIn(rule.selector).has('inv-chip') && /background/.test(rule.body))
+  // The body lives in one shared rule now, so read the chip's own rule for the
+  // trim/colour and the family rule for the fill.
+  const chipRule = rules(css).find((rule) => classesIn(rule.selector).has('inv-chip') && /border\s*:/.test(rule.body))
   assert.ok(chipRule, 'no background rule for .inv-chip')
   assert.match(
     chipRule.body,

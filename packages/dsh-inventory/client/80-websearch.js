@@ -391,10 +391,10 @@
 
       const card =
         providers.length === 0
-          ? h('div', { className: 'inv-card', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
+          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
           : h(
               'div',
-              { className: 'inv-card', style: S.card },
+              { className: 'inv-card inv-glass', style: S.card },
               ...providers.map((provider, index) => {
                 const tone = providerStatus(provider)
                 const ratio = providerRatio(provider, maxRemaining)
@@ -455,7 +455,7 @@
                       onClick: () => setSelectedId(provider.id),
                       onKeyDown: activate(() => setSelectedId(provider.id)),
                     },
-                    h('span', { style: S.providerRank }, String(index + 1)),
+                    h('span', { className: 'inv-badge inv-rank', style: S.providerRank }, String(index + 1)),
                     h(
                       'div',
                       { style: S.rowMain },
@@ -500,7 +500,7 @@
           )
         detail = h(
           'div',
-          { className: 'inv-card', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+          { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
           h(
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },

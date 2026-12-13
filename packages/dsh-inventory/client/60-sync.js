@@ -196,7 +196,8 @@
           { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
           h('span', { style: S.rowSub }, label),
           h('input', {
-            style: { ...S.search, height: '34px', padding: '0 10px', borderRadius: '10px', background: C.fill, fontSize: '14px' },
+            className: 'inv-field',
+            style: { ...S.field, height: '34px', padding: '0 10px', fontSize: '14px' },
             value,
             placeholder,
             type: isSecret === true ? 'password' : 'text',
@@ -206,7 +207,7 @@
 
       const configCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { className: 'inv-card inv-glass', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
         configured
           ? null
           : h('div', { style: S.rowSub }, t('syncNotConfigured')),
@@ -218,7 +219,8 @@
             h(
               'select',
               {
-                style: { ...S.search, height: '34px', padding: '0 10px', borderRadius: '10px', background: C.fill, fontSize: '14px' },
+                className: 'inv-field',
+                style: { ...S.field, height: '34px', padding: '0 10px', fontSize: '14px' },
                 value: mode,
                 onChange: (event) => setMode(event.target.value),
               },
@@ -299,7 +301,7 @@
 
       const diffCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: S.card },
+        { className: 'inv-card inv-glass', style: S.card },
         h(
           'div',
           { style: S.row },
@@ -337,7 +339,7 @@
 
       const actionsCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+        { className: 'inv-card inv-glass', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
         h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
           h(
             'button',
@@ -410,4 +412,3 @@
         actionsCard,
       )
     }
-

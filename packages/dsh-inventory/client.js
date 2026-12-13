@@ -751,10 +751,8 @@ window.__ModuleLoader__.load({
     }
 
     const FONT_MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Consolas, "Cascadia Mono", Menlo, monospace'
-    // issue 499: align with ui-kit's spring-physics curve. The previous
-    // cubic-bezier(0.32, 0.72, 0, 1) was a standard ease-out; the ui-kit curve
-    // cubic-bezier(0.16, 1, 0.3, 1) has a slightly more pronounced finish that
-    // reads as spring-like on transitions and press feedback.
+    // Spring-like finish: fast attack, long settle. Every transition in the
+    // panel uses this one curve so motion reads as one material (issue 499).
     const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
     const T = {
@@ -769,9 +767,26 @@ window.__ModuleLoader__.load({
       mono: { fontFamily: FONT_MONO, fontSize: '12.5px' },
     }
 
+    /**
+     * Layout tokens only. Since issue 528 every *surface* (fill, border,
+     * shadow, radius) lives in the stylesheet under `.inv-glass` /
+     * `.inv-inset` — an inline surface would outrank the pseudo-elements and
+     * the media queries that make the glass work at all.
+     *
+     * Structure the shell builds. The page is one flat colour: the glass lives
+     * on the controls, and nothing decorates the background.
+     *
+     *   .inv-page      flat DSH surface
+     *     .inv-nav       glass toolbar
+     *     .inv-body
+     *       .inv-rail    glass navigation rail
+     *       .inv-scroll  scroll host -> content column
+     *         .inv-glass.inv-card …  glass panes
+     */
     const S = {
       root: {
         position: 'relative',
+        isolation: 'isolate',
         boxSizing: 'border-box',
         width: '100%',
         height: '100%',
@@ -784,11 +799,21 @@ window.__ModuleLoader__.load({
         // stay crisp without touching the global html element.
         WebkitFontSmoothing: 'antialiased',
         MozOsxFontSmoothing: 'grayscale',
-        padding: 0,
+        padding: '12px',
+        gap: '12px',
+        overflow: 'hidden',
       },
-      // The scroll host of the rail layout: the sticky nav and the rail stay
-      // put while only this column scrolls. Children declare flexShrink: 0 so
-      // an expanded section can never be clipped away (issue #33's regression).
+      body: {
+        display: 'flex',
+        flexDirection: 'row',
+        gap: '12px',
+        flex: '1 1 auto',
+        minHeight: 0,
+        alignItems: 'stretch',
+      },
+      // The scroll host of the rail layout: the toolbar and the rail stay put
+      // while only this column scrolls. Children declare flexShrink: 0 so an
+      // expanded section can never be clipped away (issue #33's regression).
       scrollHost: {
         display: 'flex',
         flexDirection: 'column',
@@ -797,21 +822,14 @@ window.__ModuleLoader__.load({
         minHeight: 0,
         overflowY: 'auto',
       },
-      // Translucent chrome: content scrolls under it (Apple "material").
+      // Glass toolbar. Height and radius only: the surface is `.inv-glass`.
       nav: {
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
         display: 'flex',
         alignItems: 'center',
         gap: '2px',
         height: '52px',
         padding: '0 8px',
         flexShrink: 0,
-        background: 'color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 78%, transparent)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-        borderBottom: `1px solid ${C.hairline}`,
       },
       navTitle: { ...T.nav, flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 6px' },
       back: {
@@ -821,7 +839,6 @@ window.__ModuleLoader__.load({
         height: '40px',
         padding: '0 8px 0 4px',
         border: 'none',
-        borderRadius: '10px',
         color: C.text,
         fontSize: '15px',
         fontWeight: 500,
@@ -835,49 +852,56 @@ window.__ModuleLoader__.load({
         width: '40px',
         height: '40px',
         border: 'none',
-        borderRadius: '10px',
         color: C.text,
         cursor: 'pointer',
         flexShrink: 0,
       },
       page: {
         width: '100%',
-        maxWidth: '780px',
+        maxWidth: '820px',
         margin: '0 auto',
-        padding: '0 24px',
+        padding: '4px 20px 40px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
         flexShrink: 0,
       },
-      hero: { display: 'flex', flexDirection: 'column', gap: '8px', padding: '20px 0 4px', flexShrink: 0 },
+      // `paddingBottom` is 0 on purpose: the hero's bottom edge and the controls'
+      // top padding were both "the gap after the title", and their sum (2 + 16)
+      // made the first band 12px instead of the 16px rhythm.
+      hero: { display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px 0 0', flexShrink: 0 },
       h1: { ...T.large },
-      subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '62ch', lineHeight: 1.5, textWrap: 'pretty' },
-      controls: { display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 0 0', flexWrap: 'wrap', flexShrink: 0 },
-      // Left navigation rail (issue #91). A fixed 196px column beside the main
-      // list; groups are caption-styled headers, the active item is the
-      // inverted pill (the only selected treatment that survives the accent
+      subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '64ch', lineHeight: 1.5, textWrap: 'pretty' },
+      // Vertical rhythm of the centre column. It used to be ad-hoc (10 / 14 / 12 /
+      // 14 / 16), so the gaps read as 12, 10, 11, 9, 8 px — no two the same. One
+      // 16px block rhythm now, applied at the four places that separate blocks.
+      controls: { display: 'flex', alignItems: 'center', gap: '10px', padding: '0', flexWrap: 'wrap', flexShrink: 0 },
+      // Left navigation rail (issue #91): a glass pane floating beside the
+      // content column. Groups are caption-styled headers, the active item is
+      // the inverted pill (the only selected treatment that survives the accent
       // token inverting between themes).
       rail: {
         display: 'flex',
         flexDirection: 'column',
         gap: '2px',
-        width: '196px',
+        width: '204px',
         flexShrink: 0,
-        padding: '10px 10px 14px',
+        padding: '10px',
         boxSizing: 'border-box',
-        borderRight: `1px solid ${C.hairline}`,
-        background: C.fill,
+        overflowY: 'auto',
       },
       railGroup: { ...T.captionStrong, color: C.secondary, padding: '14px 10px 4px' },
       railItem: {
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        minHeight: '34px',
+        minHeight: '36px',
+        // 36px tall inside a 22px-cornered rail: at 12px the arc filled the whole
+        // left/right edge and read as a leaf, next to the rail's own 22px corner.
+        // 8px is the same arc-to-height ratio as a chip (12px on 32px), so the
+        // tabs and the rail now read as one family.
         padding: '0 10px',
         border: 'none',
-        borderRadius: '8px',
         color: C.secondary,
         fontSize: '13.5px',
         fontWeight: 500,
@@ -885,12 +909,8 @@ window.__ModuleLoader__.load({
         cursor: 'pointer',
         flexShrink: 0,
       },
-      railItemActive: {
-        background: C.invertedFill,
-        color: C.invertedText,
-        fontWeight: 600,
-        boxShadow: '0 1px 3px rgba(0,0,0,0.18)',
-      },
+      // Weight only: `.inv-rail-active` owns the fill and the body.
+      railItemActive: { fontWeight: 600 },
       railItemLabel: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' },
       railItemCount: { ...T.caption, fontVariantNumeric: 'tabular-nums', flexShrink: 0 },
       // Size and typography only: background, colour and the on-state live in
@@ -902,7 +922,6 @@ window.__ModuleLoader__.load({
         height: '32px',
         padding: '0 12px',
         boxSizing: 'border-box',
-        borderRadius: '10px',
         fontSize: '13px',
         fontWeight: 500,
         cursor: 'pointer',
@@ -915,13 +934,12 @@ window.__ModuleLoader__.load({
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        height: '36px',
-        padding: '0 10px',
-        borderRadius: '10px',
-        border: '1px solid transparent',
+        height: '40px',
+        padding: '0 12px',
         boxSizing: 'border-box',
         flexShrink: 0,
-        marginTop: '10px',
+        // One rhythm step above the toolbar row (see --inv-rhythm).
+        marginTop: '16px',
       },
       search: {
         flex: '1 1 auto',
@@ -934,35 +952,10 @@ window.__ModuleLoader__.load({
         caretColor: C.accent,
         padding: 0,
       },
+      // Glass card. Geometry only — the surface (tint, backdrop blur, the six
+      // shadow layers, the two pseudo layers) is `.inv-glass` in the stylesheet.
       card: {
-        // issue 499/500: the liquid-glass surface (ui-kit design language).
-        //
-        // On a flat panel background backdrop-filter shows nothing — there is
-        // no content behind the card to blur. So the surface has to read from
-        // its own edges and thickness:
-        //   · a faint vertical gradient (2% -> 6%) gives the pane a curvature
-        //   · a 13%-of-label border is clearly visible in both light and dark
-        //     themes (the label colour inverts with the theme)
-        //   · an inset top highlight is the lit top edge of the pane
-        //   · a second inset ring simulates the glass thickness at the sides
-        //   · a wide soft drop shadow lifts the pane off the page
-        // `blur` is deliberately absent (see #501): it blurs nothing here and
-        // its saturate() made every control inside the card glow.
-        //
-        // Everything that renders a card uses this one style, so all views
-        // (overview / workspaces / sync / providers / prompt / vault) inherit it.
-        // Colours go through the C map so there is exactly one source of truth.
-        borderRadius: '16px',
-        background: `linear-gradient(180deg, color-mix(in srgb, ${C.text} 2%, ${C.base}) 0%, color-mix(in srgb, ${C.text} 6%, ${C.base}) 100%)`,
-        border: `1px solid color-mix(in srgb, ${C.text} 13%, transparent)`,
-        overflow: 'hidden',
         flexShrink: 0,
-        boxShadow: [
-          `inset 0 1px 0 color-mix(in srgb, ${C.base} 90%, transparent)`,
-          `inset 0 0 0 1px color-mix(in srgb, ${C.base} 40%, transparent)`,
-          `0 1px 2px color-mix(in srgb, ${C.text} 7%, transparent)`,
-          `0 16px 40px color-mix(in srgb, ${C.text} 13%, transparent)`,
-        ].join(', '),
       },
       stats: {
         display: 'grid',
@@ -974,11 +967,27 @@ window.__ModuleLoader__.load({
       statLabel: { ...T.caption, color: C.secondary },
       statValue: { ...T.stat },
       sectionHead: {
+        // Third review pass: the section headers are the panel's main
+        // interactive rows (they expand/fold or navigate), and they had no
+        // surface at all — a strip of bare text. They are full-width glass bars
+        // now: the material is in `.inv-section-head` (a stretched inset rim
+        // plus a soft fill), with a 12px radius and a hover lift.
+        boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
         width: '100%',
-        padding: '22px 4px 8px',
+        padding: '12px',
+        marginTop: '16px',
+        // Two flex rules, both measured:
+        //   minWidth 0 — the row may shrink below its children's summed
+        //     min-content, so a long hint truncates instead of overflowing;
+        //   flexShrink 0 — the row must NOT shrink: the section wrapper is a
+        //     column flex, and without this the button collapses (it came out at
+        //     47px instead of 45, with the title wrapping onto a second line and
+        //     the gap under the bar reading as 2px).
+        minWidth: 0,
+        flexShrink: 0,
         border: 'none',
         color: 'inherit',
         font: 'inherit',
@@ -989,7 +998,9 @@ window.__ModuleLoader__.load({
       },
       sectionTitle: { ...T.captionStrong, color: C.text },
       sectionCount: { ...T.caption, color: C.secondary, fontVariantNumeric: 'tabular-nums' },
-      sectionHint: { ...T.caption, color: C.secondary, marginLeft: 'auto', paddingRight: '4px', whiteSpace: 'nowrap' },
+      // The single-line variants that end a row: both may truncate instead of
+      // stealing width from the row's other cells.
+      sectionHint: { ...T.caption, color: C.secondary, marginLeft: 'auto', paddingRight: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 },
       // Per-row icon button (hide a skill); swallows the row's own click.
       rowIconBtn: {
         display: 'inline-flex',
@@ -999,11 +1010,10 @@ window.__ModuleLoader__.load({
         height: '26px',
         padding: 0,
         border: 'none',
-        borderRadius: '8px',
         cursor: 'pointer',
         flexShrink: 0,
       },
-      // 26px control that sits inside a row (provider priority arrows). No fill
+      // 24px control that sits inside a row (provider priority arrows). No fill
       // until hover, so two stacked arrows read as one control column.
       rowCtrlBtn: {
         display: 'inline-flex',
@@ -1012,7 +1022,6 @@ window.__ModuleLoader__.load({
         width: '24px',
         height: '24px',
         padding: 0,
-        borderRadius: '8px',
         cursor: 'pointer',
         flexShrink: 0,
       },
@@ -1024,8 +1033,6 @@ window.__ModuleLoader__.load({
         minWidth: '22px',
         height: '22px',
         padding: '0 6px',
-        borderRadius: '999px',
-        background: C.fillStrong,
         color: C.secondary,
         ...T.badge,
         fontVariantNumeric: 'tabular-nums',
@@ -1037,7 +1044,6 @@ window.__ModuleLoader__.load({
         height: '4px',
         marginTop: '2px',
         overflow: 'hidden',
-        borderRadius: '999px',
         background: C.fill,
         flexShrink: 0,
       },
@@ -1082,8 +1088,9 @@ window.__ModuleLoader__.load({
         gap: '5px',
         height: '22px',
         padding: '0 8px',
-        borderRadius: '999px',
-        background: C.fill,
+        // Surface lives in `.inv-badge` (shared body + shared radius): a status
+        // pill sitting on a glass card must not be a flat grey blob, and inline
+        // styles would outrank both.
         color: C.text,
         ...T.badge,
         whiteSpace: 'nowrap',
@@ -1103,7 +1110,6 @@ window.__ModuleLoader__.load({
         padding: '2px',
         flexShrink: 0,
         marginLeft: 'auto',
-        borderRadius: '999px',
         border: 'none',
         background: C.switchOff,
         boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)',
@@ -1116,7 +1122,6 @@ window.__ModuleLoader__.load({
         display: 'block',
         width: '27px',
         height: '27px',
-        borderRadius: '999px',
         background: C.knob,
         boxShadow: '0 1px 2px rgba(0,0,0,0.2), 0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
       },
@@ -1131,17 +1136,17 @@ window.__ModuleLoader__.load({
         flexDirection: 'column',
         gap: '6px',
         background: C.fill,
-        borderRadius: '10px',
         width: '100%',
         boxSizing: 'border-box',
       },
       edge: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px' },
       evidence: { ...T.caption, color: C.secondary, wordBreak: 'break-word' },
+      // Warnings and errors are not glass: they must stay legible over any
+      // backdrop, so they carry their own tinted fill.
       warn: {
         display: 'flex',
         gap: '10px',
         padding: '12px 14px',
-        borderRadius: '14px',
         border: '1px solid color-mix(in srgb, var(--dsw-static-amber-500, #b7791f) 26%, transparent)',
         background: 'color-mix(in srgb, var(--dsw-static-amber-500, #b7791f) 12%, var(--dsw-alias-bg-layer-2, #fff))',
         color: C.text,
@@ -1153,13 +1158,14 @@ window.__ModuleLoader__.load({
         alignItems: 'center',
         gap: '10px',
         padding: '12px 14px',
-        borderRadius: '14px',
         border: '1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #d14343) 24%, transparent)',
         background: 'color-mix(in srgb, var(--dsw-alias-state-error-primary, #d14343) 10%, var(--dsw-alias-bg-layer-2, #fff))',
         color: C.text,
         ...T.caption,
         flexShrink: 0,
       },
+      // Sticky toast / quiet notice. Surface (fill + rim) lives in the
+      // stylesheet under .inv-toast / .inv-notice.
       toast: {
         position: 'sticky',
         bottom: '16px',
@@ -1168,20 +1174,15 @@ window.__ModuleLoader__.load({
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
-        width: 'min(720px, calc(100% - 32px))',
+        width: 'min(720px, calc(100% - 24px))',
         margin: '16px auto 0',
         padding: '12px 14px',
-        borderRadius: '14px',
-        background: 'color-mix(in srgb, var(--dsw-alias-state-error-primary, #d14343) 14%, var(--dsw-alias-bg-layer-2, #fff))',
-        border: `1px solid ${C.hairline}`,
-        boxShadow: '0 2px 6px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 12%, transparent), 0 14px 36px color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 14%, transparent)',
         color: C.text,
         ...T.caption,
         flexShrink: 0,
       },
       toastBtn: {
         border: 'none',
-        borderRadius: '8px',
         background: C.fillStrong,
         color: C.text,
         fontSize: '13px',
@@ -1193,7 +1194,6 @@ window.__ModuleLoader__.load({
       primary: {
         border: '1px solid transparent',
         boxSizing: 'border-box',
-        borderRadius: '10px',
         fontSize: '13px',
         fontWeight: 600,
         padding: '8px 16px',
@@ -1203,7 +1203,7 @@ window.__ModuleLoader__.load({
       },
       // Fill + shimmer live in .inv-skeleton: an inline background would outrank
       // the keyframes that move it.
-      skeleton: { height: '14px', borderRadius: '8px', flexShrink: 0 },
+      skeleton: { height: '14px', borderRadius: '10px', flexShrink: 0 },
       // Quiet one-line note for "written to cordis.patch.yml, applies next start".
       notice: {
         display: 'flex',
@@ -1212,13 +1212,11 @@ window.__ModuleLoader__.load({
         alignSelf: 'center',
         margin: '10px auto 0',
         padding: '6px 12px',
-        borderRadius: '999px',
-        background: C.fill,
         color: C.secondary,
         ...T.caption,
         flexShrink: 0,
       },
-      empty: { ...T.caption, color: C.secondary, padding: '14px 16px' },
+      empty: { ...T.caption, color: C.secondary, padding: '16px' },
       // Small text button for row-level actions (vault moves); no fill, so it
       // reads as a link next to the row title instead of a second control.
       linkBtn: {
@@ -1226,7 +1224,6 @@ window.__ModuleLoader__.load({
         display: 'inline-flex',
         alignItems: 'center',
         minHeight: '26px',
-        borderRadius: '8px',
         fontSize: '13px',
         fontWeight: 600,
         padding: '4px 8px',
@@ -1265,67 +1262,382 @@ window.__ModuleLoader__.load({
       groupDir: { ...T.mono, color: C.secondary, wordBreak: 'break-all' },
     }
 
-    // #501: the `glassCard` alias is gone — after #500 every card IS the glass
-    // surface, so a second name only made two tokens that mutate as one object.
-    // The sync panel now uses S.card directly.
+    // #501/#528: a flat, inset block that sits *inside* a glass card (the prompt
+    // editor, the provider stat grid). It keeps the card geometry but is
+    // deliberately NOT glass — glass on glass reads as a dirty smudge and the
+    // refraction has nothing left to refract. The surface is `.inv-inset`.
+    S.insetCard = { flexShrink: 0 }
 
-    // #501: a flat, inset block that sits *inside* a glass card (the prompt
-    // editor and the provider stat grid). It keeps the card geometry but drops
-    // every glass trait — a solid fill carrying the glass inset highlight and
-    // drop shadow reads as a dirty smudge. No glass-on-glass nesting.
-    // It also carries `inv-inset` instead of `inv-card`, so `inv-card` means
-    // exactly "glass card" and a test can tell the two apart.
-    S.insetCard = {
-      ...S.card,
-      background: C.fill,
-      border: 'none',
-      boxShadow: 'none',
+    // Field surface for the forms that live on a flat inset block (sync config,
+    // credential editor, prompt editor). Inline, because these sit on the inset
+    // fill rather than on glass; `.inv-field` adds the focus ring and the
+    // placeholder colour, which inline styles cannot express.
+    S.field = {
+      boxSizing: 'border-box',
+      width: '100%',
+      color: C.text,
+      font: 'inherit',
     }
 
     /**
-     * Pseudo-states and motion. Inline styles cannot express :hover,
-     * :focus-visible or a media query, so the panel ships one stylesheet.
+     * The one stylesheet. Inline styles cannot express :hover, :focus-visible,
+     * pseudo-elements or a media query, so the entire liquid-glass surface —
+     * tint, backdrop blur, the six shadow layers, the inner ring, the 45° sheen
+     * and every accessibility fallback — lives here.
+     *
+     * Recipe after `kurumi1ksllq/desktop-stack` docs/GLASS.md + styles/liquid-glass.css
+     * (GPL-2.0, itself rewritten from gitee.com/greyd097/yzrt). This is a
+     * reimplementation for this panel's own class namespace and token set, not a
+     * copy of that file; the four principles it documents are reproduced:
+     *
+     *   1. `filter: contrast()` sits on the PARENT (.inv-stage), never on the
+     *      glass — on the glass it amplifies the highlight and goes dirty.
+     *   2. Five inset shadow layers (two diagonal pairs, hard + soft) plus one
+     *      inner shadow and the drop shadow = the thickness of the pane.
+     *   3. `::before` inner ring blurred by 8px = the concave lens dark edge.
+     *   4. `::after` 45° sheen blurred by 3px = the light band across the glass.
+     *
+     * Deviations, each deliberate:
+     *   · contrast 1.55 instead of 3. At 3 the remap `c' = clamp(1.49c − 0.28)`
+     *     would clip every label to pure black/white and squeeze the accent
+     *     colours out of the panel. 1.55 keeps the edge amplification and keeps
+     *     the host's own text tokens legible.
+     *   · the glass box is `auto`-sized: the upstream presets are fixed boxes
+     *     and silently clip their content (GLASS.md §5 pitfall 6). `::before`
+     *     therefore uses `inset` instead of `calc(var(--glass-w) - 16px)`.
+ *   · the ramp is DSH's dark one, pinned on the panel root: the host aliases
+ *     are re-declared there so inline styles land on the same black ramp, and
+ *     only the accent/state colours still come from the host.
      */
-    const STYLES = `/* Rows ------------------------------------------------------------------
+    const STYLES = `/* dsh-inventory — liquid glass controls on a plain DSH surface
+   (issue 528; flattened again after review: the page carries NO decoration —
+   no grid, no gradient, no aurora — and the glass lives on the controls). */
+.inv-page {
+  /* ---- DSH dark ramp, pinned ---------------------------------------------
+     The panel is a dark surface on purpose: DSH's desktop chrome is dark, and a
+     glass pane only reads against a dark field (a light page washes the rim
+     highlights out).
+
+     The host aliases are re-declared HERE, on the panel root, so every inline
+     style that reads --dsw-alias-* (C.text / C.secondary / C.hairline / C.fill
+     …) lands on this same dark ramp even if the host ever renders a light
+     theme. Only the accent and state colours still come from the host, so the
+     panel keeps DSH's brand blue, red and green. */
+  --dsw-alias-label-primary: #f2f4f7;
+  --dsw-alias-label-secondary: #9aa3ad;
+  --dsw-alias-bg-base: #0b0c10;
+  --dsw-alias-bg-layer-2: #14161c;
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.14);
+
+  --inv-glass-r: var(--inv-radius-container);
+  --inv-glass-r-sm: var(--inv-radius-control);
+  --inv-glass-taper: 26%;
+
+  /* Flat page. No grid, no gradient, no blobs: the panel sits on the host's
+     own dark surface, and everything decorative lives in the glass itself. */
+  --inv-page-bg: #0b0c10;
+
+  /* The pane is translucent white over that flat field: on a black page 6% is
+     already a visible lift, and the rims + inner shadow do the rest. */
+  --inv-glass-tint: rgba(255, 255, 255, 0.06);
+  --inv-glass-rim: rgba(255, 255, 255, 0.55);
+  --inv-glass-rim-soft: rgba(255, 255, 255, 0.22);
+  --inv-glass-inner: rgba(0, 0, 0, 0.72);
+  --inv-glass-outer: rgba(0, 0, 0, 0.55);
+  --inv-glass-edge: rgba(255, 255, 255, 0.12);
+  --inv-glass-rim-inner: rgba(0, 0, 0, 0.55);
+  /* A short, faint diagonal: the pane has to read as glass, not as a gradient. */
+  --inv-glass-sheen: rgba(255, 255, 255, 0.12);
+  /* Small controls (chips, fields, icon buttons): the ON track and the knob get
+     their own rims so a switch reads as glass too, not a flat iOS replica. */
+  --inv-knob-rim: rgba(255, 255, 255, 0.55);
+  --inv-knob-shadow: rgba(0, 0, 0, 0.45);
+
+  /* ---- ONE body for every control (see the note in the buttons block) ----
+     Every control — chip, icon button, rail tab, search field, section header,
+     toast — shares this fill and this shadow. So does the pane, at six layers;
+     controls carry the same four-layer dipole at a smaller relief. */
+  --inv-body-bg: rgba(255, 255, 255, 0.07);
+  --inv-body-shadow:
+    inset 1.5px -1.5px 1px -1px var(--inv-glass-rim),
+    inset -1.5px 1.5px 1px -1px var(--inv-glass-rim-soft),
+    inset 0 0 2px var(--inv-glass-inner),
+    0 3px 10px -4px var(--inv-glass-outer);
+  /* The same body, lifted and pressed: a hover or an active state changes the
+     fill and the light — never the recipe. */
+  --inv-body-bg-hover: rgba(255, 255, 255, 0.11);
+  --inv-body-shadow-hover:
+    inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.7),
+    inset -1.5px 1.5px 1px -1px var(--inv-glass-rim),
+    inset 0 0 2px var(--inv-glass-inner),
+    0 5px 14px -4px var(--inv-glass-outer);
+  --inv-body-bg-active: rgba(255, 255, 255, 0.15);
+  --inv-body-shadow-active:
+    inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.55),
+    inset -1.5px 1.5px 1px -1px var(--inv-glass-rim),
+    inset 0 0 3px var(--inv-glass-inner),
+    0 1px 4px -2px var(--inv-glass-outer);
+
+  /* ---- ONE vertical rhythm -----------------------------------------------
+     Every block separator in the content column is this one value. Measured on
+     the real render, the old ad-hoc spacing (10 / 14 / 12 / 14 / 16) produced
+     gaps of 12, 10, 11, 9 and 8 px, plus a 2px sliver under the section bar. */
+  --inv-rhythm: 16px;
+
+  /* ---- TWO radii, and that is the whole scale ----------------------------
+     Fifth review pass: the controls carried seven different radii (9 / 10 / 12 /
+     14 / 16 / 18 / 20 / 22 / 999), so nothing lined up. There are two now:
+       · compact controls — chips, buttons, icon buttons, rail tabs, fields,
+         search, section headers, fold headers, toasts, badges: 12px
+       · large containers — cards, the toolbar, the rail, the scroll host: 22px
+     999px stays ONLY where the shape is the meaning: the switch track and knob
+     (a square switch is not a switch) and the 7px status dot. Nothing else. */
+  --inv-radius-control: 12px;
+  --inv-radius-container: 22px;
+  /* Full-width bars (section headers). NOT a third value by taste: measured on
+     the real render, a 12px arc on this 45px-tall bar reads as a hairline next to
+     a 22px card, so it shares the card's arc instead of inventing one. */
+  --inv-radius-bar: 18px;
+  /* Rail tabs: ONE radius with the rail they sit in. Measured at 1.25× on the
+     real render, an 8px tab inside a 22px rail produced two different arcs in one
+     30px-wide column — the user sees "the left panel is not unified". The tab and
+     the rail now share the container arc, so the rail reads as one pane with
+     rounded contents rather than a pane full of different corners. */
+  --inv-radius-tab: var(--inv-radius-container);
+  /* A card that sits directly under a 12px control (a section header) takes the
+     control radius: two different arcs stacked 4px apart read as a bug, not as
+     hierarchy. */
+  --inv-radius-panel: var(--inv-radius-bar);
+
+  --inv-text: #f2f4f7;
+  --inv-text-muted: #9aa3ad;
+  --inv-focus: var(--dsw-alias-button-info-fill, #4176e6);
+  --inv-fill: rgba(255, 255, 255, 0.07);
+  --inv-fill-strong: rgba(255, 255, 255, 0.13);
+  --inv-hairline: rgba(255, 255, 255, 0.10);
+  --inv-inverted: #f2f4f7;
+  --inv-inverted-text: #0b0c10;
+  --inv-switch-off: rgba(255, 255, 255, 0.26);
+  --inv-knob: #ffffff;
+  --inv-danger: var(--dsw-alias-state-error-primary, #ff6b6b);
+  --inv-warning: var(--dsw-static-amber-500, #e0a52a);
+  --inv-success: var(--dsw-alias-state-success-primary, #34c759);
+
+  /* High-contrast mode on a dark field: the edges go light, never black. */
+  --inv-contrast-border: rgba(255, 255, 255, 0.55);
+  --inv-contrast-rim: rgba(255, 255, 255, 0.9);
+  --inv-contrast-outer: rgba(0, 0, 0, 0.6);
+}
+
+/* The page: one flat colour, nothing else. */
+.inv-page {
+  background: var(--inv-page-bg);
+  color: var(--inv-text);
+}
+
+/* ---- the pane ----------------------------------------------------------- */
+.inv-glass {
+  position: relative;
+  /* No z-index: it would sit on top of the host's own menus and toasts
+     (GLASS.md §5 pitfall 7). isolation keeps the decorative layers inside. */
+  isolation: isolate;
+  box-sizing: border-box;
+  border-radius: var(--inv-glass-r);
+  border: 1px solid var(--inv-glass-edge);
+  background: var(--inv-glass-tint);
+  /* Deliberately NO backdrop-filter and NO parent contrast(): the page is a
+     flat colour, so a blur would fold nothing while costing a compositing
+     layer, and contrast() would clip the ramp for no visual gain. The material
+     comes from the tint, the six shadow layers and the two pseudo layers. */
+  overflow: hidden;
+  /* Six layers: two diagonal hard rims, two diagonal soft rims, one inner
+     shadow (the concave dark edge) and the drop shadow. Negative spread keeps
+     the rims on the border, not in the middle of the pane. */
+  box-shadow:
+    inset 2px -2px 1px -1px var(--inv-glass-rim),
+    inset -2px 2px 1px -1px var(--inv-glass-rim),
+    inset 6px -6px 1px -6px var(--inv-glass-rim-soft),
+    inset -6px 6px 1px -6px var(--inv-glass-rim-soft),
+    inset 0 0 2px var(--inv-glass-inner),
+    0 6px 16px -8px var(--inv-glass-outer),
+    0 22px 48px -24px var(--inv-glass-outer);
+  transition-property: box-shadow, transform;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Inner ring, blurred: without the blur it is a dirty outline instead of the
+   fading shadow of a concave lens. "inset" (not calc()) because the pane is
+   auto-sized (GLASS.md §5 pitfall 6). */
+.inv-glass::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  z-index: 0;
+  border-radius: inherit;
+  border: 1px solid var(--inv-glass-rim-inner);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* 45° sheen: white at both ends, transparent in the middle, blurred 3px. The
+   taper token is what makes a short pill and a tall card read differently. */
+.inv-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  filter: blur(3px);
+  background: linear-gradient(
+    45deg,
+    var(--inv-glass-sheen) 0%,
+    transparent var(--inv-glass-taper),
+    transparent calc(100% - var(--inv-glass-taper)),
+    var(--inv-glass-sheen) 100%
+  );
+  pointer-events: none;
+}
+
+/* Content rides above both decorative layers. */
+.inv-glass > * {
+  position: relative;
+  z-index: 2;
+}
+
+.inv-glass-nav { --inv-glass-r: var(--inv-radius-container); --inv-glass-taper: 16%; }
+.inv-glass-rail { --inv-glass-r: var(--inv-radius-container); --inv-glass-taper: 22%; }
+.inv-glass-nav::before, .inv-glass-rail::before { inset: 6px; }
+
+/* A glass CARD's sheen is toned down: at pane width the same 45° band turns
+   into a big diagonal wash, and a pale wedge across a 700px card reads as a
+   gradient smudge rather than light on glass. Cards keep the taper long and the
+   band faint; the small chips and pills keep the brighter one. */
+.inv-card.inv-glass { --inv-glass-sheen: rgba(255, 255, 255, 0.07); --inv-glass-taper: 34%; }
+
+/* A section's body pane is not a standalone card: it hangs off a 12px header,
+   so it uses the same arc as the header (--inv-radius-panel). Applying it to
+   the custom property (not border-radius) keeps .inv-glass's own rule and
+   its ::before / ::after in agreement — both inherit that property. */
+.inv-panel.inv-glass { --inv-glass-r: var(--inv-radius-panel); }
+
+/* Nested flat block: same geometry, no glass traits at all. */
+.inv-inset {
+  border-radius: var(--inv-glass-r-sm);
+  border: 1px solid var(--inv-hairline);
+  background: rgba(255, 255, 255, 0.10);
+}
+
+/* Toolbar ---------------------------------------------------------------- */
+.inv-nav {
+  color: var(--inv-text);
+  transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.inv-nav-title { color: var(--inv-text); }
+
+/* Rows ------------------------------------------------------------------
    Tap targets are >=44px tall via S.row. Hover is guarded by (hover: hover)
    so a touch screen never leaves a row stuck in its hover colour. */
 .inv-row { -webkit-tap-highlight-color: transparent; }
 .inv-row[data-interactive="true"] { transition: background-color 120ms ease; }
 @media (hover: hover) {
-  .inv-row[data-interactive="true"]:hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 8%, transparent); }
+  .inv-row[data-interactive="true"]:hover { background: rgba(255, 255, 255, 0.05); }
 }
-.inv-row[data-interactive="true"]:active { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 14%, transparent); }
+.inv-row[data-interactive="true"]:active { background: rgba(255, 255, 255, 0.09); }
 /* Rows live inside a card with overflow: hidden, so their ring is drawn
    inside the row instead of 5px outside it, where the card would clip it
    (WCAG 2.2 SC 2.4.11 Focus Not Obscured). */
-.inv-row[data-interactive="true"]:focus-visible { outline: 2px solid var(--dsw-alias-button-info-fill, #4176e6); outline-offset: -3px; }
+.inv-row[data-interactive="true"]:focus-visible { outline: 2px solid var(--inv-focus); outline-offset: -3px; }
 
 /* Buttons ---------------------------------------------------------------
    Inline styles cannot express :hover / :active, so every control carries a
    class hook and the states live here. The press scale is deliberately small:
-   it must read as touch feedback, not as movement. */
+   it must read as touch feedback, not as movement.
+
+   ======================================================================
+   ONE BODY FOR EVERY CONTROL (third review pass)
+   ----------------------------------------------------------------------
+   The note that started this pass: the section header had become a "glass
+   bar", but not liquid glass — it did not look like the panes and chips
+   around it. Root cause: the material was hand-copied per control (two
+   shadows here, four there, none elsewhere), so every control ended up with
+   a slightly different body.
+
+   There is now ONE body recipe (.inv-body, applied by the shared selector
+   list below) and every control — 32px chip, icon button, rail tab, search
+   field, full-width section header, toast — wears it with its own radius.
+   Sizes differ; the material does not. A hover raises the same body; it does
+   not switch to a different one.
+
+   .inv-glass (the pane) is the one deliberate exception: at 700px wide the
+   same rim would read as a frame instead of a catchlight, so the pane keeps
+   six layers at a larger relief.
+
+   Still no backdrop-filter: on a flat field it would blur nothing and only
+   cost a compositing layer. */
 .inv-btn, .inv-seg-btn, .inv-chip, .inv-primary, .inv-link, .inv-ctrl,
 .inv-switch, .inv-rail-item, .inv-row, .inv-search, .inv-textarea { outline: none; }
-.inv-btn, .inv-seg-btn { background: transparent; }
+/* The shared body. Applied by class, so anything that adds .inv-body is the
+   same material — see the note above. */
+.inv-body {
+  background: var(--inv-body-bg);
+  box-shadow: var(--inv-body-shadow);
+}
+.inv-badge {
+  background: var(--inv-body-bg);
+  box-shadow: var(--inv-body-shadow);
+}
+/* The priority number is a badge, not a pill: same body, same radius as every
+   other control (it used to be a 999px capsule next to 12px buttons). */
+.inv-rank { text-align: center; }
+.inv-btn, .inv-seg-btn, .inv-chip, .inv-ctrl, .inv-search-wrap,
+.inv-rail-item, .inv-section-head, .inv-fold-header, .inv-toast, .inv-notice {
+  background: var(--inv-body-bg);
+  box-shadow: var(--inv-body-shadow);
+}
+/* One radius for the whole family (see --inv-radius-control). A chip, a button,
+   an icon button, a rail tab and a section header are now the same corner. */
+.inv-btn, .inv-seg-btn, .inv-chip, .inv-ctrl, .inv-search-wrap,
+.inv-rail-item, .inv-section-head, .inv-fold-header, .inv-toast, .inv-notice,
+.inv-field, .inv-badge {
+  border-radius: var(--inv-radius-control);
+}
+/* A rail tab is a compact control too, but 36px tall inside a 22px rail: it takes
+   the tab token (see --inv-radius-tab) so the arc stays proportional. */
+.inv-rail-item { border-radius: var(--inv-radius-tab); }
 .inv-chip {
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
-  /* #500: the trim shares the chip's own colour family instead of using the
-     theme border token. The border-l2 token is a near-white alpha in the dark
-     theme, so every chip wore a glowing rim against the glass card. Same-family
-     trim keeps the edge legible without the halo. */
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 16%, transparent);
+  /* Trim + colour only: the body is the shared recipe above. */
+  border: 1px solid var(--inv-glass-edge);
   color: var(--dsw-alias-label-primary, #1f2328);
 }
 .inv-chip-on {
-  background: var(--dsw-alias-label-primary, #1f2328);
-  border-color: var(--dsw-alias-label-primary, #1f2328);
-  color: var(--dsw-alias-bg-base, #fff);
+  background: var(--inv-focus);
+  border-color: var(--inv-focus);
+  color: #ffffff;
   font-weight: 600;
+  box-shadow:
+    inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.5),
+    inset -1.5px 1.5px 1px -1px rgba(255, 255, 255, 0.28),
+    inset 0 0 2px rgba(0, 0, 0, 0.35),
+    0 2px 8px -1px color-mix(in srgb, var(--inv-focus) 60%, transparent);
 }
-.inv-primary { background: var(--dsw-alias-label-primary, #1f2328); color: var(--dsw-alias-bg-base, #fff); }
-.inv-link { background: transparent; color: var(--dsw-alias-button-info-fill, #4176e6); }
-.inv-ctrl { background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border: 1px solid color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 16%, transparent); }
-.inv-hide { color: var(--dsw-alias-label-secondary, #6b7280); opacity: 0.7; }
+.inv-primary {
+  background: var(--inv-focus);
+  color: #ffffff;
+  box-shadow:
+    inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.5),
+    inset -1.5px 1.5px 1px -1px rgba(255, 255, 255, 0.28),
+    inset 0 0 2px rgba(0, 0, 0, 0.35),
+    0 2px 8px -1px color-mix(in srgb, var(--inv-focus) 60%, transparent);
+}
+.inv-link { background: transparent; color: var(--inv-focus); }
+/* Icon buttons (back, refresh, row arrows, hide): trim + colour only; the body
+   is the shared recipe, the same one a chip or a section header wears. */
+.inv-ctrl {
+  color: var(--inv-text-muted);
+  border: 1px solid var(--inv-glass-edge);
+}
+.inv-hide { color: var(--inv-text-muted); opacity: 0.7; }
 /* Bigger hit areas than the visible boxes (WCAG 2.5.8 wants 24px minimum and
    a thumb wants more); the ink does not move. */
 .inv-switch, .inv-hide { position: relative; }
@@ -1336,24 +1648,36 @@ window.__ModuleLoader__.load({
   transition-duration: 140ms;
   transition-timing-function: ease-out;
 }
+/* The switch is the one pill-shaped control: the round track IS the affordance,
+   so it keeps 999px while everything else is 12px. It lives here, not inline,
+   because an inline radius would outrank any later re-skin. */
+.inv-switch, .inv-switch > span { border-radius: 999px; }
 @media (hover: hover) {
-  .inv-btn:not(.inv-chip):not(.inv-primary):not(.inv-link):not(.inv-ctrl):hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 8%, transparent); }
+  .inv-btn:not(.inv-chip):not(.inv-primary):not(.inv-link):not(.inv-ctrl):hover {
+    /* A hover raises the SAME body: brighter fill, sharper catchlight, never a
+       different recipe. */
+    background: var(--inv-body-bg-hover);
+    box-shadow: var(--inv-body-shadow-hover);
+  }
   .inv-chip:not(.inv-chip-on):hover {
-    background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 18%, transparent);
-    /* #500: hover used to jump the trim to 45%, which lit a bright rim on the
-       dark theme. Keep the feedback in the background, not the edge. */
-    border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 24%, transparent);
+    background: var(--inv-body-bg-hover);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: var(--inv-body-shadow-hover);
   }
   .inv-chip-on:hover { filter: brightness(0.96); }
   .inv-primary:hover { filter: brightness(1.06); }
-  .inv-link:hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 10%, transparent); }
+  .inv-link:hover { background: rgba(255, 255, 255, 0.07); }
   .inv-ctrl:hover {
-    background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
-    border-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 30%, transparent);
+    background: var(--inv-body-bg-hover);
+    border-color: rgba(255, 255, 255, 0.20);
+    box-shadow: var(--inv-body-shadow-hover);
   }
-  .inv-hide:hover { color: var(--dsw-alias-label-primary, #111827); opacity: 1; }
+  .inv-hide:hover { color: var(--inv-text); opacity: 1; }
 }
-.inv-btn:not(.inv-chip):not(.inv-primary):not(.inv-link):not(.inv-ctrl):active { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 14%, transparent); }
+.inv-btn:not(.inv-chip):not(.inv-primary):not(.inv-link):not(.inv-ctrl):active {
+  background: var(--inv-body-bg-active);
+  box-shadow: var(--inv-body-shadow-active);
+}
 .inv-chip:active:enabled, .inv-primary:active:enabled,
 .inv-link:active:enabled, .inv-ctrl:active:enabled { transform: scale(0.96); }
 .inv-btn:disabled, .inv-chip:disabled, .inv-primary:disabled,
@@ -1361,68 +1685,175 @@ window.__ModuleLoader__.load({
 .inv-switch:disabled { transform: none; cursor: default; opacity: 0.5; }
 /* The knob travel lives in a custom property so the press scale can stack on
    top of it instead of fighting the inline transform. */
-.inv-switch > span { transform: translateX(var(--inv-x, 0px)); transition: transform 260ms ${EASE}; }
+.inv-switch {
+  /* The OFF track is glass; the ON state keeps the brand accent but gains the
+     same lit rim, and the knob gets a rim + soft shadow of its own. */
+  box-shadow:
+    inset 0 1px 0 -0.5px var(--inv-glass-rim-soft),
+    inset 0 0 2px var(--inv-glass-inner),
+    0 1px 3px -1px var(--inv-glass-outer);
+}
+.inv-switch[aria-checked="true"] {
+  box-shadow:
+    inset 0 1px 0 -0.5px rgba(255, 255, 255, 0.45),
+    inset 0 0 2px rgba(0, 0, 0, 0.35),
+    0 2px 6px -1px color-mix(in srgb, var(--inv-focus) 55%, transparent);
+}
+.inv-switch > span {
+  box-shadow:
+    inset 0 1px 0 var(--inv-knob-rim),
+    0 1px 2px var(--inv-knob-shadow),
+    0 3px 8px -2px var(--inv-knob-shadow) !important;
+}
+.inv-switch > span { transform: translateX(var(--inv-x, 0px)); transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
 .inv-switch:active:enabled > span { transform: translateX(var(--inv-x, 0px)) scale(0.94); }
 
 /* Focus rings -----------------------------------------------------------
-   The ring follows each control's own shape (999px pill, 8px rail item, 10px
+   The ring follows each control's own shape (999px pill, 10px rail item, 12px
    button) because it decorates the element instead of redrawing the box
    (WCAG 2.2 SC 2.4.13 Focus Appearance). */
 .inv-btn:focus-visible, .inv-seg-btn:focus-visible, .inv-chip:focus-visible,
 .inv-primary:focus-visible, .inv-link:focus-visible, .inv-ctrl:focus-visible,
 .inv-rail-item:focus-visible, .inv-switch:focus-visible,
 .inv-search:focus-visible, .inv-textarea:focus-visible {
-  outline: 2px solid var(--dsw-alias-button-info-fill, #4176e6);
+  outline: 2px solid var(--inv-focus);
   outline-offset: 2px;
 }
 .inv-search:focus-visible { outline-offset: 0; }
 
 /* Search ---------------------------------------------------------------- */
 .inv-search-wrap {
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
-  transition: background-color 160ms ease, box-shadow 160ms ease;
+  /* Trim only: the body is the shared recipe, the same one a chip wears. */
+  border: 1px solid var(--inv-glass-edge);
+  transition: background-color 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 .inv-search-wrap:focus-within {
-  background: var(--dsw-alias-bg-layer-2, #fff);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-button-info-fill, #4176e6) 40%, transparent);
+  background: var(--inv-body-bg-hover);
+  border-color: color-mix(in srgb, var(--inv-focus) 45%, transparent);
+  box-shadow:
+    var(--inv-body-shadow-hover),
+    inset 0 0 0 1px color-mix(in srgb, var(--inv-focus) 30%, transparent);
 }
-.inv-search::placeholder { color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 78%, transparent); }
+.inv-search::placeholder { color: color-mix(in srgb, var(--inv-text-muted) 78%, transparent); }
+
+/* Form fields (sync config, credential editor, prompt editor) ------------- */
+/* The fields on an inset block are glass too: the first pass left them as plain
+   bordered boxes, which was the one surface that did not match. */
+.inv-field {
+  background: var(--inv-body-bg);
+  border: 1px solid var(--inv-glass-edge);
+  box-shadow: var(--inv-body-shadow);
+  caret-color: var(--inv-focus);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.inv-field:hover { background: var(--inv-body-bg-hover); box-shadow: var(--inv-body-shadow-hover); }
+.inv-field:focus { background: var(--inv-body-bg-active); box-shadow: var(--inv-body-shadow-active); }
+.inv-field:focus-visible { outline: 2px solid var(--inv-focus); outline-offset: 1px; }
+.inv-field::placeholder { color: color-mix(in srgb, var(--inv-text-muted) 78%, transparent); }
 
 /* Multiline editor (prompt) --------------------------------------------- */
-.inv-textarea { caret-color: var(--dsw-alias-button-info-fill, #4176e6); transition: border-color 160ms ease, box-shadow 160ms ease; }
-.inv-textarea::placeholder { color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 78%, transparent); }
+.inv-textarea { caret-color: var(--inv-focus); transition: border-color 160ms ease, box-shadow 160ms ease; }
+.inv-textarea::placeholder { color: color-mix(in srgb, var(--inv-text-muted) 78%, transparent); }
 .inv-textarea:disabled { opacity: 0.6; }
 
 /* Left rail ------------------------------------------------------------- */
-.inv-rail-item { transition: background-color 200ms ${EASE}, color 200ms ${EASE}; }
+.inv-rail-item {
+  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Every rail item wears the shared body (see the buttons block): the rail is the
+   panel's navigation and reads as a stack of the same panes as everything else.
+   The selected tab is that body, lifted — brighter fill, sharper catchlight —
+   rather than a different material. */
+.inv-rail-active {
+  background: var(--inv-body-bg-hover);
+  color: var(--inv-text);
+  box-shadow:
+    var(--inv-body-shadow-hover),
+    inset 0 0 2px var(--inv-glass-inner),
+    0 2px 8px -3px var(--inv-glass-outer);
+}
 @media (hover: hover) {
-  .inv-rail-item:not(.inv-rail-active):hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 10%, transparent); }
+.inv-rail-item:not(.inv-rail-active):hover {
+    background: var(--inv-body-bg-hover);
+    box-shadow: var(--inv-body-shadow-hover);
+  }
 }
 
+/* Rail group captions (概览 / 配置): they are section dividers, not controls, so
+   they carry NO surface — the glass belongs to the tabs under them. This rule
+   exists so the audit can assert that: every other text leaf in the panel is
+   either inside a glass control or explicitly exempted by page chrome. */
+.inv-rail-group { background: transparent; }
+
 /* Section entrance + fold chevron --------------------------------------- */
-.inv-section-body { animation: inv-section-in 200ms ${EASE}; }
+.inv-section-body { animation: inv-section-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .inv-chev { display: inline-flex; }
+/* A fold header is a row inside a card, so it wears the shared body at the
+   card's own radius instead of a rounded-10px button shape. */
+.inv-fold-header { border-radius: var(--inv-radius-control); }
+@media (hover: hover) {
+  .inv-fold-header:hover { background: var(--inv-body-bg-hover); box-shadow: var(--inv-body-shadow-hover); }
+}
 
-/* Liquid glass panels (issue 499/500) -------------------------------------
-   The surface itself lives inline on every card (gradient, border, inset
-   highlight, drop shadow). There is deliberately no backdrop-filter — on a
-   flat panel background it blurs nothing, and saturate() plus the extra
-   compositing layer made buttons and badges glow along their edges.
-   This class only carries the spring transition.
-   #501: the prefers-reduced-transparency fallback was removed. Nothing is
-   translucent any more (the card fill is a gradient of the label colour over
-   the page base), and it only ever applied to the three sync cards, so it
-   changed one page and no other for no accessibility gain. */
-.inv-glass-panel {
-  transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+/* A section's own wrapper: the bar and its body pane sit this close, and the
+   NEXT section starts a full rhythm below. A margin on the bar alone would
+   collapse into the wrapper's edge and render as 2px. */
+.inv-section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  margin-block-start: var(--inv-rhythm);
+}
+.inv-section-body { margin-block-start: var(--inv-rhythm); }
+/* A section's body pane is flush under its bar: air between a bar and its own
+   contents reads as "two unrelated cards". The bar and the pane are ONE group,
+   so the group owns the rhythm (8px inside, 16px between groups). */
+.inv-section .inv-section-body { margin-block-start: 8px !important; }
+
+/* Section header ---------------------------------------------------------
+   The complaint this pass started from: on the page it read as a "glass bar"
+   but not as liquid glass, because it carried a hand-made third recipe. It now
+   wears the SAME body as every chip and button — one diagonal catchlight, one
+   inner edge, one drop — at full width. Nothing is special-cased any more. */
+.inv-section-head {
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+  /* 18px: the intermediate step between the 12px chips and the 22px cards. A
+     12px arc on a 45px-tall full-width bar reads as a hairline (measured), and
+     22px made the bar indistinguishable from a card. 18px keeps the three
+     levels distinct while all of them stay rounded. */
+  border-radius: var(--inv-radius-bar);
+}
+@media (hover: hover) {
+  .inv-section-head:hover {
+    background: var(--inv-body-bg-hover);
+    box-shadow: var(--inv-body-shadow-hover);
+  }
+}
+.inv-section-head:active { background: var(--inv-body-bg-active); box-shadow: var(--inv-body-shadow-active); }
+
+/* Toast / notice: solid enough to read over the aurora, so no glass here. */
+.inv-toast {
+  /* Same body, tinted: the danger colour rides in the fill, the rims and the
+     shadow are the shared ones (only the drop grows, because it floats). */
+  background: color-mix(in srgb, var(--inv-danger) 22%, rgba(20, 22, 28, 0.86));
+  border: 1px solid color-mix(in srgb, var(--inv-danger) 26%, transparent);
+  box-shadow:
+    var(--inv-body-shadow),
+    0 18px 40px -12px var(--inv-glass-outer);
+}
+.inv-notice {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--inv-hairline);
+  box-shadow: var(--inv-body-shadow);
 }
 
 /* Skeleton -------------------------------------------------------------- */
 .inv-skeleton {
-  background-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent);
-  background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 9%, transparent) 45%, transparent 90%);
+  background-color: rgba(255, 255, 255, 0.07);
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--inv-text-muted) 9%, transparent) 45%, transparent 90%);
   background-repeat: no-repeat;
   background-size: 200% 100%;
   animation: inv-shimmer 1400ms ease-in-out infinite;
@@ -1436,42 +1867,59 @@ window.__ModuleLoader__.load({
 /* Scrollbar + selection: the details that make a panel feel owned -------- */
 .inv-scroll {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 35%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--inv-text-muted) 35%, transparent) transparent;
   overscroll-behavior: contain;
 }
 .inv-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
 .inv-scroll::-webkit-scrollbar-track { background: transparent; }
 .inv-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 32%, transparent);
+  background: color-mix(in srgb, var(--inv-text-muted) 32%, transparent);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
-.inv-scroll::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 52%, transparent); background-clip: content-box; }
-.inv-scroll ::selection { background: color-mix(in srgb, var(--dsw-alias-button-info-fill, #4176e6) 24%, transparent); }
+.inv-scroll::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--inv-text-muted) 52%, transparent); background-clip: content-box; }
+.inv-scroll ::selection { background: color-mix(in srgb, var(--inv-focus) 24%, transparent); }
 
 /* Preference fallbacks -------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .inv-row, .inv-switch, .inv-switch > span, .inv-seg-btn, .inv-chip, .inv-primary,
   .inv-link, .inv-ctrl, .inv-hide, .inv-rail-item, .inv-search-wrap, .inv-textarea,
-  .inv-chev, .inv-provider-fill, .inv-nav-title, .inv-glass-panel { transition-duration: 0ms !important; }
+  .inv-chev, .inv-provider-fill, .inv-nav-title, .inv-glass, .inv-nav, .inv-field,
+  .inv-section-head { transition-duration: 0ms !important; }
   .inv-chip:active:enabled, .inv-primary:active:enabled, .inv-link:active:enabled,
   .inv-ctrl:active:enabled, .inv-switch:active:enabled > span { transform: none !important; }
   .inv-section-body { animation: none; }
   .inv-skeleton { animation: none; }
   .inv-spin { animation-duration: 1.6s; }
 }
-@media (prefers-reduced-transparency: reduce) {
-  .inv-nav { background: var(--dsw-alias-bg-base, #fff) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-}
+/* High contrast: a hard edge beats the material, so the thickness is traded
+   for a drawn outline — and the 45° sheen, which lowers text contrast, is
+   switched off. */
 @media (prefers-contrast: more) {
-  /* Every colour here is also set inline, so !important is the only way a
-     preference can win (the same reason the panel keeps state colours in CSS). */
+  .inv-glass {
+    border-color: var(--inv-contrast-border);
+    box-shadow: inset 0 0 0 2px var(--inv-contrast-rim), 0 4px 8px var(--inv-contrast-outer);
+  }
+  .inv-glass::after { display: none; }
   .inv-card { border-color: currentColor !important; }
   .inv-row { border-bottom-color: currentColor !important; }
   .inv-search-wrap { box-shadow: inset 0 0 0 1px currentColor; }
   .inv-chip, .inv-primary, .inv-ctrl { border-color: currentColor !important; }
   .inv-switch { box-shadow: inset 0 0 0 1px currentColor !important; }
+}
+/* Forced colours (the Windows high-contrast switch): the UA throws away the
+   shadows and forces system colours, so the whole recipe degrades to a plain
+   bordered box instead of half-working. */
+@media (forced-colors: active) {
+  .inv-glass {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    color: CanvasText;
+  }
+  .inv-glass::before, .inv-glass::after { display: none; }
+  .inv-inset { background: Canvas; border-color: CanvasText; }
 }
 `
 
@@ -1487,7 +1935,6 @@ window.__ModuleLoader__.load({
         if (node.parentNode !== null) node.parentNode.removeChild(node)
       }
     }
-
     const FILTERS = [
       ['packages', (item) => `${item.name} ${item.spec ?? ''} ${item.version ?? ''} ${item.declaredBy.join(' ')}`],
       ['mcp', (item) => `${item.server} ${item.entryId} ${item.transport ?? ''} ${item.command ?? ''} ${item.status}`],
@@ -1596,12 +2043,12 @@ window.__ModuleLoader__.load({
       let lastGroup = null
       return h(
         'nav',
-        { style: S.rail, 'aria-label': label },
+        { style: S.rail, className: 'inv-glass inv-glass-rail', 'aria-label': label },
         items.map((item) => {
           const head =
             item.groupTitle === lastGroup
               ? null
-              : h('div', { key: `g-${item.groupTitle}`, style: S.railGroup }, item.groupTitle)
+              : h('div', { key: `g-${item.groupTitle}`, className: 'inv-rail-group', style: S.railGroup }, item.groupTitle)
           lastGroup = item.groupTitle
           return [
             head,
@@ -1680,7 +2127,7 @@ window.__ModuleLoader__.load({
       const dotColor = tone === 'success' ? C.success : tone === 'danger' ? C.danger : tone === 'warning' ? C.warning : null
       return h(
         'span',
-        { style: S.badge },
+        { className: 'inv-badge', style: S.badge },
         dot && dotColor !== null ? h('span', { style: { ...S.dot, background: dotColor } }) : null,
         label,
       )
@@ -1690,22 +2137,31 @@ window.__ModuleLoader__.load({
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
+        // `inv-section` owns the vertical rhythm: one 16px step above the bar,
+        // one between the bar and its body pane.
+        // `flexShrink: 0` inline: the content column's children must never shrink
+        // (the "expanded everything, cannot scroll" regression, issue #33).
+        { className: 'inv-section', style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
         h(
           'button',
           {
             type: 'button',
             style: S.sectionHead,
             'aria-expanded': open ? 'true' : 'false',
-            className: 'inv-btn',
+            // `inv-btn` would give it the small-button fill; the full-width bar
+            // carries its own glass in `.inv-section-head`.
+            className: 'inv-section-head',
             onClick: onToggle,
           },
           h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
-          h('span', { style: S.sectionTitle }, title),
-          showCount === false ? null : h('span', { style: S.sectionCount }, `${count} ${t('wsItemCount')}`),
-          hint ? h('span', { style: S.sectionHint }, hint) : null,
+          h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
+          showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
+          hint ? h('span', { style: S.sectionHint, title: hint }, hint) : null,
         ),
-        open ? h('div', { style: S.card, className: 'inv-section-body inv-card' }, ...body) : null,
+        // `inv-panel`: this pane is pinned to the section header's own radius.
+        // It is a card, but it sits directly under a 12px header, so a 22px
+        // corner on both ends read as a different arc from the bar above it.
+        open ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
       )
     }
 
@@ -1813,7 +2269,6 @@ window.__ModuleLoader__.load({
         h(Icon, { name: icon, size: muted ? 14 : 16 }),
       )
     }
-
     /** Workspace list: one grouped card, one row per workspace. */
     function WorkspaceList({ t, data, onEnter, query, hiddenSkills, showHiddenSkills }) {
       const all = Array.isArray(data?.workspaces) ? data.workspaces : []
@@ -1829,13 +2284,13 @@ window.__ModuleLoader__.load({
         { style: { display: 'flex', flexDirection: 'column', flexShrink: 0, paddingTop: '8px' } },
         h(
           'div',
-          { style: { ...S.sectionHead, cursor: 'default', paddingBottom: '8px' } },
+          { className: 'inv-section-head', style: { ...S.sectionHead, cursor: 'default' } },
           h('span', { style: S.sectionTitle }, t('wsWorkspaces')),
           h('span', { style: S.sectionCount }, `${workspaces.length}`),
         ),
         h(
           'div',
-          { className: 'inv-card', style: S.card, role: 'list' },
+          { className: 'inv-card inv-glass', style: S.card, role: 'list' },
           ...workspaces.map((workspace, index) => {
             const counts = workspace.counts ?? {}
             // Same set the detail page lists, so the card reads like the page's
@@ -2090,7 +2545,10 @@ window.__ModuleLoader__.load({
         {
           key: `ws-skills-global-${workspace.id}`,
           type: 'button',
-          className: 'inv-seg-btn',
+          // A fold header: it is a control, so it carries the glass material
+          // like every other button, and `inv-fold-header` keeps its divider
+          // instead of the default rounded fill.
+          className: 'inv-btn inv-fold-header',
           'aria-expanded': showGlobalSkills ? 'true' : 'false',
           title: t('wsGlobalSkillsFoldHint'),
           style: { ...S.foldHeader, ...(globalSkillRows.length === 0 ? S.foldHeaderEmpty : {}) },
@@ -2173,7 +2631,6 @@ window.__ModuleLoader__.load({
         ),
       )
     }
-
     function edgeKindLabel(t, kind) {
       if (kind === 'mcp-server') return t('edgeKindMcp')
       if (kind === 'cli') return t('edgeKindCli')
@@ -2422,7 +2879,8 @@ window.__ModuleLoader__.load({
           { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
           h('span', { style: S.rowSub }, label),
           h('input', {
-            style: { ...S.search, height: '34px', padding: '0 10px', borderRadius: '10px', background: C.fill, fontSize: '14px' },
+            className: 'inv-field',
+            style: { ...S.field, height: '34px', padding: '0 10px', fontSize: '14px' },
             value,
             placeholder,
             type: isSecret === true ? 'password' : 'text',
@@ -2432,7 +2890,7 @@ window.__ModuleLoader__.load({
 
       const configCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { className: 'inv-card inv-glass', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
         configured
           ? null
           : h('div', { style: S.rowSub }, t('syncNotConfigured')),
@@ -2444,7 +2902,8 @@ window.__ModuleLoader__.load({
             h(
               'select',
               {
-                style: { ...S.search, height: '34px', padding: '0 10px', borderRadius: '10px', background: C.fill, fontSize: '14px' },
+                className: 'inv-field',
+                style: { ...S.field, height: '34px', padding: '0 10px', fontSize: '14px' },
                 value: mode,
                 onChange: (event) => setMode(event.target.value),
               },
@@ -2525,7 +2984,7 @@ window.__ModuleLoader__.load({
 
       const diffCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: S.card },
+        { className: 'inv-card inv-glass', style: S.card },
         h(
           'div',
           { style: S.row },
@@ -2563,7 +3022,7 @@ window.__ModuleLoader__.load({
 
       const actionsCard = h(
         'div',
-        { className: 'inv-card inv-glass-panel', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+        { className: 'inv-card inv-glass', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
         h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
           h(
             'button',
@@ -2636,7 +3095,6 @@ window.__ModuleLoader__.load({
         actionsCard,
       )
     }
-
     /* ------------------------ credential vault (live) ---------------------- */
 
     // The credential manager was its own sidebar entry. It belongs on the same
@@ -2700,16 +3158,12 @@ window.__ModuleLoader__.load({
         cache: 'no-store',
       })
 
+    // Geometry only: the field surface (translucent fill + hairline + 12px
+    // radius) is `S.field`, and `.inv-field` adds the focus ring.
     const CREDENTIAL_INPUT = {
-      boxSizing: 'border-box',
-      width: '100%',
+      ...S.field,
       padding: '8px 10px',
       fontSize: '14px',
-      borderRadius: '9px',
-      border: `1px solid ${C.hairline}`,
-      background: C.base,
-      color: C.text,
-      font: 'inherit',
     }
 
     function CredentialField({ label, value }) {
@@ -2761,7 +3215,7 @@ window.__ModuleLoader__.load({
             'label',
             { key: 'name', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialName')),
-            h('input', { style: CREDENTIAL_INPUT, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
             form.name.trim().length > 0
               ? h(
                   'span',
@@ -2776,7 +3230,7 @@ window.__ModuleLoader__.load({
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialKind')),
             h(
               'select',
-              { style: CREDENTIAL_INPUT, ...bind('kind') },
+              { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('kind') },
               ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind))),
             ),
           ),
@@ -2784,20 +3238,20 @@ window.__ModuleLoader__.load({
             'label',
             { key: 'service', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialService')),
-            h('input', { style: CREDENTIAL_INPUT, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
           ),
           h(
             'label',
             { key: 'aliases', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialAliases')),
-            h('input', { style: CREDENTIAL_INPUT, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
           ),
           h(
             'label',
             { key: 'secret', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret')),
             h('input', {
-              style: CREDENTIAL_INPUT,
+              className: 'inv-field', style: CREDENTIAL_INPUT,
               type: 'password',
               placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
               autoComplete: 'off',
@@ -2808,19 +3262,19 @@ window.__ModuleLoader__.load({
             'label',
             { key: 'username', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUsername')),
-            h('input', { style: CREDENTIAL_INPUT, ...bind('username') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('username') }),
           ),
           h(
             'label',
             { key: 'url', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUrl')),
-            h('input', { style: CREDENTIAL_INPUT, ...bind('url') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('url') }),
           ),
           h(
             'label',
             { key: 'note', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialNote')),
-            h('input', { style: CREDENTIAL_INPUT, ...bind('note') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('note') }),
           ),
           h(
             'div',
@@ -2860,12 +3314,12 @@ window.__ModuleLoader__.load({
           h('span', { key: 'caption', style: S.sectionTitle }, t('credentialExportTitle')),
           h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialExportHint')),
           h('input', {
-            key: 'passphrase', type: 'password', style: CREDENTIAL_INPUT,
+            key: 'passphrase', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
             autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
             value: passphrase, onChange: (event) => setPassphrase(event.target.value),
           }),
           h('input', {
-            key: 'confirm', type: 'password', style: CREDENTIAL_INPUT,
+            key: 'confirm', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
             autoComplete: 'new-password', placeholder: t('credentialPassphraseConfirm'),
             value: confirmPassphrase, onChange: (event) => setConfirmPassphrase(event.target.value),
           }),
@@ -2903,12 +3357,13 @@ window.__ModuleLoader__.load({
           h('span', { key: 'caption', style: S.sectionTitle }, t('credentialImportTitle')),
           h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialImportHint')),
           h('input', {
-            key: 'passphrase', type: 'password', style: CREDENTIAL_INPUT,
+            key: 'passphrase', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
             autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
             value: passphrase, onChange: (event) => setPassphrase(event.target.value),
           }),
           h('textarea', {
             key: 'content',
+            className: 'inv-field',
             style: { ...CREDENTIAL_INPUT, minHeight: '120px', fontFamily: 'monospace', resize: 'vertical' },
             placeholder: t('credentialImportContentPlaceholder'),
             value: content,
@@ -3124,10 +3579,10 @@ window.__ModuleLoader__.load({
 
       const list =
         entries.length === 0
-          ? h('div', { className: 'inv-card', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
+          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
           : h(
               'div',
-              { className: 'inv-card', style: S.card, role: 'list' },
+              { className: 'inv-card inv-glass', style: S.card, role: 'list' },
               ...entries.map((entry, index) =>
                 h(
                   'div',
@@ -3208,7 +3663,7 @@ window.__ModuleLoader__.load({
           : selected !== null
             ? h(
                 'div',
-                { className: 'inv-card', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+                { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
                 h(
                   'div',
                   { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
@@ -3255,7 +3710,7 @@ window.__ModuleLoader__.load({
       const auditPanel = showAudit
         ? h(
             'div',
-            { className: 'inv-card', style: { ...S.card, padding: '6px 16px 10px' } },
+            { className: 'inv-card inv-glass', style: { ...S.card, padding: '6px 16px 10px' } },
             h('div', { style: { ...S.sectionHead, cursor: 'default', padding: '8px 0 6px' } }, h('span', { style: S.sectionTitle }, t('credentialAudit'))),
             audit.length === 0
               ? h('div', { style: S.empty }, t('credentialAuditEmpty'))
@@ -3776,10 +4231,10 @@ window.__ModuleLoader__.load({
 
       const card =
         providers.length === 0
-          ? h('div', { className: 'inv-card', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
+          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
           : h(
               'div',
-              { className: 'inv-card', style: S.card },
+              { className: 'inv-card inv-glass', style: S.card },
               ...providers.map((provider, index) => {
                 const tone = providerStatus(provider)
                 const ratio = providerRatio(provider, maxRemaining)
@@ -3840,7 +4295,7 @@ window.__ModuleLoader__.load({
                       onClick: () => setSelectedId(provider.id),
                       onKeyDown: activate(() => setSelectedId(provider.id)),
                     },
-                    h('span', { style: S.providerRank }, String(index + 1)),
+                    h('span', { className: 'inv-badge inv-rank', style: S.providerRank }, String(index + 1)),
                     h(
                       'div',
                       { style: S.rowMain },
@@ -3885,7 +4340,7 @@ window.__ModuleLoader__.load({
           )
         detail = h(
           'div',
-          { className: 'inv-card', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+          { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
           h(
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
@@ -4057,18 +4512,13 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'inv-inset', style: { ...S.insetCard, padding: '10px 12px' } },
           h('textarea', {
-            className: 'inv-textarea',
+            className: 'inv-field inv-textarea',
             style: {
-              boxSizing: 'border-box',
-              width: '100%',
+              ...S.field,
               minHeight: '180px',
               resize: 'vertical',
               margin: 0,
               padding: '10px 12px',
-              color: C.text,
-              background: C.base,
-              border: `1px solid ${C.hairline}`,
-              borderRadius: '10px',
               fontFamily: FONT_MONO,
               fontSize: '12.5px',
               lineHeight: 1.6,
@@ -4371,11 +4821,11 @@ window.__ModuleLoader__.load({
       const shell = (navNode, children, rails) =>
         h(
           'div',
-          { style: S.root },
+          { style: S.root, className: 'inv-page' },
           navNode,
           h(
             'div',
-            { style: { display: 'flex', flexDirection: 'row', flex: '1 1 auto', minHeight: 0, alignItems: 'stretch' } },
+            { style: S.body, className: 'inv-body' },
             navRailFor(rails),
             h(
               'div',
@@ -4398,7 +4848,7 @@ window.__ModuleLoader__.load({
         return shell(
           h(
             'div',
-            { style: S.nav, className: 'inv-nav' },
+            { style: S.nav, className: 'inv-nav inv-glass inv-glass-nav' },
             backToChat,
             h('span', { className: 'inv-nav-title', style: S.navTitle, 'aria-hidden': 'true' }, t('title')),
             h(
@@ -4418,7 +4868,7 @@ window.__ModuleLoader__.load({
           h('div', { style: S.hero }, h('h3', { style: S.h1 }, t('title')), h('p', { style: S.subtitle }, t('loading'))),
           h(
             'div',
-            { className: 'inv-card', style: { ...S.card, padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+            { className: 'inv-card inv-glass', style: { ...S.card, padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
             h('div', { className: 'inv-skeleton', style: S.skeleton }),
             h('div', { className: 'inv-skeleton', style: { ...S.skeleton, width: '70%' } }),
             h('div', { className: 'inv-skeleton', style: { ...S.skeleton, width: '85%' } }),
@@ -4431,7 +4881,7 @@ window.__ModuleLoader__.load({
         return shell(
           h(
             'div',
-            { style: S.nav, className: 'inv-nav' },
+            { style: S.nav, className: 'inv-nav inv-glass inv-glass-nav' },
             backToChat,
             h('span', { className: 'inv-nav-title', style: S.navTitle, 'aria-hidden': 'true' }, t('title')),
             h(
@@ -4517,7 +4967,7 @@ window.__ModuleLoader__.load({
 
       const nav = h(
         'div',
-        { style: S.nav, className: 'inv-nav' },
+        { style: S.nav, className: 'inv-nav inv-glass inv-glass-nav' },
         view === 'workspace'
           ? h(
               'button',
@@ -4587,7 +5037,7 @@ window.__ModuleLoader__.load({
 
       const stats = h(
         'div',
-        { className: 'inv-card', style: { ...S.card, ...S.stats } },
+        { className: 'inv-card inv-glass', style: { ...S.card, ...S.stats } },
         ...[
           [t('packages'), totalPackages],
           [t('mcp'), totalMcp],
@@ -4887,7 +5337,7 @@ window.__ModuleLoader__.load({
             'button',
             {
               type: 'button',
-              className: 'inv-btn',
+              className: 'inv-section-head',
               style: S.sectionHead,
               onClick: () => setView(target),
             },
@@ -5054,7 +5504,7 @@ window.__ModuleLoader__.load({
             wsError.length > 0
               ? h(
                   'div',
-                  { style: S.toast, role: 'alert' },
+                  { style: S.toast, className: 'inv-toast', role: 'alert' },
                   h(Icon, { name: 'alert', size: 18, style: { color: C.danger } }),
                   h('span', { style: { flex: '1 1 auto' } }, `${t('wsActionFailed')}: ${wsError}`),
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setWsError('') }, t('wsDismiss')),
@@ -5063,7 +5513,7 @@ window.__ModuleLoader__.load({
             globalError.length > 0
               ? h(
                   'div',
-                  { style: S.toast, role: 'alert' },
+                  { style: S.toast, className: 'inv-toast', role: 'alert' },
                   h(Icon, { name: 'alert', size: 18, style: { color: C.danger } }),
                   h('span', { style: { flex: '1 1 auto' } }, `${t('globalToggleFailed')}: ${globalError}`),
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setGlobalError('') }, t('wsDismiss')),
@@ -5072,7 +5522,7 @@ window.__ModuleLoader__.load({
             globalNotice.length > 0
               ? h(
                   'div',
-                  { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, role: 'status' },
+                  { style: { ...S.notice, display: 'flex', alignItems: 'center', gap: '8px' }, className: 'inv-notice', role: 'status' },
                   h('span', { style: { flex: '1 1 auto' } }, globalNotice),
                   // Informational, but the user may want it gone before the next
                   // global action clears it; give it the same dismiss control the
@@ -5093,7 +5543,7 @@ window.__ModuleLoader__.load({
             vaultError.length > 0
               ? h(
                   'div',
-                  { style: S.toast, role: 'alert' },
+                  { style: S.toast, className: 'inv-toast', role: 'alert' },
                   h(Icon, { name: 'alert', size: 18, style: { color: C.danger } }),
                   h('span', { style: { flex: '1 1 auto' } }, `${t('vaultFailed')}: ${vaultError}`),
                   h('button', { type: 'button', className: 'inv-btn', style: S.toastBtn, onClick: () => setVaultError('') }, t('wsDismiss')),

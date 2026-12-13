@@ -61,16 +61,12 @@
         cache: 'no-store',
       })
 
+    // Geometry only: the field surface (translucent fill + hairline + 12px
+    // radius) is `S.field`, and `.inv-field` adds the focus ring.
     const CREDENTIAL_INPUT = {
-      boxSizing: 'border-box',
-      width: '100%',
+      ...S.field,
       padding: '8px 10px',
       fontSize: '14px',
-      borderRadius: '9px',
-      border: `1px solid ${C.hairline}`,
-      background: C.base,
-      color: C.text,
-      font: 'inherit',
     }
 
     function CredentialField({ label, value }) {
@@ -122,7 +118,7 @@
             'label',
             { key: 'name', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialName')),
-            h('input', { style: CREDENTIAL_INPUT, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
             form.name.trim().length > 0
               ? h(
                   'span',
@@ -137,7 +133,7 @@
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialKind')),
             h(
               'select',
-              { style: CREDENTIAL_INPUT, ...bind('kind') },
+              { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('kind') },
               ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind))),
             ),
           ),
@@ -145,20 +141,20 @@
             'label',
             { key: 'service', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialService')),
-            h('input', { style: CREDENTIAL_INPUT, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
           ),
           h(
             'label',
             { key: 'aliases', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialAliases')),
-            h('input', { style: CREDENTIAL_INPUT, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
           ),
           h(
             'label',
             { key: 'secret', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret')),
             h('input', {
-              style: CREDENTIAL_INPUT,
+              className: 'inv-field', style: CREDENTIAL_INPUT,
               type: 'password',
               placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
               autoComplete: 'off',
@@ -169,19 +165,19 @@
             'label',
             { key: 'username', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUsername')),
-            h('input', { style: CREDENTIAL_INPUT, ...bind('username') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('username') }),
           ),
           h(
             'label',
             { key: 'url', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUrl')),
-            h('input', { style: CREDENTIAL_INPUT, ...bind('url') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('url') }),
           ),
           h(
             'label',
             { key: 'note', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialNote')),
-            h('input', { style: CREDENTIAL_INPUT, ...bind('note') }),
+            h('input', { className: 'inv-field', style: CREDENTIAL_INPUT, ...bind('note') }),
           ),
           h(
             'div',
@@ -221,12 +217,12 @@
           h('span', { key: 'caption', style: S.sectionTitle }, t('credentialExportTitle')),
           h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialExportHint')),
           h('input', {
-            key: 'passphrase', type: 'password', style: CREDENTIAL_INPUT,
+            key: 'passphrase', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
             autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
             value: passphrase, onChange: (event) => setPassphrase(event.target.value),
           }),
           h('input', {
-            key: 'confirm', type: 'password', style: CREDENTIAL_INPUT,
+            key: 'confirm', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
             autoComplete: 'new-password', placeholder: t('credentialPassphraseConfirm'),
             value: confirmPassphrase, onChange: (event) => setConfirmPassphrase(event.target.value),
           }),
@@ -264,12 +260,13 @@
           h('span', { key: 'caption', style: S.sectionTitle }, t('credentialImportTitle')),
           h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialImportHint')),
           h('input', {
-            key: 'passphrase', type: 'password', style: CREDENTIAL_INPUT,
+            key: 'passphrase', type: 'password', className: 'inv-field', style: CREDENTIAL_INPUT,
             autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
             value: passphrase, onChange: (event) => setPassphrase(event.target.value),
           }),
           h('textarea', {
             key: 'content',
+            className: 'inv-field',
             style: { ...CREDENTIAL_INPUT, minHeight: '120px', fontFamily: 'monospace', resize: 'vertical' },
             placeholder: t('credentialImportContentPlaceholder'),
             value: content,
@@ -485,10 +482,10 @@
 
       const list =
         entries.length === 0
-          ? h('div', { className: 'inv-card', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
+          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
           : h(
               'div',
-              { className: 'inv-card', style: S.card, role: 'list' },
+              { className: 'inv-card inv-glass', style: S.card, role: 'list' },
               ...entries.map((entry, index) =>
                 h(
                   'div',
@@ -569,7 +566,7 @@
           : selected !== null
             ? h(
                 'div',
-                { className: 'inv-card', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+                { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
                 h(
                   'div',
                   { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
@@ -616,7 +613,7 @@
       const auditPanel = showAudit
         ? h(
             'div',
-            { className: 'inv-card', style: { ...S.card, padding: '6px 16px 10px' } },
+            { className: 'inv-card inv-glass', style: { ...S.card, padding: '6px 16px 10px' } },
             h('div', { style: { ...S.sectionHead, cursor: 'default', padding: '8px 0 6px' } }, h('span', { style: S.sectionTitle }, t('credentialAudit'))),
             audit.length === 0
               ? h('div', { style: S.empty }, t('credentialAuditEmpty'))

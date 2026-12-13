@@ -1,0 +1,45 @@
+{
+  "issue": 528,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-12-13T02:58:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "玻璃设计层：token + .inv-page/.inv-stage/.inv-glass 配方",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "面板外壳重构：背景层、工具栏、导航栏、滚动宿主",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "六个视图的卡片与控件换成玻璃表面",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "测试契约改写 + 反向验证",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "版本/文档/构建产物",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

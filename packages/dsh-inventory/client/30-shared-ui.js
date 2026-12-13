@@ -106,12 +106,12 @@
       let lastGroup = null
       return h(
         'nav',
-        { style: S.rail, 'aria-label': label },
+        { style: S.rail, className: 'inv-glass inv-glass-rail', 'aria-label': label },
         items.map((item) => {
           const head =
             item.groupTitle === lastGroup
               ? null
-              : h('div', { key: `g-${item.groupTitle}`, style: S.railGroup }, item.groupTitle)
+              : h('div', { key: `g-${item.groupTitle}`, className: 'inv-rail-group', style: S.railGroup }, item.groupTitle)
           lastGroup = item.groupTitle
           return [
             head,
@@ -190,7 +190,7 @@
       const dotColor = tone === 'success' ? C.success : tone === 'danger' ? C.danger : tone === 'warning' ? C.warning : null
       return h(
         'span',
-        { style: S.badge },
+        { className: 'inv-badge', style: S.badge },
         dot && dotColor !== null ? h('span', { style: { ...S.dot, background: dotColor } }) : null,
         label,
       )
@@ -200,22 +200,31 @@
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
+        // `inv-section` owns the vertical rhythm: one 16px step above the bar,
+        // one between the bar and its body pane.
+        // `flexShrink: 0` inline: the content column's children must never shrink
+        // (the "expanded everything, cannot scroll" regression, issue #33).
+        { className: 'inv-section', style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
         h(
           'button',
           {
             type: 'button',
             style: S.sectionHead,
             'aria-expanded': open ? 'true' : 'false',
-            className: 'inv-btn',
+            // `inv-btn` would give it the small-button fill; the full-width bar
+            // carries its own glass in `.inv-section-head`.
+            className: 'inv-section-head',
             onClick: onToggle,
           },
           h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
-          h('span', { style: S.sectionTitle }, title),
-          showCount === false ? null : h('span', { style: S.sectionCount }, `${count} ${t('wsItemCount')}`),
-          hint ? h('span', { style: S.sectionHint }, hint) : null,
+          h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
+          showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
+          hint ? h('span', { style: S.sectionHint, title: hint }, hint) : null,
         ),
-        open ? h('div', { style: S.card, className: 'inv-section-body inv-card' }, ...body) : null,
+        // `inv-panel`: this pane is pinned to the section header's own radius.
+        // It is a card, but it sits directly under a 12px header, so a 22px
+        // corner on both ends read as a different arc from the bar above it.
+        open ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
       )
     }
 
@@ -323,4 +332,3 @@
         h(Icon, { name: icon, size: muted ? 14 : 16 }),
       )
     }
-

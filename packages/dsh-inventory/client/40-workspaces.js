@@ -13,13 +13,13 @@
         { style: { display: 'flex', flexDirection: 'column', flexShrink: 0, paddingTop: '8px' } },
         h(
           'div',
-          { style: { ...S.sectionHead, cursor: 'default', paddingBottom: '8px' } },
+          { className: 'inv-section-head', style: { ...S.sectionHead, cursor: 'default' } },
           h('span', { style: S.sectionTitle }, t('wsWorkspaces')),
           h('span', { style: S.sectionCount }, `${workspaces.length}`),
         ),
         h(
           'div',
-          { className: 'inv-card', style: S.card, role: 'list' },
+          { className: 'inv-card inv-glass', style: S.card, role: 'list' },
           ...workspaces.map((workspace, index) => {
             const counts = workspace.counts ?? {}
             // Same set the detail page lists, so the card reads like the page's
@@ -274,7 +274,10 @@
         {
           key: `ws-skills-global-${workspace.id}`,
           type: 'button',
-          className: 'inv-seg-btn',
+          // A fold header: it is a control, so it carries the glass material
+          // like every other button, and `inv-fold-header` keeps its divider
+          // instead of the default rounded fill.
+          className: 'inv-btn inv-fold-header',
           'aria-expanded': showGlobalSkills ? 'true' : 'false',
           title: t('wsGlobalSkillsFoldHint'),
           style: { ...S.foldHeader, ...(globalSkillRows.length === 0 ? S.foldHeaderEmpty : {}) },
@@ -357,4 +360,3 @@
         ),
       )
     }
-

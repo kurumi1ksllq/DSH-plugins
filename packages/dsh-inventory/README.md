@@ -446,11 +446,107 @@ node scripts/smoke.mjs --snapshot=<snapshot.json>   # 用抓到的真实快照�
 
 ## 面板布局约定（改 UI 前先读）
 
-根节点是**唯一滚动容器**（`height: 100%` + `overflowY: auto`）。由此有三条硬约定：
+### 结构：平底 + 玻璃控件（0.16.0 起）
 
-1. 根节点的**每个直接子节点**都必须 `flexShrink: 0`（header / toolbar / chips / warn / errorBox / section）。列向 flex 默认把子元素压扁：分区一被压缩，`overflow: hidden` 会把展开的行裁掉，而且根节点 `scrollHeight` 永远等于 `clientHeight`——滚动条不出现，展开多了就再也看不到下面的内容。
-2. 行内统一 `alignItems: center`，不要用 `baseline`。徽章盒（16px 行高 + 边框 = 18px）比文字行高，基线对齐会让徽章看起来比同一行的文字高一截。
-3. 空字段不要渲染占位元素。`h('span', null, '')` 宽高都是 0，但仍然吃掉一个 `gap`，行与行之间的间距就歪了。
+```
+.inv-page          平色底（DSH 暗色 ramp，无网格 / 无渐变 / 无光斑）
+    .inv-nav         玻璃工具栏（.inv-glass.inv-glass-nav）
+    .inv-body
+        .inv-rail      玻璃导航栏（.inv-glass.inv-glass-rail）
+        .inv-scroll    唯一滚动容器 → 内容列
+            .inv-glass.inv-card  … 玻璃卡片
+```
 
-回归测试在 `test/client.test.mjs`（`panel rows stay whole and aligned once a lot is expanded`）：断言根节点子元素不收缩、全树无 `baseline`、无版本号的包行不产出空 span。
+背景**只有一层平色**，所有观感都在控件上：玻璃 = 6% 白填充 + 六层阴影（两对斜对角
+硬/软 rim、内阴影、两段外投影）+ `::before` 内圈（`blur(8px)`）+ `::after` 45° 高光
+（`blur(3px)`）。配方照 `kurumi1ksllq/desktop-stack` 的 `docs/GLASS.md` 重写，
+代码自写；**不用 `backdrop-filter`**——平底上没有东西可折，它只会多一层合成。
 
+**控件也是玻璃**：胶囊（`.inv-chip`）、导航标签（`.inv-rail-item`）、搜索框
+（`.inv-search-wrap`）、图标按钮（`.inv-ctrl`）、状态胶囊（`Badge`）各有自己的
+玻璃材质——半透明白底 + 亮边 + 内阴影 + 短投影，是小一号的同一套配方（32px 的胶囊套
+六层阴影会变成药丸，所以只留 2~4 层）。选中态（`.inv-chip-on`）与主按钮
+（`.inv-primary`）例外，它们用品牌蓝填充 + 亮边 + 光晕。
+
+**只有一套 body**：所有控件的材质来自同一条配方
+（`--inv-body-bg` + `--inv-body-shadow`：1.5px 对角主高光、反向弱高光、内圈暗边、
+短投影），胶囊 / 图标按钮 / 搜索框 / 导航标签 / 分区头（`.inv-section-head`）/
+折叠头 / 错误条 / 提示条 / 表单字段共用它，hover 与 active 只是同一条 body 的
+提亮与下压（`--inv-body-*-hover` / `-active`）。**改材质只改这几条令牌**，不要在
+单个控件上另写 `box-shadow`——那正是上一轮「分区头和别的控件不像」的根因。
+面板卡片（`.inv-glass`）是唯一例外：700px 宽用同一套 rim 会像画框，所以保留六层。
+
+**只有两档圆角**：`--inv-radius-control: 12px`（所有紧凑控件：胶囊、按钮、图标按钮、
+导航标签、搜索框、分区头、折叠头、toast、notice、表单字段、状态胶囊）与
+`--inv-radius-container: 22px`（卡片、工具栏、导航栏）。`999px` 只出现在开关的轨道
+与滑块、以及 7px 的状态点上——那两处的圆是语义，不是装饰。**圆角一律走令牌，不要
+在控件的内联样式里再写 `borderRadius`**：内联会压过令牌，上一轮就是 9/10/12/14/16/
+18/20/22 九种圆角同时存在的来源。
+**贴着控件放的面板用控件圆角**：分区内容面板（`.inv-panel`）挂在 12px 的分区头下面、
+中间只隔 4px，所以它钉在 `--inv-radius-panel`（= 控件圆角），不再跟着卡片的 22px
+走。独立卡片（统计条、列表卡、各视图卡片）仍然是 22px。
+
+> 修正（第八轮，像素实测）：整行的**分区头**不是紧凑控件——45px 高、780px 宽的条
+> 用 12px 弧，首行内缩只有 ≈5 CSS px，紧挨着 22px 的卡片看起来就是一条发丝。
+> 所以 `.inv-section-head` 与它下面挂了 4px 的 `.inv-panel` 一起用**卡片圆角 22px**
+> （令牌链 `--inv-radius-panel` → `--inv-radius-bar` → `--inv-radius-container`）。
+> 最终仍然是两档：12px 紧凑控件、22px 容器与整行条。
+
+> 再修正（第九轮，左侧面板）：导轨标签 36px 高，12px 弧占满左右边（弧高比 0.33），
+> 在 22px 的导轨里显得和外框在打架。标签改用 `--inv-radius-tab: 8px`
+> （弧高比 0.25，与 12px 胶囊一致），导轨外框保持 22px —— 标签与外框之间的
+> 落差就是「容器 / 项目」的层次，不是三种随便的圆角。
+
+> 定型（第十轮）：8px 仍然是「两种弧」，导轨标签最终与导轨**共用 22px**
+> （`--inv-radius-tab: var(--inv-radius-container)`），左侧面板里只剩一种弧。
+> 分区头回到 18px 这一档，分区内容面板跟随。最终刻度：
+> **12px 紧凑控件 / 18px 整行分区条 / 22px 容器与导轨标签 / 999px 开关与状态点**。
+
+### 纵向节奏
+
+中间内容列的块间距统一为 **16px**：标题区、工具栏行、搜索框、统计卡、分区头、
+分区内容面板、底部提示条之间都是同一个值。此前是 10 / 14 / 12 / 14 / 16 混用，
+实测间距读出来是 12、10、11、9、8 px。标题区的 `paddingTop` 是 16、`paddingBottom`
+是 0（标题与工具行的间距只算一次）；工具行自身不再带 padding。改间距只需要动这几个
+位置，`test/issue-528-liquid-glass.test.mjs` 的 rhythm 用例会把任何非 16px 的值判红。
+
+分区内部也算在内：`.inv-section` 负责「上一个块 → 分区头」的 16px，`.inv-section-body`
+负责「分区头 → 内容面板」的 16px（面板上遗留的 2px 由
+`.inv-section-body.inv-panel { margin-top: 0 }` 清掉）。实测分区头与面板之间
+曾经只有 2px，就是截图里那条缝。
+
+> 修正：16px 会让「头 + 面板」读成两张无关的卡片。一条分区现在是**一个组**：
+> 组内 **8px**（`.inv-section .inv-section-body`），组间 **16px**（`.inv-section`）。
+> 实测 `barToPane: 8`、块间距 `[16, 16, 16]`。
+
+面板是**固定黑底**（`#0b0c10`，玻璃 6% 白，文字 `#f2f4f7`），不是跟着宿主主题走：
+`.inv-page` 上重新声明了 `--dsw-alias-label-primary / -secondary / bg-base /
+bg-layer-2 / border-l2`，所以那些写内联 `C.text` / `C.secondary` 的地方也落在同一条
+暗色 ramp 上；只有强调色与状态色（`button-info-fill`、`state-*`、`static-amber-500`）
+仍取宿主 token。
+
+### 由此产生的硬约定
+
+1. **玻璃表面只能写在样式表里**（`client/20-styles.js` 的 `STYLES`）。内联 `background` /
+   `border` / `boxShadow` / `borderRadius` / `backdropFilter` 会压过伪元素与媒体查询，
+   `S.card` / `S.insetCard` 因此只留布局。`test/client.test.mjs` 的 `assertGlassCard`
+   会把「表面又写回内联」判红。
+2. **玻璃不叠玻璃**。卡片里要分块就用 `.inv-inset`（平铺填充 + 细描边），
+   否则两层阴影叠在一起，读起来发脏。
+3. **`.inv-scroll` 是唯一滚动容器**，它的每个直接子节点都要 `flexShrink: 0`
+   （分区被压扁 + `overflow: hidden` = 展开的内容被裁掉且滚动条不出现）。
+4. **玻璃盒子高度 `auto`**。上游预设是固定 `--glass-h`，内容超出会被静默裁掉，
+   所以 `::before` 用 `inset: 7px` 而不是 `calc(var(--glass-w) - 16px)`。
+5. **玻璃不写 `z-index`**（会压住宿主的下拉/toast），只写 `isolation: isolate`。
+6. **没有滤镜救场**：不用 `contrast()`、不用 `brightness()`。文字直接对平底做 WCAG
+   校验（主文字 ≥12:1、次要文字 ≥5.5:1），`test/issue-528-liquid-glass.test.mjs`
+   按比值钉住；玻璃的 6% 填充也不许发光到像实心卡片。
+7. 行内统一 `alignItems: center`，不要 `baseline`；空字段不要渲染占位元素
+    （`h('span', null, '')` 仍然吃掉一个 `gap`）。
+
+无障碍降级齐全：`prefers-contrast`（换硬边、关掉 45° 高光）、`forced-colors`
+（退化成系统色方块）、`prefers-reduced-motion`（动效归零）。
+
+回归测试：`test/client.test.mjs`（行与滚动宿主）、`test/issue-528-liquid-glass.test.mjs`
+（平底结构 / 玻璃配方 / 对比度比值 / 降级）、`test/ui-detail.test.mjs`（焦点环、状态色归属、
+减少动效、无死类名）。
