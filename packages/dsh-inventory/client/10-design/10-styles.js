@@ -1,36 +1,9 @@
-    const FONT_MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Consolas, "Cascadia Mono", Menlo, monospace'
-    // Spring-like finish: fast attack, long settle. Every transition in the
-    // panel uses this one curve so motion reads as one material (issue 499).
-    const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
-
-    const T = {
-      large: { fontSize: '28px', fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.02em', margin: 0, textWrap: 'balance' },
-      nav: { fontSize: '17px', fontWeight: 600, letterSpacing: '-0.01em' },
-      listTitle: { fontSize: '17px', fontWeight: 600, lineHeight: 1.25, letterSpacing: '-0.01em', textWrap: 'pretty' },
-      rowTitle: { fontSize: '15px', fontWeight: 500, lineHeight: 1.35, letterSpacing: '-0.003em' },
-      caption: { fontSize: '13px', lineHeight: 1.4 },
-      captionStrong: { fontSize: '13px', fontWeight: 600 },
-      badge: { fontSize: '12px', fontWeight: 500, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' },
-      stat: { fontSize: '20px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.01em' },
-      mono: { fontFamily: FONT_MONO, fontSize: '12.5px' },
-    }
-
-    /**
-     * Layout tokens only. Since issue 528 every *surface* (fill, border,
-     * shadow, radius) lives in the stylesheet under `.inv-glass` /
-     * `.inv-inset` — an inline surface would outrank the pseudo-elements and
-     * the media queries that make the glass work at all.
-     *
-     * Structure the shell builds. The page is one flat colour: the glass lives
-     * on the controls, and nothing decorates the background.
-     *
-     *   .inv-page      flat DSH surface
-     *     .inv-nav       glass toolbar
-     *     .inv-body
-     *       .inv-rail    glass navigation rail
-     *       .inv-scroll  scroll host -> content column
-     *         .inv-glass.inv-card …  glass panes
-     */
+    // ---- the style objects and the one stylesheet -----------------------------
+    //
+    // S      inline geometry (surfaces live in STYLES: an inline surface would
+    //        outrank the pseudo-elements and the media queries)
+    // STYLES the single injected stylesheet
+    // installStyles  the single injection point (the shell calls it once)
     const S = {
       root: {
         position: 'relative',

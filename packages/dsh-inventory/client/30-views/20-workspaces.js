@@ -1,3 +1,4 @@
+    // ---- view: workspaces (list + per-workspace detail) ----------------------
     /** Workspace list: one grouped card, one row per workspace. */
     function WorkspaceList({ t, data, onEnter, query, hiddenSkills, showHiddenSkills }) {
       const all = Array.isArray(data?.workspaces) ? data.workspaces : []

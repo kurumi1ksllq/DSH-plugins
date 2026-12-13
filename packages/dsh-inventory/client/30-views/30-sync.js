@@ -1,3 +1,28 @@
+    // ---- view: sync (cross-machine manifest) ---------------------------------
+    function syncStatusLabel(t, status) {
+      if (status === 'missing') return t('syncStatusMissing')
+      if (status === 'outdated') return t('syncStatusOutdated')
+      if (status === 'blocked') return t('syncStatusBlocked')
+      if (status === 'disabled') return t('syncStatusDisabled')
+      if (status === 'current') return t('syncStatusCurrent')
+      if (status === 'local-only') return t('syncStatusLocalOnly')
+      return t('syncStatusSkip')
+    }
+
+    function syncKindLabel(t, kind) {
+      if (kind === 'plugin') return t('syncKindPlugin')
+      if (kind === 'mcp') return t('syncKindMcp')
+      return t('syncKindSkill')
+    }
+
+    /** `blocked` is a warning about this host, not a failure to install. */
+    function syncTone(status) {
+      if (status === 'blocked') return 'danger'
+      if (status === 'missing' || status === 'outdated') return 'warning'
+      if (status === 'current') return 'success'
+      return null
+    }
+
     /**
      * Cross-machine sync panel.
      *

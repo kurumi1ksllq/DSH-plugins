@@ -1,11 +1,9 @@
-
-    /**
-     * Drop hidden skill names that no longer exist in the snapshot (#515).
-     *
-     * The hidden list is user-edited and persisted, so a skill deleted from disk
-     * would otherwise stay hidden forever and inflate the "show hidden N" chip.
-     * Reconciling on every snapshot load keeps the list aligned with reality.
-     */
+    // ---- shell: the panel frame ----------------------------------------------
+    //
+    // Owns the state, the four host actions, the scroll host, the rail, the
+    // persistent live hosts and the notice strip. It renders the toolbar from
+    // whatever the current view declares (20-shell/30-view-contract.js) and
+    // knows no concrete control of its own.
     function pruneHiddenSkills(prev, payload) {
       const present = new Set((payload?.skills ?? []).map((skill) => skill?.name))
       const next = prev.filter((name) => present.has(name))

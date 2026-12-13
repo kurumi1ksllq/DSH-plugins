@@ -1,3 +1,4 @@
+    // ---- view: credential vault ----------------------------------------------
     /* ------------------------ credential vault (live) ---------------------- */
 
     // The credential manager was its own sidebar entry. It belongs on the same

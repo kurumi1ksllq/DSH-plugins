@@ -20,8 +20,8 @@ import { makeReactRuntime } from './support/react-runtime.mjs'
  *     无关闭按钮），源码断言仍全绿，只有渲染断言能抓到。
  */
 
-const VAULT = readFileSync(new URL('../client/70-vault.js', import.meta.url), 'utf8')
-const APPLY = readFileSync(new URL('../client/97-apply.js', import.meta.url), 'utf8')
+const VAULT = readFileSync(new URL('../client/30-views/40-vault.js', import.meta.url), 'utf8')
+const APPLY = readFileSync(new URL('../client/30-views/70-update.js', import.meta.url), 'utf8')
 
 // ---- 渲染辅助 ----
 

@@ -1,42 +1,8 @@
-
-window.__ModuleLoader__.load({
-  id: 'dsh-inventory',
-  factory(require) {
-    const React = require('react')
-    const h = React.createElement
-
-    const NS = 'inventory'
-    const ROUTE = '/inventory/snapshot'
-    const WORKSPACE_ROUTE = '/inventory/workspace'
-    const GLOBAL_ROUTE = '/inventory/global'
-    const VAULT_ROUTE = '/inventory/vault'
-    const SYNC_ROUTE = '/inventory/sync'
-    const SYNC_CONFIG_ROUTE = '/inventory/sync/config'
-    const SYNC_PREVIEW_ROUTE = '/inventory/sync/preview'
-    const SYNC_APPLY_ROUTE = '/inventory/sync/apply'
-
-    // Skills hidden one by one from the list, by name. Shared by the overview
-    // and every workspace page, and remembered across panel opens.
-    const HIDDEN_SKILLS_KEY = 'dsh-inventory:hidden-skills'
-
-    function readHiddenSkills() {
-      try {
-        const stored = JSON.parse(window.localStorage.getItem(HIDDEN_SKILLS_KEY) ?? '[]')
-        return Array.isArray(stored) ? stored.filter((name) => typeof name === 'string') : []
-      } catch {
-        // No localStorage (test harness, private mode) or garbage stored: hide nothing.
-        return []
-      }
-    }
-
-    function writeHiddenSkills(names) {
-      try {
-        window.localStorage.setItem(HIDDEN_SKILLS_KEY, JSON.stringify(names))
-      } catch {
-        // Hiding still works for this panel even when it cannot be remembered.
-      }
-    }
-
+    // ---- locale: zh/en -------------------------------------------------------
+    //
+    // Kept in the artifact in this exact shape: "    const zh = {", keys at six
+    // spaces, en closing with "\n    }\n". test/client.test.mjs locates the
+    // dictionaries by those strings and the repo locale contract reads this file.
     const zh = {
       tab: '工具管理',
       panel: '工具管理',
@@ -706,33 +672,3 @@ window.__ModuleLoader__.load({
       credentialKindDatabase: 'Database',
       credentialKindOther: 'Other',
     }
-
-    // Tokens the theme actually defines. Fills that must read on both themes are
-    // derived from label tokens with color-mix, so they never fall back to a
-    // colour that only looks right in one theme.
-    const C = {
-      text: 'var(--dsw-alias-label-primary, #1f2328)',
-      secondary: 'var(--dsw-alias-label-secondary, #6b7280)',
-      hairline: 'var(--dsw-alias-border-l2, rgba(0,0,0,0.12))',
-      // No `card` token: since #500 the card surface is a gradient built from
-      // `text` over `base` (see S.card), so a flat card colour no longer exists.
-      base: 'var(--dsw-alias-bg-base, #fff)',
-      accent: 'var(--dsw-alias-button-info-fill, #4176e6)',
-      danger: 'var(--dsw-alias-state-error-primary, #d14343)',
-      success: 'var(--dsw-alias-state-success-primary, #1f9d55)',
-      warning: 'var(--dsw-static-amber-500, #b7791f)',
-      // A quiet fill for search fields, segmented tracks and chips. 12% of the
-      // label colour composites to a light grey on light and a raised dark grey
-      // on dark — one value, both themes.
-      fill: 'color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent)',
-      fillStrong: 'color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 20%, transparent)',
-      // Inverted pill: label colour as the fill, page colour as the text. Reads
-      // ~15:1 in light and ~13:1 in dark, and it is the only selected-state
-      // treatment that stays legible when the accent token inverts.
-      invertedFill: 'var(--dsw-alias-label-primary, #1f2328)',
-      invertedText: 'var(--dsw-alias-bg-base, #fff)',
-      // iOS systemGray for the off switch track: 3:1+ against both page colours.
-      switchOff: 'color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 72%, transparent)',
-      knob: '#fff',
-    }
-

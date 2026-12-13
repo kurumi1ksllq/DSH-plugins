@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const read = (name) => readFileSync(join(here, '..', 'client', name), 'utf8')
 
 test('both locale dictionaries label the preview error', () => {
-  const header = read('10-header.js')
+  const header = read('90-locale/10-locale.js')
   const zh = header.match(/syncPreviewError: '仓库地址无法解析'/)
   const en = header.match(/syncPreviewError: 'Repository could not be resolved'/)
   assert.ok(zh, 'zh label missing')
@@ -24,7 +24,7 @@ test('both locale dictionaries label the preview error', () => {
 })
 
 test('the preview card renders previewError', () => {
-  const sync = read('60-sync.js')
+  const sync = read('30-views/30-sync.js')
   assert.match(sync, /preview\.previewError/, 'the card must read the error the server sends')
   assert.match(sync, /syncPreviewError/, 'and label it')
 })

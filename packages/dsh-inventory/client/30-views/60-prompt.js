@@ -1,3 +1,4 @@
+    // ---- view: prompt injection ----------------------------------------------
 
     /** Prompt injection: the text every agent system prompt carries, edited live. */
     function PromptInjector(props) {

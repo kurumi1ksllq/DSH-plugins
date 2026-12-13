@@ -1,3 +1,4 @@
+    // ---- view: web-search providers ------------------------------------------
 
     /* --------------------- web search providers (live) --------------------- */
 
@@ -13,7 +14,6 @@
       enable: `${WEBSEARCH_BASE}/enable`,
       clearCooldown: `${WEBSEARCH_BASE}/clear-cooldown`,
     }
-    const PROMPT_ROUTE = '/prompt-inject/state'
 
     const PROVIDER_UNIT_KEYS = {
       credits: 'providerUnitCredits',

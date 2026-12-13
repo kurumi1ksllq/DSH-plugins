@@ -21,8 +21,8 @@ import { bootPanel, findNode, navigate, textOf } from './support/panel-boot.mjs'
  * 驱动的导出/导入表单。
  */
 
-const SYNC = readFileSync(new URL('../client/60-sync.js', import.meta.url), 'utf8')
-const VAULT = readFileSync(new URL('../client/70-vault.js', import.meta.url), 'utf8')
+const SYNC = readFileSync(new URL('../client/30-views/30-sync.js', import.meta.url), 'utf8')
+const VAULT = readFileSync(new URL('../client/30-views/40-vault.js', import.meta.url), 'utf8')
 
 test('#518 60-sync.js 不再保留 selfPublished 死代码', () => {
   assert.doesNotMatch(SYNC, /selfPublished/, 'selfPublished 计算后从未使用，必须删除变量与无意义三元')

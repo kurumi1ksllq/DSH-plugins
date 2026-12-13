@@ -25,7 +25,7 @@ import { makeReactRuntime } from './support/react-runtime.mjs'
  * 本文件即变红。
  */
 
-const PANEL = readFileSync(new URL('../client/95-panel.js', import.meta.url), 'utf8')
+const PANEL = readFileSync(new URL('../client/20-shell/20-panel.js', import.meta.url), 'utf8')
 
 /** Count how many times `h(Component,` appears at a render site. */
 function mountCount(component) {
@@ -83,7 +83,7 @@ test('#509 总览里的 live 入口改成导航，不再原地展开同一组件
 test('#509 同步面板的表单态不会被重挂载重置', () => {
   // SyncPanel 的 seed 由 ref 控制，重挂载会让 ref 归零并重新从服务端 seed。
   // 它的单一挂载点保证了不会发生，这里钉住这个前提。
-  const syncSource = readFileSync(new URL('../client/60-sync.js', import.meta.url), 'utf8')
+  const syncSource = readFileSync(new URL('../client/30-views/30-sync.js', import.meta.url), 'utf8')
   assert.match(syncSource, /const seeded = React\.useRef\(false\)/, 'SyncPanel 的表单 seed 由 ref 控制')
   assert.equal(mountCount('SyncPanel'), 1, 'SyncPanel 重挂载即重新 seed，必须只有一个挂载点')
 })

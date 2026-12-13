@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const WEBSEARCH = readFileSync(new URL('../client/80-websearch.js', import.meta.url), 'utf8')
+const WEBSEARCH = readFileSync(new URL('../client/30-views/50-providers.js', import.meta.url), 'utf8')
 
 /**
  * #510 — period-end 重置倒计时冻结。
