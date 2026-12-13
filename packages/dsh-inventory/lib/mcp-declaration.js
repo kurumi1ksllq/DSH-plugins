@@ -7,12 +7,11 @@
  * user skill root, or the vault — and the lookup order below is the order the
  * panel promises.
  */
-import { scanSkillRoots } from './scan-skills.js'
-import { readDeclaration, mcpFileOf } from './assign.js'
-import { sharedSkillRoots } from './workspaces.js'
-import { scanVault } from './vault.js'
-
-const MCP_CLIENT_MODULE = '@deepseek-ai/dsh-mcp-client'
+import { isMcpServerModule } from './shared/mcp-client.js'
+// Three other domains, three entries — never their files.
+import { scanSkillRoots } from './domains/skills.js'
+import { mcpFileOf, readDeclaration, sharedSkillRoots } from './domains/workspace.js'
+import { scanVault } from './domains/vault.js'
 
 /** Registered workspaces — the only directories the write routes may touch. */
 export function registeredWorkspaces(ctx) {
@@ -56,7 +55,7 @@ export function installedMcp(ctx, name) {
   if (loader !== undefined && typeof loader.entries === 'function') {
     for (const entry of loader.entries()) {
       const options = entry.options ?? {}
-      if (options.name !== MCP_CLIENT_MODULE) continue
+      if (!isMcpServerModule(options.name)) continue
       const config = options.config ?? {}
       if (config.serverName !== name) continue
       const declaration = declarationFromConfig(config)

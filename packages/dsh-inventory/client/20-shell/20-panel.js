@@ -56,7 +56,13 @@
       // does not re-render the panel.
       const [scrolled, setScrolled] = React.useState(false)
 
+      // C2 (#531 t9): the refresh icon is never disabled, so two loads can be in
+      // flight; without a sequence number the OLDER response lands last and puts
+      // the previous snapshot back on screen (a write followed by a manual
+      // refresh looked like the write had failed). Only the newest load commits.
+      const loadSeq = React.useRef(0)
       const load = React.useCallback(async (force) => {
+        const mine = ++loadSeq.current
         setStatus('loading')
         setMessage('')
         try {
@@ -67,11 +73,13 @@
           })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const payload = await response.json()
+          if (mine !== loadSeq.current) return
           setData(payload)
           // Align the hidden list with the snapshot before it is displayed (#515).
           setHiddenSkills((prev) => pruneHiddenSkills(prev, payload))
           setStatus('ready')
         } catch (error) {
+          if (mine !== loadSeq.current) return
           setMessage(error && error.message ? error.message : String(error))
           setStatus('error')
         }
@@ -205,7 +213,9 @@
         [load, t],
       )
 
-      React.useEffect(() => installStyles(), [])
+      // The stylesheet is installed by boot (99-boot/10-apply.js): apply() runs
+      // before this component mounts and installStyles() is idempotent, so a
+      // second effect here only ever received the no-op cleanup (review C13.4).
       React.useEffect(() => {
         load(false)
       }, [load])
@@ -266,7 +276,11 @@
           navNode,
           h(
             'div',
-            { style: S.body, className: 'inv-body' },
+            // H-01: this is a LAYOUT row, and it used to carry the class name
+            // of the control material (.inv-body), so the content column picked
+            // up a raised fill that pushed .inv-link / rail / badge under 4.5:1.
+            // Layout and material are different namespaces.
+            { style: S.body, className: 'inv-frame' },
             navRailFor(rails),
             h(
               'div',
@@ -375,7 +389,6 @@
       const totals = snapshotTotals(data)
       const workspaceList = Array.isArray(data?.workspaces) ? data.workspaces : []
       const activeWorkspace = workspaceList.find((workspace) => workspace.id === currentWorkspace) ?? null
-      const showList = view === 'workspaces' || (view === 'workspace' && activeWorkspace === null)
       const openWorkspace = (id) => {
         setCurrentWorkspace(id)
         setWsQuery('')
@@ -405,19 +418,15 @@
           toggleItem,
           detailOpen,
           toggleDetail,
+          // C12: only what a view actually reads. The blocked flags are derived
+          // by the one view that uses them (the overview), so there is no second
+          // copy here that could disagree.
           globalBusy,
-          globalBlocked: globalBusy.length > 0,
-          globalNotice,
-          setGlobalNotice,
           vaultBusy,
-          vaultBlocked: vaultBusy.length > 0,
           wsBusy,
           status,
-          workspaceList,
           activeWorkspace,
-          showList,
           openWorkspace,
-          scrolled,
         },
       }
       const current = viewOf(view)
@@ -470,8 +479,24 @@
         persistentHost('sync', view === 'sync', h(SyncPanel, { key: 'sync-panel', t, ui, onReloadSnapshot: () => load(true) })),
       ]
 
+      // C1 (#531 t9): the skeleton and the first-load error bar only cover the
+      // data === null states, so a failed REFRESH stopped the spinner and said
+      // nothing — `message` had no reader at all. The panel keeps the data it
+      // already has and says so, with the one action that helps.
+      const refreshFailed =
+        status === 'error' && data !== null
+          ? h(Notice, {
+              key: 'refresh-error',
+              t,
+              tone: 'danger',
+              text: t('refreshFailed') + (message ? ' (' + message + ')' : ''),
+              dismiss: { label: t('retry'), kind: 'primary', onClick: () => load(true) },
+            })
+          : null
+
       // One Notice per status, four instances of the same primitive (D10).
       const notices = [
+        refreshFailed,
         wsError.length > 0
           ? h(Notice, {
               key: 'ws-error',

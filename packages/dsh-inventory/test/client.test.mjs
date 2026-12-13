@@ -1020,9 +1020,23 @@ test('a skill hidden on the overview is hidden on the workspace page too', async
   hide.props.onClick({ stopPropagation() {} })
   assert.equal(detailRow('proj-skill'), null, 'the hidden skill is still listed on the detail page')
 
-  // Same hidden set: the overview chip counts it too.
+  // Same hidden set: the DETAIL page's skills section counts it too, because the
+  // reveal chip belongs to the skills section and not to a page toolbar (#531 t5,
+  // D1: 显示已隐藏 only exists on a skill surface).
+  assert.ok(
+    findNode(panel.tree(), (node) => node.type === 'button' && textOf(node) === '显示已隐藏 1'),
+    'the hidden set is not shared with the workspace detail page',
+  )
+
+  // …and the workspace LIST carries no such chip: it lists no skills, so a
+  // reveal chip there would filter nothing. This is the assertion the old test
+  // had backwards (it demanded the chip on the list, which WAS the defect).
   findNode(panel.tree(), (node) => node.type === 'button' && textOf(node).includes('工作区列表')).props.onClick()
-  assert.ok(findNode(panel.tree(), (node) => node.type === 'button' && textOf(node) === '显示已隐藏 1'), 'the hidden set is not shared with the overview')
+  assert.equal(
+    findNode(panel.tree(), (node) => node.type === 'button' && textOf(node) === '显示已隐藏 1'),
+    null,
+    'the workspace list must not carry a skills chip',
+  )
 })
 
 test('runtime-registered skills are never listed or counted', async () => {
@@ -1966,13 +1980,9 @@ test('the dictionary carries no keys the panel never reads', async () => {
 
   // A handful of keys predate the Tools page and are tracked separately; this
   // list may only shrink. Adding a NEW unused key fails the test.
-  const KNOWN_DEAD = new Set([
-    'tab', 'counts', 'declaresBundle', 'enabled', 'runtimeSnap', 'config', 'noConfig',
-    'noSkillRefs', 'clickExpand', 'clickCollapse', 'wsCount', 'wsDeclaredCount',
-    'wsEnabledCount', 'globalToggling', 'toggleSuccess', 'syncSaveFailed', 'syncLoading',
-    'syncManifestMeta', 'syncGeneratedAt', 'syncViaRaw', 'syncViaApi', 'syncViaGit',
-    'syncSelectable', 'syncInstallFailed', 'syncPublishFailed',
-  ])
+  // #531 t9 (review C11): the 24 historical dead keys were deleted, so the
+  // whitelist is empty. It may only ever shrink from here.
+  const KNOWN_DEAD = new Set([])
   const newDead = dead.filter((key) => !KNOWN_DEAD.has(key))
   assert.deepEqual(newDead, [], `new dictionary keys nobody reads: ${newDead.join(', ')}`)
 })
@@ -2465,7 +2475,7 @@ test('sync panel renders liquid glass panels with functional elements intact', a
   // The diff card renders with its title. Whether individual diff rows appear
   // depends on the async /inventory/sync fetch resolving in the test runtime;
   // the diff card itself (title + empty/populated state) is always rendered.
-  assert.match(textOf(current), /跨机同步/, 'diff card title must render')
+  assert.match(textOf(current), /清单差异/, 'diff card title must render (its own title, not the page title)')
 
   // The actions card still renders its buttons.
   assert.match(textOf(current), /保存配置/, 'save button must render')
@@ -2536,4 +2546,3 @@ test('inset blocks inside a glass card drop the glass traits', async () => {
     }
   }
 })
-

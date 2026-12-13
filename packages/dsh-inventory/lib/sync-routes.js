@@ -10,13 +10,15 @@
  * forced rebuild, because what it writes to the repository is a durable claim
  * about this machine and has to reflect the disk at that moment.
  */
+import { join } from 'node:path'
+
+import { invalidateSnapshot } from './shared/snapshot-cache.js'
 import { invalidateRemoteCache, syncApply, syncConfigure, syncPreview, syncPublish, syncStatus } from './sync-service.js'
 import { readState, publicState } from './sync-state.js'
-import { vaultDir } from './vault.js'
-import { getSnapshot, invalidateSnapshot } from './snapshot-service.js'
+import { getSnapshot } from './domains/snapshot.js'
+import { vaultDir } from './domains/vault.js'
 import { resolveProfileDir } from './host-env.js'
 import { dshHome } from './dsh-home.js'
-import { join } from 'node:path'
 import { methodNotAllowed, methodOf, queryOf, readJsonBody } from './http-routes.js'
 import { isForbiddenOrigin } from './http-guard.js'
 
@@ -114,7 +116,6 @@ export async function handleSyncApply(ctx, req) {
   }
   return { status: result.ok === true ? 200 : 400, payload: result }
 }
-
 
 
 

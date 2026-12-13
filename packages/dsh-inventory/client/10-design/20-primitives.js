@@ -72,35 +72,69 @@
       )
     }
 
-    function Section({ t, title, hint, count, open, onToggle, showCount = true, children }) {
+    /**
+     * A section: a head band and (for `variant: 'fold'`) its pane.
+     *
+     *   tools    the section's OWN controls — chips that filter exactly this list
+     *            (D1: 显示官方条目 lives in the packages section, 显示已隐藏 in the
+     *            skills section). They are rendered next to the bar, so they exist
+     *            whether the body is open or folded: a filter you cannot reach
+     *            while the list is collapsed is a filter that does not exist.
+     *   variant  'fold' (default) a collapsible group; 'link' the same band as a
+     *            navigation row (the overview's three live-settings entries, D3),
+     *            so the panel no longer has a third, hand-built header shape.
+     */
+    function Section({ t, title, hint, count, open, onToggle, showCount = true, tools, notice, variant = 'fold', children }) {
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      // Nulls are dropped so a view can declare "this tool only when it applies"
+      // without leaving an empty tools row behind.
+      const items = (tools === undefined || tools === null ? [] : Array.isArray(tools) ? tools : [tools]).filter(
+        (item) => item !== null && item !== undefined && item !== false,
+      )
+      const isLink = variant === 'link'
+      const bar = h(
+        'button',
+        {
+          type: 'button',
+          // The bar itself carries no separator: S.sectionHeadRow does (see
+          // 10-styles.js), so the bar and its tools share one vertical origin.
+          style: S.sectionBar,
+          // H-05: a control is named by what it is, not by the explanatory
+          // sentence beside it (that sentence repeated the target view's own
+          // description, so a screen reader read it twice).
+          'aria-label': title,
+          'aria-expanded': isLink ? undefined : open ? 'true' : 'false',
+          // `inv-btn` would give it the small-button fill; the full-width bar
+          // carries its own glass in `.inv-section-head`.
+          className: 'inv-section-head',
+          onClick: onToggle,
+        },
+        isLink ? null : h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
+        h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
+        showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
+        hint ? h('span', { style: S.sectionHint, title: hint, 'aria-hidden': 'true' }, hint) : null,
+        // A link row's chevron points at the page it opens, and sits last so the
+        // hint keeps the right edge it has in a fold bar.
+        isLink ? h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }) : null,
+      )
       return h(
         'div',
-        // `inv-section` owns the vertical rhythm: one 16px step above the bar,
-        // one between the bar and its body pane.
+        // `inv-section` owns the vertical rhythm: one 16px step above the head
+        // band, one between the band and its body pane.
         // `flexShrink: 0` inline: the content column's children must never shrink
         // (the "expanded everything, cannot scroll" regression, issue #33).
         { className: 'inv-section', style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
-        h(
-          'button',
-          {
-            type: 'button',
-            style: S.sectionHead,
-            'aria-expanded': open ? 'true' : 'false',
-            // `inv-btn` would give it the small-button fill; the full-width bar
-            // carries its own glass in `.inv-section-head`.
-            className: 'inv-section-head',
-            onClick: onToggle,
-          },
-          h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
-          h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
-          showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
-          hint ? h('span', { style: S.sectionHint, title: hint }, hint) : null,
-        ),
+        h('div', { style: S.sectionHeadRow }, bar, items.length === 0 ? null : h('div', { style: S.sectionTools }, ...items)),
+        // The section's status block sits on the HEAD band, not inside the pane:
+        // a warning about this section must not disappear because the list
+        // happens to be folded (D4 — a skill reference can be missing while the
+        // skills section is closed). One rhythm step above, the same 16px the
+        // pane uses, so the band, the notice and the pane are one column.
+        notice === undefined || notice === null ? null : h('div', { style: S.sectionNotice }, notice),
         // `inv-panel`: this pane is pinned to the section header's own radius.
         // It is a card, but it sits directly under a 12px header, so a 22px
         // corner on both ends read as a different arc from the bar above it.
-        open ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
+        open === true && isLink !== true ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
       )
     }
     /**
@@ -248,18 +282,21 @@
      * wrap. Search and stats render under the row, in the page column.
      */
     function Toolbar({ model }) {
-      const actions = model?.actions ?? []
-      const left = actions.filter((action) => action.kind !== 'stamp')
-      const right = actions.filter((action) => action.kind === 'stamp')
-      const control = (action) => {
-        if (action.kind === 'chip') return h(Chip, { key: action.id, ...action })
-        if (action.kind === 'stamp') {
-          return h('span', { key: action.id, 'data-action': action.id, style: S.stamp }, action.label)
-        }
-        return null
-      }
+      // The row is STATUS only. A chip belongs to the section it filters (the
+      // view renders it there), an icon belongs to the nav bar; neither is the
+      // page toolbar's business. The old left group had no producer at all once
+      // the last page-level chip moved into its section (review M-04).
+      const stamps = (model?.actions ?? []).filter((action) => action.kind === 'stamp')
       return [
-        h('div', { key: 'toolbar', 'data-toolbar': 'controls', style: S.toolbar }, h('div', { style: S.toolbarGroup }, ...left.map(control)), h('div', { style: S.toolbarEnd }, ...right.map(control))),
+        h(
+          'div',
+          { key: 'toolbar', 'data-toolbar': 'controls', style: S.toolbar },
+          h(
+            'div',
+            { style: S.toolbarEnd },
+            ...stamps.map((action) => h('span', { key: action.id, 'data-action': action.id, style: S.stamp }, action.label)),
+          ),
+        ),
         model?.search ? SearchField(model.search) : null,
         model?.stats ?? null,
       ]
@@ -304,6 +341,7 @@
      *  · past `limit` entries the rest folds behind "还有 N 条" (warningsMore)
      *    and can be re-folded (warningsCollapse) — the old warning block simply
      *    stopped at eight and said nothing;
+     *  · `itemIcon` puts a glyph in front of EVERY entry (one line = icon + text);
      *  · `variant: 'toast'` is the floating bar (role alert), otherwise it is an
      *    inline notice (role status);
      *  · `dismiss` is `{ label, onClick }`; without it there is no close button.
@@ -311,7 +349,7 @@
      * Same material and same padding as every other block (S.notice /
      * S.toast + `.inv-notice` / `.inv-toast`); tone only retints the fill.
      */
-    function Notice({ t, tone = 'info', variant = 'notice', title, text, items, limit = 6, dismiss, icon = true, iconName = 'alert', children }) {
+    function Notice({ t, tone = 'info', variant = 'notice', title, text, items, limit = 6, dismiss, icon = true, itemIcon = false, iconName = 'alert', role, children }) {
       const list = Array.isArray(items) ? items.filter((item) => item !== null && item !== undefined && String(item).length > 0) : []
       const [expanded, setExpanded] = React.useState(false)
       const overflowing = list.length > limit
@@ -324,7 +362,9 @@
         'div',
         {
           className: isToast ? 'inv-toast' : 'inv-notice',
-          role: isDanger ? 'alert' : 'status',
+          // Default follows the tone; a caller that knows better (a failed
+          // BACKGROUND read is not an alarm the user triggered) passes its own.
+          role: role !== undefined ? role : isDanger ? 'alert' : 'status',
           'data-tone': tone,
           'data-variant': variant,
           style: isToast ? { ...S.toast, ...(dismiss ? {} : { alignItems: 'flex-start' }) } : { ...S.notice, alignSelf: 'stretch' },
@@ -333,14 +373,21 @@
         h(
           'div',
           { style: S.noticeBody },
-          title ? h('strong', { style: S.noticeTitle }, title) : null,
+          title ? h('strong', { style: itemIcon ? S.noticeTitleIndented : S.noticeTitle }, title) : null,
           text ? h('span', { style: S.noticeItem }, text) : null,
           shown.length === 0
             ? children ?? null
             : h(
                 'ul',
                 { style: S.noticeList },
-                ...shown.map((item, index) => h('li', { key: `n-${index}`, style: S.noticeItem }, String(item))),
+                ...shown.map((item, index) =>
+                  h(
+                    'li',
+                    { key: `n-${index}`, style: itemIcon ? S.noticeRow : S.noticeItem },
+                    itemIcon ? h(Icon, { name: iconName, size: 14, style: { color: toneColor, marginTop: '1px' } }) : null,
+                    itemIcon ? h('span', { style: S.noticeText }, String(item)) : String(item),
+                  ),
+                ),
               ),
           overflowing
             ? h(
@@ -375,42 +422,209 @@
     }
 
     /**
+     * Warnings — the host's warning list as one Notice (D4), or nothing.
+     *
+     * `limit: 8` folds the rest behind "还有 N 条" instead of silently dropping
+     * them (the old block stopped at eight and said nothing), and `itemIcon`
+     * gives every entry its own glyph so one long message reads as icon + text
+     * and wraps at any width. The material, the radius and the type ramp are the
+     * Notice's own: this is a call site, not a second implementation.
+     */
+    function Warnings({ t, warnings, limit = 8 }) {
+      const items = (warnings ?? []).map((warning) => warning?.message ?? warning?.code).filter(Boolean)
+      if (items.length === 0) return null
+      return h(Notice, { t, tone: 'warning', title: t('warnings'), icon: false, itemIcon: true, items, limit })
+    }
+
+    /**
      * ListRow — the slot contract for a row that ends in controls (D7).
      *
      *   leading   chevron / icon column
      *   main      title + secondary lines
      *   meta      badges; this is the ONLY slot allowed to wrap
-     *   trailing  switch / buttons; never wraps, always in reading order
+     *   trailing  inline buttons, then the switch, then the busy spinner
+     *   detail    the pane a row expands into (optional)
      *
-     * The order is fixed here so ten rows cannot drift into three different
-     * orders again. Views that have not migrated keep their own markup; this is
-     * the shape they migrate to.
+     * The order is fixed HERE so ten rows cannot drift into three different
+     * orders again: `trailing` is handed over already ordered, and every slot is
+     * rendered in the order above.
+     *
+     * Without `detail` the row is FLAT — the slots are direct children of the row
+     * element (44px minimum, hairline, wrapping). That is deliberate: a switch
+     * must stay a direct child of its row, both because the row is the tap target
+     * and because "this switch belongs to this row" has to be readable from the
+     * markup. Rows that expand get one extra level: head row + pane.
      */
-    function ListRow({ leading, main, meta, trailing, style, className, onClick, rowKey, last, ...rest }) {
-      const body = h(
+    function ListRow({ leading, main, meta, trailing, detail, style, mainStyle, className, onClick, rowKey, last, expanded, ...rest }) {
+      const slots = [
+        leading ?? null,
+        h('div', { key: 'main', style: { ...S.rowMain, ...mainStyle } }, ...(Array.isArray(main) ? main : [main])),
+        meta === undefined || meta === null ? null : h('div', { key: 'meta', style: S.subRow }, ...(Array.isArray(meta) ? meta : [meta])),
+        // `trailing` is spread, not nested: the controls stay DIRECT children of
+        // the row, so "the switch of this row" is answerable from the markup.
+        ...(trailing === undefined || trailing === null ? [] : Array.isArray(trailing) ? trailing : [trailing]),
+      ]
+      const interactive =
+        onClick === undefined
+          ? {}
+          : { role: 'button', tabIndex: 0, 'data-interactive': 'true', onClick, onKeyDown: activate(onClick) }
+      // The DOM shape is decided by "does this row expand?", NOT by whether it is
+      // expanded right now: a row that starts flat and grows a wrapper when it
+      // opens moves its own first line (the 首行跳位 D3 reports).
+      if (expanded === undefined) {
+        return h(
+          'div',
+          {
+            ...rest,
+            key: rowKey,
+            className: onClick === undefined ? className : className === undefined ? 'inv-row' : `inv-row ${className}`,
+            ...interactive,
+            'aria-expanded': expanded,
+            style: { ...S.row, ...(last === true ? S.rowLast : {}), flexWrap: 'wrap', gap: space(SPACE.md), ...style },
+          },
+          ...slots,
+        )
+      }
+      return h(
         'div',
-        {
-          ...rest,
-          key: rowKey,
-          className,
-          style: { ...S.row, ...(last === true ? S.rowLast : {}), flexDirection: 'column', alignItems: 'stretch', gap: space(SPACE.xs), ...style },
-        },
+        { ...rest, key: rowKey, className, style: { ...S.row, ...(last === true ? S.rowLast : {}), flexDirection: 'column', alignItems: 'stretch', gap: space(SPACE.sm), ...style } },
         h(
           'div',
           {
-            role: onClick === undefined ? undefined : 'button',
-            tabIndex: onClick === undefined ? undefined : 0,
+            ...interactive,
             className: onClick === undefined ? undefined : 'inv-row',
-            'data-interactive': onClick === undefined ? undefined : 'true',
-            style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: space(SPACE.md), cursor: onClick === undefined ? 'default' : 'pointer', minWidth: 0 },
-            onClick,
-            onKeyDown: onClick === undefined ? undefined : activate(onClick),
+            'aria-expanded': expanded,
+            style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: space(SPACE.md), minWidth: 0, cursor: onClick === undefined ? 'default' : 'pointer' },
           },
-          leading ?? null,
-          h('div', { style: S.rowMain }, ...(Array.isArray(main) ? main : [main])),
-          meta === undefined || meta === null ? null : h('div', { style: S.subRow }, meta),
-          trailing ?? null,
+          ...slots,
         ),
+        detail,
       )
-      return body
+    }
+
+    // ---- the form kit --------------------------------------------------------
+    //
+    // One definition per control the configuration views need:
+    //
+    //   Field      a label, its control and an optional hint, as one column
+    //   Input      the single-line field (`secret` is a type, not a control)
+    //   TextArea   the multi-line editor (prompt text, imported envelope)
+    //   Select     the single-choice field (transport mode, credential kind)
+    //   Hint       the caption line that explains a control or a block
+    //   ValueRow   a read-only label/value line inside a detail pane
+    //   Button     primary / secondary / danger — one geometry per kind
+    //
+    // Before #531 t6 each of the five views built its own `<label style={{display:
+    // 'flex', flexDirection:'column', gap:'4px'}}>`, its own input geometry and its
+    // own button cluster: three field heights (34/32/36), two radii, a delete that
+    // was a chip in one view and a link in another. The surface itself
+    // (`.inv-field`) and the geometry (S.field) were already single-source; what
+    // was missing was the composition, so that is all this is.
+
+    /** A labelled control, one column: label, control, hint. */
+    function Field({ label, hint, style, children, ...rest }) {
+      const control = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      return h(
+        'label',
+        { ...rest, style: { display: 'flex', flexDirection: 'column', gap: space(SPACE.xs), minWidth: 0, ...style } },
+        label === undefined || label === null ? null : h('span', { style: S.fieldLabel }, label),
+        ...control,
+        hint === undefined || hint === null ? null : h('span', { style: S.hint }, hint),
+      )
+    }
+
+    /** The single-line field. `secret` renders the password input. */
+    function Input({ secret, type, className, style, ...rest }) {
+      return h('input', {
+        ...rest,
+        type: secret === true ? 'password' : type === undefined ? 'text' : type,
+        className: className === undefined ? 'inv-field' : `inv-field ${className}`,
+        style: { ...S.field, ...style },
+      })
+    }
+
+    /** The multi-line editor: the field's surface, no fixed height. */
+    function TextArea({ mono, minHeight = '120px', className, style, ...rest }) {
+      return h('textarea', {
+        ...rest,
+        className: className === undefined ? 'inv-field inv-textarea' : `inv-field inv-textarea ${className}`,
+        style: {
+          ...S.field,
+          height: 'auto',
+          minHeight,
+          margin: 0,
+          resize: 'vertical',
+          padding: `${space(SPACE.sm)} ${space(SPACE.md)}`,
+          lineHeight: 1.6,
+          ...(mono === true ? { fontFamily: FONT_MONO, fontSize: '12.5px' } : {}),
+          ...style,
+        },
+      })
+    }
+
+    /** The single-choice field. Its options are the caller's markup. */
+    function Select({ className, style, children, ...rest }) {
+      const options = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      return h('select', { ...rest, className: className === undefined ? 'inv-field' : `inv-field ${className}`, style: { ...S.field, ...style } }, ...options)
+    }
+
+    /** The caption line under a control, or above a block it explains. */
+    function Hint({ tone, style, children }) {
+      const tint = tone === 'danger' ? C.danger : tone === 'success' ? C.success : tone === 'warning' ? C.warning : null
+      return h('span', { style: { ...S.hint, ...(tint === null ? {} : { color: tint }), ...style } }, ...(Array.isArray(children) ? children : [children]))
+    }
+
+    /**
+     * A read-only label/value line (credential detail, provider detail).
+     *
+     * The label column is a fixed 88px so two detail panes line up; the value
+     * wraps instead of pushing the label around.
+     */
+    function ValueRow({ label, children }) {
+      const value = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      return h(
+        'div',
+        { style: { display: 'flex', alignItems: 'baseline', gap: space(SPACE.md), minWidth: 0 } },
+        h('span', { style: { ...S.fieldLabel, flex: '0 0 88px' } }, label),
+        h('span', { style: { ...S.hint, color: C.text, flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' } }, ...value),
+      )
+    }
+
+    /**
+     * A button. Three kinds, three geometries — and no view builds its own:
+     *
+     *   primary     the one filled action on a form (save, install)
+     *   secondary   everything else, in the panel's compact chip shape
+     *   danger      destructive (delete a credential, rotate the vault key). The
+     *               colour is `data-tone`: a control class is CSS-owned, so an
+     *               inline colour would outrank the hover rule underneath it.
+     *
+     * `disabled` dims and blocks; it does NOT drop the handler, because several
+     * call sites re-check their own state when invoked (and the tests drive those
+     * handlers directly).
+     */
+    function Button({ kind = 'secondary', label, disabled, onClick, type = 'button', icon, title, style, ...rest }) {
+      const isDisabled = disabled === true
+      const isPrimary = kind === 'primary'
+      const isDanger = kind === 'danger'
+      const geometry = isPrimary
+        ? { ...S.primary, ...(isDisabled ? { opacity: 0.5, cursor: 'default' } : {}) }
+        : isDanger
+          ? { ...S.linkBtn, ...(isDisabled ? S.linkBtnDisabled : {}) }
+          : { ...S.chip, ...(isDisabled ? { opacity: 0.5, cursor: 'default' } : {}) }
+      return h(
+        'button',
+        {
+          ...rest,
+          type,
+          className: isPrimary ? 'inv-primary' : isDanger ? 'inv-btn inv-link' : 'inv-btn inv-chip',
+          'data-tone': isDanger ? 'danger' : undefined,
+          disabled: isDisabled,
+          title: title ?? label,
+          style: { ...geometry, ...style },
+          onClick,
+        },
+        icon === undefined || icon === null ? null : h(Icon, { name: icon, size: 16 }),
+        label,
+      )
     }

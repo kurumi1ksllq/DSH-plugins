@@ -154,8 +154,8 @@ test('#508 发布失败时面板显示服务端 error 详情，而不是只剩 H
   await publish.props.onClick()
   const after = tree()
 
-  const alert = findNode(after, (node) => node.props?.role === 'alert')
-  assert.ok(alert, '失败后必须出现 alert')
+  const alert = findNode(after, (node) => node.props?.role === 'alert' && /磁盘满/.test(textOf(node)))
+  assert.ok(alert, '失败后必须出现带原因的 alert')
   assert.match(textOf(alert), /磁盘满/, '服务端 error 详情必须透出，而不是被 HTTP 状态顶掉')
 })
 
@@ -176,8 +176,8 @@ test('#508 results[] 形式的失败逐项透出', async () => {
   const sync = await openSync(tree)
   await publishButton(sync).props.onClick()
 
-  const alert = findNode(tree(), (node) => node.props?.role === 'alert')
-  assert.ok(alert, '失败后必须出现 alert')
+  const alert = findNode(tree(), (node) => node.props?.role === 'alert' && /dsh-b/.test(textOf(node)))
+  assert.ok(alert, '失败后必须出现带失败项名字的 alert')
   assert.match(textOf(alert), /dsh-b/, '失败项的名字要出现')
   assert.match(textOf(alert), /网络不可达/, '失败项的 error 要出现')
 })
@@ -189,8 +189,8 @@ test('#508 非 JSON 响应体回落到 HTTP 状态，不静默', async () => {
   const sync = await openSync(tree)
   await publishButton(sync).props.onClick()
 
-  const alert = findNode(tree(), (node) => node.props?.role === 'alert')
-  assert.ok(alert, '非 JSON 失败也要有 alert')
+  const alert = findNode(tree(), (node) => node.props?.role === 'alert' && /502/.test(textOf(node)))
+  assert.ok(alert, '非 JSON 失败也要有带状态码的 alert')
   assert.match(textOf(alert), /502/, '没有 JSON 详情时回落到 HTTP 状态码')
 })
 

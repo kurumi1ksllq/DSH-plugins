@@ -1,80 +1,115 @@
     // ---- view: workspaces (list + per-workspace detail) ----------------------
-    /** Workspace list: one grouped card, one row per workspace. */
-    function WorkspaceList({ t, data, onEnter, query, hiddenSkills, showHiddenSkills, ui }) {
+    //
+    // Two view ids share this module: the workspace LIST and one workspace's
+    // DETAIL. Both are pure props components; the shell owns the state
+    // (currentWorkspace, wsQuery, detailOpen) and hands it over, which is why the
+    // detail page keeps its fold state when you leave and come back. Entering a
+    // workspace clears the LIST query on purpose: the detail's search filters MCP
+    // servers and skills, so carrying a workspace-name fragment over would filter
+    // a list it was never meant for.
+    //
+    // The hidden-skills chip is declared HERE, by the detail's skills section,
+    // and NOT by either page toolbar (#531 t5, D1): the workspace list does not
+    // list skill rows, so a reveal chip there would reveal nothing. Hiding is a
+    // shared display choice, and both pages exclude hidden names from the set
+    // they count (D12), so "已开启 X/N" on the card describes exactly the rows the
+    // detail page draws.
+
+    /**
+     * The one "how many skills of this workspace are on" computation, shared by
+     * the card and the detail page (they used to derive it separately and could
+     * disagree). A hidden name is out of the set on both pages, because the
+     * detail page does not draw its row either — the two numbers have to describe
+     * the same list.
+     */
+    function workspaceSkillSummary(installedSkills, workspace, hiddenSkills) {
+      const hidden = Array.isArray(hiddenSkills) ? hiddenSkills : []
+      const visible = workspaceSkillSet(installedSkills, workspace).filter((skill) => !hidden.includes(skill.name))
+      return { visible, enabled: visible.filter(workspaceSkillEnabled).length }
+    }
+
+    /** The empty line a workspace list can end at, with its REASON (D12). */
+    function workspaceEmpty(t, reason, none) {
+      return h(EmptyState, { t, reason, none })
+    }
+
+    /** Workspace list: one head band, one grouped card, one row per workspace. */
+    function WorkspaceList({ t, data, onEnter, query, hiddenSkills, ui }) {
       // Design layer through props (#531): a view module never reads the ambient
       // token objects, so its layout dependency is visible in its signature.
-      const { S, T } = ui ?? UI
+      const { S, T } = ui
       const all = Array.isArray(data?.workspaces) ? data.workspaces : []
       const installed = Array.isArray(data?.skills) ? data.skills : []
       const hidden = Array.isArray(hiddenSkills) ? hiddenSkills : []
       const q = typeof query === 'string' ? query.trim().toLowerCase() : ''
       const workspaces = all.filter((workspace) => q.length === 0 || `${workspace.title} ${workspace.path}`.toLowerCase().includes(q))
-      if (data?.workspaceRegistryAvailable === false) return h('div', { style: S.empty }, t('wsUnavailable'))
-      if (all.length === 0) return h('div', { style: S.empty }, t('wsNoWorkspaces'))
-      if (workspaces.length === 0) return h('div', { style: S.empty }, t('emptySearch'))
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', flexShrink: 0, paddingTop: '8px' } },
+      const head = (count) =>
         h(
           'div',
-          { className: 'inv-section-head', style: { ...S.sectionHead, cursor: 'default' } },
-          h('span', { style: S.sectionTitle }, t('wsWorkspaces')),
-          h('span', { style: S.sectionCount }, `${workspaces.length}`),
-        ),
-        h(
-          'div',
-          { className: 'inv-card inv-glass', style: S.card, role: 'list' },
-          ...workspaces.map((workspace, index) => {
-            const counts = workspace.counts ?? {}
-            // Same set the detail page lists, so the card reads like the page's
-            // "已开启 X/N": how many of this workspace's skills are on, out of all.
-            const skillSet = workspaceSkillSet(installed, workspace).filter((skill) => showHiddenSkills === true || !hidden.includes(skill.name))
-            const onCount = skillSet.filter(workspaceSkillEnabled).length
-            const meta = [`MCP ${counts.declared ?? 0}`, `${t('skills')} ${onCount}/${skillSet.length}`].join(' · ')
-            const open = () => onEnter(workspace.id)
-            return h(
+          { style: S.sectionHeadRow },
+          h(
+            'div',
+            // A static band, not a control: it carries the bar's material but it
+            // does not fold and it is not clickable, so it stays a div.
+            { className: 'inv-section-head', style: { ...S.sectionBar, cursor: 'default' } },
+            h('span', { style: S.sectionTitle }, t('wsWorkspaces')),
+            h('span', { style: S.sectionCount }, `${count}`),
+          ),
+        )
+      const pane = (children) =>
+        h('div', { className: 'inv-section-body inv-card inv-glass inv-panel', style: S.card, role: 'list' }, ...children)
+      // The registry's own warnings belong to the page that renders the registry
+      // (D4: a warning sits with the list it is about).
+      const registryWarnings = warningsFor(data?.warnings, 'workspaces')
+      const column = (...blocks) => h('div', { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } }, ...blocks.filter((block) => block !== null && block !== undefined))
+      const pageNotice = registryWarnings.length === 0 ? null : h(Warnings, { t, warnings: registryWarnings })
+      if (data?.workspaceRegistryAvailable === false) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsUnavailable'))]))
+      if (all.length === 0) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsNoWorkspaces'))]))
+      if (workspaces.length === 0) return column(pageNotice, pane([workspaceEmpty(t, 'search')]))
+
+      const rows = workspaces.map((workspace, index) => {
+        const counts = workspace.counts ?? {}
+        // Same set the detail page lists, so the card reads like the page's
+        // "已开启 X/N": how many of this workspace's skills are on, out of all.
+        const summary = workspaceSkillSummary(installed, workspace, hidden)
+        const meta = [`MCP ${counts.declared ?? 0}`, `${t('skills')} ${summary.enabled}/${summary.visible.length}`].join(' · ')
+        return h(ListRow, {
+          key: `ws-${workspace.id}`,
+          rowKey: `ws-${workspace.id}`,
+          last: index === workspaces.length - 1,
+          onClick: () => onEnter(workspace.id),
+          'aria-label': `${t('wsOpen')} ${workspace.title}`,
+          main: [
+            h(
               'div',
-              {
-                key: `ws-${workspace.id}`,
-                role: 'button',
-                tabIndex: 0,
-                'aria-label': `${t('wsOpen')} ${workspace.title}`,
-                className: 'inv-row',
-                'data-interactive': 'true',
-                style: { ...S.row, ...(index === workspaces.length - 1 ? S.rowLast : {}), ...S.listRow },
-                onClick: open,
-                onKeyDown: activate(open),
-              },
-              h(
-                'div',
-                { style: S.rowMain },
-                h(
-                  'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
-                  h('span', { style: { ...T.listTitle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, workspace.title),
-                  workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
-                  workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
-                ),
-                h('span', { style: S.rowMono }, workspace.path),
-                h('span', { style: S.rowSub }, meta),
-              ),
-              h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
-            )
-          }),
-        ),
-      )
+              { key: 'title', style: S.subRow },
+              h('span', { style: { ...T.listTitle, minWidth: 0, wordBreak: 'break-word' } }, workspace.title),
+              workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
+              workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
+            ),
+            h('span', { key: 'path', style: S.rowMono }, workspace.path),
+            h('span', { key: 'meta', style: S.rowSub }, meta),
+          ],
+          trailing: h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
+        })
+      })
+      return column(pageNotice, head(workspaces.length), pane(rows))
     }
 
     /**
-     * Workspace detail: MCP and skill sets of one workspace, one row each with a
-     * switch on the right. Rows that cannot be switched state why instead of
-     * showing a disabled switch that still looks "on".
+     * Workspace detail: the MCP and skill sets of one workspace, one row each.
+     * Rows that cannot be switched say why instead of showing a disabled switch
+     * that still looks "on".
      */
     function WorkspaceDetail(props) {
       const { t, data, workspace, busy, onAssign, query, ui } = props
-      const { S, T } = ui
+      const { S } = ui
       // Global-reachable skills are already on everywhere, so they sit behind
       // one collapsed header instead of padding the switchable rows.
+      // C15 (#531 t9): this fold is SESSION-LOCAL on purpose — unlike the two
+      // section folds it is not part of the shell's detailOpen, so leaving the
+      // page and coming back starts it closed again, exactly like the list query
+      // is cleared on entry. Pinned here so it is not 'fixed' back and forth.
       const [showGlobalSkills, setShowGlobalSkills] = React.useState(false)
       // Hidden skill names and the reveal switch are shared with the overview, so
       // a skill hidden once stays hidden on both pages.
@@ -136,39 +171,42 @@
       )
 
       const mcpNodes = mcpRows.map((row, index) =>
-        h(
-          'div',
-          {
-            key: `ws-mcp-${workspace.id}-${row.name}`,
-            style: { ...S.row, ...(index === mcpRows.length - 1 ? S.rowLast : {}) },
-          },
-          h(
-            'div',
-            { style: S.rowMain },
-            h('span', { style: S.rowTitle }, row.name),
-            row.sub.length > 0 ? h('span', { style: S.rowMono }, row.sub) : null,
-            row.locked ? h('span', { style: S.rowSub }, t('wsGlobalNote')) : null,
-          ),
-          row.declaredEntry?.mountedAs && row.declaredEntry.mountedAs !== row.name
-            ? h(Badge, { label: `${t('wsMountedAs')} ${row.declaredEntry.mountedAs}`, tone: 'success', dot: true })
-            : null,
-          // The suffix decides what a same-name declaration means: with a
-          // gate suffix both copies mount (tools double up); without one the
-          // runtime rejects the second serverName, so nothing extra mounts.
-          row.locked && row.isDeclared
-            ? h(Badge, { label: t(data?.gateServerNameSuffix ? 'wsGlobalDuplicate' : 'wsSameNameConflict'), tone: 'warning', dot: true })
-            : null,
-          row.locked
-            ? h('span', { style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${t('wsGlobalMounted')}`)
-            : h(Switch, {
-                checked: row.isOn,
-                disabled: blocked,
-                label: row.name,
-                stateLabel: row.isOn ? t('wsSwitchOn') : t('wsSwitchOff'),
-                onToggle: () => onAssign({ workspace, kind: 'mcp', action: row.isDeclared ? 'remove' : 'add', name: row.name }),
-              }),
-          blocked && busy.includes('|mcp|') && busy.endsWith(`|${row.name}`) ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-        ),
+        h(ListRow, {
+          key: `ws-mcp-${workspace.id}-${row.name}`,
+          rowKey: `ws-mcp-${workspace.id}-${row.name}`,
+          last: index === mcpRows.length - 1,
+          main: [
+            h('span', { key: 'name', style: S.rowTitle }, row.name),
+            row.sub.length > 0 ? h('span', { key: 'endpoint', style: S.rowMono }, row.sub) : null,
+            row.locked ? h('span', { key: 'note', style: S.rowSub }, t('wsGlobalNote')) : null,
+          ],
+          meta: [
+            row.declaredEntry?.mountedAs && row.declaredEntry.mountedAs !== row.name
+              ? h(Badge, { key: 'mountedAs', label: `${t('wsMountedAs')} ${row.declaredEntry.mountedAs}`, tone: 'success', dot: true })
+              : null,
+            // The suffix decides what a same-name declaration means: with a
+            // gate suffix both copies mount (tools double up); without one the
+            // runtime rejects the second serverName, so nothing extra mounts.
+            row.locked && row.isDeclared
+              ? h(Badge, { key: 'conflict', label: t(data?.gateServerNameSuffix ? 'wsGlobalDuplicate' : 'wsSameNameConflict'), tone: 'warning', dot: true })
+              : null,
+          ],
+          // Order (D7): the lock statement is this row's control, then the switch,
+          // then the busy spinner.
+          trailing: [
+            row.locked
+              ? h('span', { key: 'lock', style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${t('wsGlobalMounted')}`)
+              : h(Switch, {
+                  key: 'switch',
+                  checked: row.isOn,
+                  disabled: blocked,
+                  label: row.name,
+                  stateLabel: row.isOn ? t('wsSwitchOn') : t('wsSwitchOff'),
+                  onToggle: () => onAssign({ workspace, kind: 'mcp', action: row.isDeclared ? 'remove' : 'add', name: row.name }),
+                }),
+            blocked && busy.includes('|mcp|') && busy.endsWith(`|${row.name}`) ? h('span', { key: 'busy', style: S.spinner, className: 'inv-spin' }) : null,
+          ],
+        }),
       )
 
       // Skill set of this workspace, shared with the workspace card so both
@@ -231,42 +269,49 @@
 
       const skillRowNode = (row, last) => {
         const skill = row.skill
-        const hidden = hiddenSkills.includes(skill.name)
-        return h(
-          'div',
-          { key: `ws-skill-${workspace.id}-${skill.name}`, style: { ...S.row, ...(last ? S.rowLast : {}) } },
-          h(
-            'div',
-            { style: { ...S.rowMain, ...(hidden ? S.rowTextHidden : {}) } },
+        const isHidden = hiddenSkills.includes(skill.name)
+        return h(ListRow, {
+          key: `ws-skill-${workspace.id}-${skill.name}`,
+          rowKey: `ws-skill-${workspace.id}-${skill.name}`,
+          last,
+          // Only the text column steps back: dimming the row would dim its
+          // controls and read as disabled while they are still operable.
+          mainStyle: isHidden ? S.rowTextHidden : undefined,
+          main: [
             h(
               'div',
-              { style: S.subRow },
+              { key: 'title', style: S.subRow },
               h('span', { style: S.rowTitle }, skill.name),
               h(Badge, { label: skill.source ? sourceLabel(t, skill.source) : 'disk' }),
               row.shadowed ? h(Badge, { label: t('shadowed'), tone: 'warning', dot: true }) : null,
             ),
-            row.note ? h('span', { style: S.rowSub }, row.note) : null,
-            skill.description ? h('span', { style: S.note }, skill.description) : null,
-          ),
-          row.locked
-            ? h('span', { style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${row.reason}`)
-            : h(Switch, {
-                checked: row.assigned,
-                disabled: blocked,
-                label: skill.name,
-                stateLabel: row.assigned ? t('wsSwitchOn') : t('wsSwitchOff'),
-                onToggle: () => onAssign({ workspace, kind: 'skill', action: row.assigned ? 'remove' : 'add', name: skill.name }),
-              }),
-          h(RowIconButton, {
-            label: hidden ? `${t('unhideSkill')} ${skill.name}` : `${t('hideSkill')} ${skill.name}`,
-            icon: hidden ? 'eye' : 'eyeOff',
-            onClick: () => setSkillHidden(skill.name, !hidden),
-          }),
-          // In-flight feedback for the skill row, matching the MCP row above (#511):
-          // the global `blocked` flag disables every switch, but only the row in
-          // flight shows a spinner.
-          blocked && busy.includes('|skill|') && busy.endsWith(`|${skill.name}`) ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-        )
+            row.note ? h('span', { key: 'note', style: S.rowSub }, row.note) : null,
+            skill.description ? h('span', { key: 'description', style: S.note }, skill.description) : null,
+          ],
+          // Order (D7): inline buttons (hide), then the switch, then the spinner.
+          trailing: [
+            h(RowIconButton, {
+              key: 'hide',
+              label: isHidden ? `${t('unhideSkill')} ${skill.name}` : `${t('hideSkill')} ${skill.name}`,
+              icon: isHidden ? 'eye' : 'eyeOff',
+              onClick: () => setSkillHidden(skill.name, !isHidden),
+            }),
+            row.locked
+              ? h('span', { key: 'lock', style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${row.reason}`)
+              : h(Switch, {
+                  key: 'switch',
+                  checked: row.assigned,
+                  disabled: blocked,
+                  label: skill.name,
+                  stateLabel: row.assigned ? t('wsSwitchOn') : t('wsSwitchOff'),
+                  onToggle: () => onAssign({ workspace, kind: 'skill', action: row.assigned ? 'remove' : 'add', name: skill.name }),
+                }),
+            // In-flight feedback for the skill row, matching the MCP row above (#511):
+            // the global `blocked` flag disables every switch, but only the row in
+            // flight shows a spinner.
+            blocked && busy.includes('|skill|') && busy.endsWith(`|${skill.name}`) ? h('span', { key: 'busy', style: S.spinner, className: 'inv-spin' }) : null,
+          ],
+        })
       }
 
       // Two blocks: what this workspace decides, then what the machine already
@@ -332,12 +377,26 @@
         .filter(Boolean)
         .join(' · ')
 
+      // The detail's skill section owns the reveal chip (D1): it filters THIS
+      // list, and the list page has no skills to filter.
+      const hiddenChip =
+        hiddenSkills.length === 0
+          ? null
+          : h(Chip, {
+              id: 'hiddenSkills',
+              label: `${t('showHiddenSkills')} ${hiddenSkills.length}`,
+              title: t('hiddenSkillsHint'),
+              active: showHidden,
+              onClick: () => props.onToggleHidden((prev) => !prev),
+            })
+
       return h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
         h(
           Section,
           {
+            key: 'ws-mcp',
             t,
             title: t('wsMcpSection'),
             hint: mcpHint,
@@ -345,32 +404,46 @@
             open: props.mcpOpen,
             onToggle: props.onToggleMcp,
           },
-          mcpRows.length === 0
-            ? h('div', { key: 'mcp-empty', style: S.empty }, q.length > 0 ? t('emptySearch') : t('noMcp'))
-            : mcpNodes,
+          [mcpRows.length === 0 ? workspaceEmpty(t, q.length > 0 ? 'search' : 'none', 'noMcp') : mcpNodes],
         ),
         h(
           Section,
           {
+            key: 'ws-skills',
             t,
             title: t('wsSkillsSection'),
             hint: skillsHint,
             count: skillRows.length,
             open: props.skillsOpen,
             onToggle: props.onToggleSkills,
+            tools: [hiddenChip],
           },
-          skillRows.length === 0
-            ? h('div', { key: 'sk-empty', style: S.empty }, q.length > 0 ? t('emptySearch') : hiddenSkills.length > 0 && !showHidden ? t('hiddenSkillsEmpty') : t('noSkills'))
-            : skillNodes,
+          [
+            skillRows.length === 0
+              ? workspaceEmpty(
+                  t,
+                  q.length > 0 ? 'search' : hiddenSkills.length > 0 && !showHidden ? 'hidden' : 'none',
+                  hiddenSkills.length > 0 && !showHidden ? 'hiddenSkillsEmpty' : 'noSkills',
+                )
+              : skillNodes,
+          ],
         ),
       )
     }
 
-    // ---- view declarations ----------------------------------------------------
-    //
-    // Two view ids share this module: the workspace LIST and one workspace's
-    // DETAIL. Both are pure props components; the shell owns the state
-    // (currentWorkspace, wsQuery, detailOpen) and hands it over.
+    /**
+     * The toolbar both workspace views declare. One function, so the list and the
+     * detail can never drift into "one has a refresh, the other does not", and so
+     * a chip can only appear here if THIS page declares one — neither does (D1).
+     */
+    function workspaceToolbar(ctx, searchKey) {
+      const { t, actions, state } = ctx
+      return {
+        // C13.3: the snapshot chrome is declared once, in the model.
+        actions: snapshotChrome(ctx),
+        search: { value: state.wsQuery, placeholder: t(searchKey), label: t(searchKey), onChange: state.setWsQuery },
+      }
+    }
 
     const workspacesView = defineView({
       id: 'workspaces',
@@ -379,36 +452,7 @@
         return { title: t('title'), subtitle: h('p', { style: ui.S.subtitle }, t('subtitle')) }
       },
       toolbar(ctx) {
-        const { t, actions, hidden, state } = ctx
-        const specs = []
-        if (hidden.hiddenSkills.length > 0) {
-          specs.push({
-            id: 'hiddenSkills',
-            kind: 'chip',
-            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
-            title: t('hiddenSkillsHint'),
-            active: hidden.showHiddenSkills,
-            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
-          })
-        }
-        specs.push({
-          id: 'refresh',
-          kind: 'icon',
-          icon: 'refresh',
-          label: t('refresh'),
-          title: t('refresh'),
-          busy: state.status === 'loading',
-          onClick: () => actions.load(true),
-        })
-        specs.push({
-          id: 'stamp',
-          kind: 'stamp',
-          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-        })
-        return {
-          actions: specs,
-          search: { value: state.wsQuery, placeholder: t('wsSearchList'), label: t('wsSearchList'), onChange: state.setWsQuery },
-        }
+        return workspaceToolbar(ctx, 'wsSearchList')
       },
       render(ctx) {
         const { t, data, hidden, state } = ctx
@@ -420,7 +464,6 @@
             onEnter: state.openWorkspace,
             query: state.wsQuery,
             hiddenSkills: hidden.hiddenSkills,
-            showHiddenSkills: hidden.showHiddenSkills,
             ui: ctx.ui,
           }),
         ]
@@ -437,7 +480,7 @@
           subtitle: workspace
             ? h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                { style: { display: 'flex', alignItems: 'center', gap: ui.SPACE.sm, flexWrap: 'wrap' } },
                 h('span', { style: ui.S.groupDir }, workspace.path),
                 workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
                 workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
@@ -446,28 +489,7 @@
         }
       },
       toolbar(ctx) {
-        const { t, actions, hidden, state } = ctx
-        const specs = []
-        if (hidden.hiddenSkills.length > 0) {
-          specs.push({
-            id: 'hiddenSkills',
-            kind: 'chip',
-            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
-            title: t('hiddenSkillsHint'),
-            active: hidden.showHiddenSkills,
-            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
-          })
-        }
-        specs.push({ id: 'refresh', kind: 'icon', icon: 'refresh', label: t('refresh'), title: t('refresh'), busy: state.status === 'loading', onClick: () => actions.load(true) })
-        specs.push({
-          id: 'stamp',
-          kind: 'stamp',
-          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-        })
-        return {
-          actions: specs,
-          search: { value: state.wsQuery, placeholder: t('wsSearch'), label: t('wsSearch'), onChange: state.setWsQuery },
-        }
+        return workspaceToolbar(ctx, 'wsSearch')
       },
       render(ctx) {
         const { t, data, hidden, state, actions } = ctx
@@ -485,6 +507,7 @@
             hiddenSkills: hidden.hiddenSkills,
             showHiddenSkills: hidden.showHiddenSkills,
             onSetSkillHidden: hidden.setSkillHidden,
+            onToggleHidden: hidden.setShowHiddenSkills,
             mcpOpen: state.detailOpen.mcp,
             skillsOpen: state.detailOpen.skills,
             onToggleMcp: () => state.toggleDetail('mcp'),

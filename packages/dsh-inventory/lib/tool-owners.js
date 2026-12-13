@@ -52,18 +52,6 @@ export const BUILTIN_TOOLS = [
 export const CLI_NAMES = ['officecli', 'vmrun', 'comfyui', 'ffmpeg', 'yt-dlp', 'winget', 'zstd']
 
 /**
- * Split `mcp__<server>__<tool>` into its namespace.
- * @param {string} toolName
- * @returns {string|null}
- */
-export function mcpServerOf(toolName) {
-  if (typeof toolName !== 'string' || !toolName.startsWith('mcp__')) return null
-  const rest = toolName.slice(5)
-  const at = rest.indexOf('__')
-  return at === -1 ? rest : rest.slice(0, at)
-}
-
-/**
  * Which tools does `dsh-tool-search` currently hide behind the bridge?
  *
  * The bridge is a system-prompt transform, so `ctx.tools.schemas()` cannot

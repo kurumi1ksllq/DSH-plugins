@@ -125,3 +125,75 @@
     }
 
     /** Left-sidebar entry icon: a boxed list, matching what the panel shows. */
+    /**
+     * Which section a snapshot warning belongs to (D4).
+     *
+     * The warning list used to be one block at the top of the page, so a missing
+     * skill reference sat above the packages it has nothing to do with. A code
+     * naming a section is rendered INSIDE that section; anything without a
+     * section here (a failed session scan, a large payload) stays on the page,
+     * where it actually belongs. Unknown codes are page-level on purpose: a new
+     * host warning must still be visible somewhere without a client change.
+     */
+    const WARNING_SECTION = {
+      'orphan-package': 'packages',
+      'mcp-no-tools': 'mcp',
+      'mcp-failed': 'mcp',
+      'skill-duplicate': 'skills',
+      'skill-invalid': 'skills',
+      'skill-ref-missing': 'skills',
+      'skills-registry-failed': 'skills',
+      'workspaces-list-failed': 'workspaces',
+      'workspaces-unavailable': 'workspaces',
+    }
+    /** The warnings for one section, in host order. */
+    const warningsFor = (warnings, section) => (warnings ?? []).filter((warning) => WARNING_SECTION[warning?.code] === section)
+    /** The warnings that name no section (or name one this page does not render). */
+    const warningsElsewhere = (warnings) =>
+      (warnings ?? []).filter((warning) => WARNING_SECTION[warning?.code] === undefined)
+
+    /**
+     * The toolbar actions every SNAPSHOT view declares: the refresh icon (the
+     * shell paints `kind: icon` in the nav bar) and the "generated at" stamp.
+     *
+     * Three views declared this same pair by hand (overview, workspace list,
+     * workspace detail, sync) — review C13.3. One helper, so a new snapshot
+     * view cannot forget the spinner state or phrase the stamp differently.
+     */
+    function snapshotChrome(ctx) {
+      const { t, actions, state } = ctx
+      const generated = ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'
+      return [
+        {
+          id: 'refresh',
+          kind: 'icon',
+          icon: 'refresh',
+          label: t('refresh'),
+          title: t('refresh'),
+          busy: state.status === 'loading',
+          onClick: () => actions.load(true),
+        },
+        { id: 'stamp', kind: 'stamp', label: t('generatedAt') + ' ' + generated },
+      ]
+    }
+
+    /**
+     * Why a row cannot be switched, in the host's own vocabulary (C5).
+     *
+     * The host already says why (`disabledReason`): no writable patch, vaulted,
+     * runtime-registered, unreadable, project-scoped. The panel used to ignore
+     * all five and draw one generic badge — which MISLABELLED an unreadable
+     * global skill as "project-scoped". Unknown values fall back to the
+     * generic sentence, so a future reason degrades instead of lying.
+     */
+    const TOGGLE_REASON_KEYS = {
+      'no-writable-patch': 'toggleReasonNoPatch',
+      vaulted: 'toggleReasonVaulted',
+      runtime: 'toggleReasonRuntime',
+      unreadable: 'toggleReasonUnreadable',
+      'project-scope': 'toggleReasonProjectScope',
+    }
+    function toggleReason(t, item, fallbackKey) {
+      const key = TOGGLE_REASON_KEYS[item?.disabledReason]
+      return t(key === undefined ? fallbackKey : key)
+    }

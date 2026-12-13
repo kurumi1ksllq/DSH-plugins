@@ -1,8 +1,10 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { applyItems, bootstrapRepoClone, findPackageDir, resolveSpec, writePluginDependencies } from '../lib/sync-apply.js'
 
@@ -185,48 +187,61 @@ test('applyItems refuses traversal / absolute / nested skill names with no files
 
 // ---- bootstrapRepoClone(issue #287)----
 
-/** 一个假 git:把 clone 落成「建目录 + 空 package.json」,不碰网络。 */
-function makeFakeGit() {
-  const bin = join(scratch(), 'fake-git')
-  writeFileSync(
-    bin,
-    [
-      '#!/bin/sh',
-      'dest=""',
-      'prev=""',
-      'for a in "$@"; do',
-      '  if [ "$prev" = "--depth" ]; then prev=""; continue; fi',
-      '  case "$a" in --*) prev="$a";; *) dest="$a";; esac',
-      'done',
-      'mkdir -p "$dest" && : > "$dest/package.json"',
-      '',
-    ].join('\n'),
-  )
-  chmodSync(bin, 0o755)
-  return bin
+/**
+ * A real git binary, discovered explicitly: `$GIT_BIN`, then `where`/`which`.
+ *
+ * The clone cases used to drive a `#!/bin/sh` stub. Windows cannot execute a
+ * shell script at all, so execFile answered ENOENT and the host looked broken
+ * (#531). The fixtures below clone a REAL local repository instead: same code
+ * path, no network, no platform shim, and `options.gitBin` gets an absolute path
+ * rather than a bare name.
+ * @returns {string|null} absolute path, or null when this machine has no git
+ */
+function discoverGit() {
+  const listed = []
+  try {
+    const out = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' })
+    for (const line of out.split(/\r?\n/)) if (line.trim() !== '') listed.push(line.trim())
+  } catch {
+    // No where/which, or no git on PATH: the candidates below still get probed.
+  }
+  for (const candidate of [process.env.GIT_BIN, ...listed, 'git']) {
+    if (typeof candidate !== 'string' || candidate.trim() === '') continue
+    try {
+      execFileSync(candidate, ['--version'], { stdio: 'ignore' })
+      return candidate
+    } catch {
+      // Not runnable here; try the next candidate.
+    }
+  }
+  return null
 }
 
-/** 一个必然失败的假 git:模仿远端不可达的 clone 报错。 */
-function makeFailingGit() {
-  const bin = join(scratch(), 'failing-git')
-  writeFileSync(
-    bin,
-    [
-      '#!/bin/sh',
-      'echo "fatal: could not read from remote repository" >&2',
-      'echo "Please make sure you have the correct access rights" >&2',
-      'exit 128',
-      '',
-    ].join('\n'),
-  )
-  chmodSync(bin, 0o755)
-  return bin
+const GIT_BIN = discoverGit()
+const NO_GIT = GIT_BIN === null ? '本机没有可用的 git 可执行文件 (#531 的 clone 用例需要真实 git)' : false
+
+/** `file://` URL of a path, the form git takes on every platform. */
+function fileUrlOf(path) {
+  return pathToFileURL(path).href
 }
 
-test('bootstrapRepoClone clones into a fresh (nested) repo root', async () => {
-  const bin = makeFakeGit()
+/** A real local repository standing in for the plugin repo (no network). */
+function makeUpstreamRepo() {
+  const dir = scratch()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'dsh-upstream' }))
+  const git = (args) => execFileSync(GIT_BIN, ['-C', dir, ...args], { stdio: 'ignore' })
+  git(['init', '--quiet', '--initial-branch=main'])
+  git(['add', '-A'])
+  // A commit needs an identity, and a machine-wide signing config must not turn
+  // this fixture into a gpg prompt.
+  git(['-c', 'user.email=test@example.invalid', '-c', 'user.name=test', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'seed'])
+  return fileUrlOf(dir)
+}
+
+test('bootstrapRepoClone clones into a fresh (nested) repo root', { skip: NO_GIT }, async () => {
+  const repoUrl = makeUpstreamRepo()
   const repoRoot = join(scratch(), 'deep', 'plugin-repo')
-  const result = await bootstrapRepoClone({ repoUrl: 'https://example.invalid/r.git', repoRoot, gitBin: bin })
+  const result = await bootstrapRepoClone({ repoUrl, repoRoot, gitBin: GIT_BIN })
   assert.equal(result.ok, true)
   assert.equal(result.cloned, true)
   assert.equal(existsSync(join(repoRoot, 'package.json')), true)
@@ -258,17 +273,20 @@ test('bootstrapRepoClone reports a missing git binary in Chinese, not a Referenc
   assert.doesNotMatch(result.error, /ReferenceError|not defined/)
 })
 
-test('bootstrapRepoClone surfaces clone stderr and cleans the slate for retry', async () => {
+test('bootstrapRepoClone surfaces clone stderr and cleans the slate for retry', { skip: NO_GIT }, async () => {
+  // A `file://` URL that is not a repository: git itself produces the exit-128
+  // stderr this case asserts on, so the fixture cannot drift from real git.
+  const repoUrl = fileUrlOf(join(scratch(), 'missing-repo'))
   const repoRoot = join(scratch(), 'retry')
   const result = await bootstrapRepoClone({
-    repoUrl: 'https://example.invalid/r.git',
+    repoUrl,
     repoRoot,
-    gitBin: makeFailingGit(),
+    gitBin: GIT_BIN,
   })
   assert.equal(result.ok, false)
   assert.match(result.error, /克隆插件仓库失败/)
   assert.match(result.error, /退出码 128/)
-  assert.match(result.error, /could not read from remote repository/)
+  assert.match(result.error, /Could not read from remote repository/)
   // 失败后目录被清掉,下次重试从「没有副本」开始。
   assert.equal(existsSync(repoRoot), false)
 })

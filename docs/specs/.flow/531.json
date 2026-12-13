@@ -2,52 +2,52 @@
   "issue": 531,
   "grade": "standard",
   "stage": "dev",
-  "updatedAt": "2026-12-14T03:19:00+08:00",
+  "updatedAt": "2026-12-14T06:21:00+08:00",
   "tickets": [
     {
       "id": 1,
       "title": "基线收尾：折叠 #528 未合并的玻璃层改动，开新 issue 与分支，落 spec 与 .flow",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 2,
       "title": "现状勘察与重构蓝图：模块耦合表、UI 缺陷清单（带文件:行）、目标架构与迁移顺序",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 3,
       "title": "host 侧解耦：lib/ 按域拆分、消除循环依赖、index.js 收为装配层",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 4,
       "title": "client 基础设施：分片重组、设计 token 与 UI primitives、外壳与视图路由、无头验证 harness",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 5,
       "title": "总览与工作区视图重做：间距体系、按视图 toolbar、注意事项组件化",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 6,
       "title": "配置类视图统一：同步/凭据/搜索提供方/提示词/插件更新 + notice 与表单控件合并",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 7,
       "title": "设计轴 review：间距刻度、控件同形、层级与材质一致、窄宽与深浅色、可访问性",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 8,
       "title": "正确性轴 review：显示与操作逻辑、状态机、契约漂移、locale 完整性、死代码",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 9,
       "title": "修复双轴 review 的 findings（含回归测试与反向验证）",
-      "state": "todo"
+      "state": "done"
     },
     {
       "id": 10,
@@ -58,6 +58,16 @@
       "id": 11,
       "title": "升版、文档、提交、PR 与 CI 绿灯（不合并，等 merge 口令）",
       "state": "todo"
+    },
+    {
+      "id": 12,
+      "title": "MCP 段恒空修复（识别 mcp-manager/server 行）",
+      "state": "done"
+    },
+    {
+      "id": 13,
+      "title": "声明 dsh-mcp-manager 可选 peer（host-deps 门禁）",
+      "state": "done"
     }
   ],
   "ci": {

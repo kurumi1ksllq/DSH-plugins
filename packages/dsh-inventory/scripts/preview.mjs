@@ -20,17 +20,24 @@ import { collectSkillToolEvidence } from '../lib/collect-sessions.js'
 import { readSessionEvents } from '../lib/decode-session.js'
 import { buildSnapshot } from '../lib/inventory.js'
 import { CLI_NAMES } from '../lib/tool-owners.js'
+import { isMcpServerModule } from '../lib/shared/mcp-client.js'
 
 const profileDir = process.argv[2] ?? join(homedir(), '.dsh', 'profiles', 'desktop')
 const patchPath = join(profileDir, 'cordis.patch.yml')
 
-/** Minimal patch reader: enough to recover inserted mcp-client rows. */
+/**
+ * Minimal patch reader: enough to recover the loader rows this preview reports.
+ *
+ * One row per `- id:` list item, whether it sits at the top level or inside an
+ * `insert:` list — an earlier split on `- insert:` collapsed a six-server insert
+ * block into one row, so the preview under-reported rows (and, before #531,
+ * reported no MCP server at all on an install using the manager row form).
+ */
 function readPatchRows(path) {
   if (!existsSync(path)) return []
   const text = readFileSync(path, 'utf8')
-  const blocks = text.split(/\n(?=\s*-\s+id:|\s*- insert:)/)
   const rows = []
-  for (const block of blocks) {
+  for (const block of text.split(/\n(?=\s*-\s+id:)/)) {
     const id = /-\s+id:\s*(\S+)/.exec(block)?.[1]
     const name = /name:\s*['"]?([^'"\n]+)['"]?/.exec(block)?.[1]
     const serverName = /serverName:\s*['"]?([^'"\n]+)['"]?/.exec(block)?.[1]
@@ -47,7 +54,7 @@ function readPatchRows(path) {
 }
 
 const rows = readPatchRows(patchPath)
-const mcpServers = rows.filter((row) => row.name === '@deepseek-ai/dsh-mcp-client').map((row) => row.config.serverName)
+const mcpServers = rows.filter((row) => isMcpServerModule(row.name)).map((row) => row.config.serverName)
 
 const profile = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
 const bundles = profile?.dsh?.profile?.bundles ?? []

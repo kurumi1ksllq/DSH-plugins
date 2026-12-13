@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { dshHome } from './dsh-home.js'
+import { invalidateSnapshot } from './shared/snapshot-cache.js'
 import {
   checkoutOverride,
   gitIn,
@@ -21,7 +22,6 @@ import {
   relationTo,
   remoteVersionsAt,
 } from './plugin-update.js'
-import { invalidateSnapshot } from './snapshot-service.js'
 import { methodNotAllowed, methodOf, sendJson } from './http-routes.js'
 
 /** The remote-tracking ref the update follows. */
@@ -150,7 +150,6 @@ export async function handlePluginUpdateApply(ctx, req, res) {
   invalidateSnapshot()
   return { status: result?.ok === true ? 200 : 400, payload: result, answered: res.writableEnded === true }
 }
-
 
 
 

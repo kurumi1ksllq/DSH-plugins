@@ -63,15 +63,6 @@
       })
 
 
-    function CredentialField({ label, value }) {
-      return h(
-        'div',
-        { style: { display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 } },
-        h('span', { style: { ...T.caption, color: C.secondary, flex: '0 0 88px' } }, label),
-        h('span', { style: { ...T.caption, color: C.text, flex: '1 1 auto', minWidth: 0, wordBreak: 'break-all' } }, value),
-      )
-    }
-
     /** Add/edit form. Editing an entry leaves the stored secret alone unless retyped. */
     function CredentialEditor({ t, initial, busy, onSave, onCancel }) {
       const isUpdate = Boolean(initial && initial.name && initial.updatedAt)
@@ -93,7 +84,7 @@
       return h(
         'form',
         {
-          style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+          style: S.formStack,
           onSubmit: (event) => {
             event.preventDefault()
             if (canSave && !busy) {
@@ -106,89 +97,54 @@
             }
           },
         },
-        [
-          h('span', { key: 'caption', style: S.sectionTitle }, isUpdate ? t('credentialEdit') : t('credentialAdd')),
+        h('span', { style: S.sectionTitle }, isUpdate ? t('credentialEdit') : t('credentialAdd')),
+        h(
+          Field,
+          {
+            label: t('credentialName'),
+            hint: form.name.trim().length > 0 ? `${t('credentialSlugPreview')}: ${credentialSlug(form.name) || '—'}` : null,
+          },
+          h(Input, { placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
+        ),
+        h(
+          'div',
+          { style: S.formRow },
           h(
-            'label',
-            { key: 'name', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialName')),
-            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
-            form.name.trim().length > 0
-              ? h(
-                  'span',
-                  { style: { ...T.caption, color: C.secondary } },
-                  `${t('credentialSlugPreview')}: ${credentialSlug(form.name) || '—'}`,
-                )
-              : null,
+            Field,
+            { label: t('credentialKind') },
+            h(Select, bind('kind'), ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind)))),
           ),
-          h(
-            'label',
-            { key: 'kind', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialKind')),
-            h(
-              'select',
-              { className: 'inv-field', style: S.field, ...bind('kind') },
-              ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind))),
-            ),
-          ),
-          h(
-            'label',
-            { key: 'service', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialService')),
-            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
-          ),
-          h(
-            'label',
-            { key: 'aliases', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialAliases')),
-            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
-          ),
-          h(
-            'label',
-            { key: 'secret', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret')),
-            h('input', {
-              className: 'inv-field', style: S.field,
-              type: 'password',
-              placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
-              autoComplete: 'off',
-              ...bind('secret'),
-            }),
-          ),
-          h(
-            'label',
-            { key: 'username', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUsername')),
-            h('input', { className: 'inv-field', style: S.field, ...bind('username') }),
-          ),
-          h(
-            'label',
-            { key: 'url', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUrl')),
-            h('input', { className: 'inv-field', style: S.field, ...bind('url') }),
-          ),
-          h(
-            'label',
-            { key: 'note', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialNote')),
-            h('input', { className: 'inv-field', style: S.field, ...bind('note') }),
-          ),
-          h(
-            'div',
-            { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h(
-              'button',
-              {
-                type: 'submit',
-                className: 'inv-btn inv-primary',
-                style: { ...S.primary, ...(canSave && !busy ? {} : { opacity: 0.5, cursor: 'default' }) },
-                disabled: !canSave || busy,
-              },
-              busy ? t('credentialSaving') : t('credentialSave'),
-            ),
-            h(RowButton, { label: t('credentialCancel'), onClick: onCancel }),
-          ),
-        ],
+          h(Field, { label: t('credentialService') }, h(Input, { placeholder: t('credentialServicePlaceholder'), ...bind('service') })),
+        ),
+        h(Field, { label: t('credentialAliases') }, h(Input, { placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') })),
+        h(
+          Field,
+          { label: isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret') },
+          h(Input, {
+            secret: true,
+            placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
+            autoComplete: 'off',
+            ...bind('secret'),
+          }),
+        ),
+        h(
+          'div',
+          { style: S.formRow },
+          h(Field, { label: t('credentialUsername') }, h(Input, bind('username'))),
+          h(Field, { label: t('credentialUrl') }, h(Input, bind('url'))),
+        ),
+        h(Field, { label: t('credentialNote') }, h(Input, bind('note'))),
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            type: 'submit',
+            label: busy ? t('credentialSaving') : t('credentialSave'),
+            disabled: !canSave || busy,
+          }),
+          h(Button, { label: t('credentialCancel'), onClick: onCancel }),
+        ),
       )
     }
 
@@ -201,37 +157,44 @@
       return h(
         'form',
         {
-          style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+          style: S.formStack,
           onSubmit: (event) => {
             event.preventDefault()
             if (canSave && !busy) onSubmit({ passphrase })
           },
         },
-        [
-          h('span', { key: 'caption', style: S.sectionTitle }, t('credentialExportTitle')),
-          h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialExportHint')),
-          h('input', {
-            key: 'passphrase', type: 'password', className: 'inv-field', style: S.field,
-            autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
-            value: passphrase, onChange: (event) => setPassphrase(event.target.value),
+        h('span', { style: S.sectionTitle }, t('credentialExportTitle')),
+        h(Hint, null, t('credentialExportHint')),
+        h(
+          'div',
+          { style: S.formRow },
+          h(Field, null, h(Input, {
+            secret: true,
+            autoComplete: 'new-password',
+            placeholder: t('credentialPassphrasePlaceholder'),
+            value: passphrase,
+            onChange: (event) => setPassphrase(event.target.value),
+          })),
+          h(Field, null, h(Input, {
+            secret: true,
+            autoComplete: 'new-password',
+            placeholder: t('credentialPassphraseConfirm'),
+            value: confirmPassphrase,
+            onChange: (event) => setConfirmPassphrase(event.target.value),
+          })),
+        ),
+        mismatch ? h(Hint, { tone: 'danger' }, t('credentialPassphraseMismatch')) : null,
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            type: 'submit',
+            label: busy ? t('credentialSaving') : t('credentialExportGo'),
+            disabled: !canSave || busy,
           }),
-          h('input', {
-            key: 'confirm', type: 'password', className: 'inv-field', style: S.field,
-            autoComplete: 'new-password', placeholder: t('credentialPassphraseConfirm'),
-            value: confirmPassphrase, onChange: (event) => setConfirmPassphrase(event.target.value),
-          }),
-          mismatch ? h('span', { key: 'mismatch', style: { ...T.caption, color: C.danger } }, t('credentialPassphraseMismatch')) : null,
-          h(
-            'div',
-            { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h(
-              'button',
-              { type: 'submit', className: 'inv-btn inv-primary', style: { ...S.primary, ...(canSave && !busy ? {} : { opacity: 0.5, cursor: 'default' }) }, disabled: !canSave || busy },
-              busy ? t('credentialSaving') : t('credentialExportGo'),
-            ),
-            h(RowButton, { label: t('credentialCancel'), onClick: onCancel }),
-          ),
-        ],
+          h(Button, { label: t('credentialCancel'), onClick: onCancel }),
+        ),
       )
     }
 
@@ -244,45 +207,45 @@
       return h(
         'form',
         {
-          style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+          style: S.formStack,
           onSubmit: (event) => {
             event.preventDefault()
             if (canSave && !busy) onSubmit({ passphrase, content: content.trim(), overwrite })
           },
         },
-        [
-          h('span', { key: 'caption', style: S.sectionTitle }, t('credentialImportTitle')),
-          h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialImportHint')),
-          h('input', {
-            key: 'passphrase', type: 'password', className: 'inv-field', style: S.field,
-            autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
-            value: passphrase, onChange: (event) => setPassphrase(event.target.value),
+        h('span', { style: S.sectionTitle }, t('credentialImportTitle')),
+        h(Hint, null, t('credentialImportHint')),
+        h(Input, {
+          secret: true,
+          autoComplete: 'new-password',
+          placeholder: t('credentialPassphrasePlaceholder'),
+          value: passphrase,
+          onChange: (event) => setPassphrase(event.target.value),
+        }),
+        h(TextArea, {
+          minHeight: '120px',
+          mono: true,
+          placeholder: t('credentialImportContentPlaceholder'),
+          value: content,
+          onChange: (event) => setContent(event.target.value),
+        }),
+        h(
+          'label',
+          { style: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), ...T.caption } },
+          h('input', { type: 'checkbox', checked: overwrite, onChange: (event) => setOverwrite(event.target.checked) }),
+          t('credentialImportOverwrite'),
+        ),
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            type: 'submit',
+            label: busy ? t('credentialSaving') : t('credentialImportGo'),
+            disabled: !canSave || busy,
           }),
-          h('textarea', {
-            key: 'content',
-            className: 'inv-field',
-            style: { ...S.field, height: 'auto', minHeight: '120px', fontFamily: 'monospace', resize: 'vertical' },
-            placeholder: t('credentialImportContentPlaceholder'),
-            value: content,
-            onChange: (event) => setContent(event.target.value),
-          }),
-          h(
-            'label',
-            { key: 'overwrite', style: { display: 'flex', alignItems: 'center', gap: '8px', ...T.caption } },
-            h('input', { type: 'checkbox', checked: overwrite, onChange: (event) => setOverwrite(event.target.checked) }),
-            t('credentialImportOverwrite'),
-          ),
-          h(
-            'div',
-            { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h(
-              'button',
-              { type: 'submit', className: 'inv-btn inv-primary', style: { ...S.primary, ...(canSave && !busy ? {} : { opacity: 0.5, cursor: 'default' }) }, disabled: !canSave || busy },
-              busy ? t('credentialSaving') : t('credentialImportGo'),
-            ),
-            h(RowButton, { label: t('credentialCancel'), onClick: onCancel }),
-          ),
-        ],
+          h(Button, { label: t('credentialCancel'), onClick: onCancel }),
+        ),
       )
     }
 
@@ -316,7 +279,7 @@
      * masked preview the host sent.
      */
     function CredentialVault(props) {
-      const { S, C, T, FONT_MONO } = props.ui ?? UI
+      const { S, C, T } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const confirm = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm.bind(window) : () => true
       // The export download is injectable so tests can drive it without a DOM
@@ -338,8 +301,11 @@
       const [showAudit, setShowAudit] = React.useState(false)
       const [aux, setAux] = React.useState(null) // null | 'export' | 'import'
 
-      const reload = React.useCallback(async () => {
-        setPhase((current) => (current === 'loading' ? 'loading' : 'busy'))
+      // C7 (#531 t9): the manual refresh borrowed the WRITE phase, so pressing
+      // 刷新 said 「正在保存…」. Reads get their own phase; the write path keeps
+      // 'busy' (and passes read: false) so its own status line is unchanged.
+      const reload = React.useCallback(async (read = true) => {
+        setPhase((current) => (current === 'loading' ? 'loading' : read === true ? 'reloading' : 'busy'))
         setFailure('')
         try {
           const [listResult, auditResult] = await Promise.all([credentialApi(CREDENTIAL_ROUTES.list), credentialApi(CREDENTIAL_ROUTES.audit)])
@@ -352,24 +318,11 @@
         }
       }, [])
 
+      // The mount read IS reload() (C13.1): two copies of "GET list + audit and
+      // land it" had already drifted (only one of them ignored a late reply).
       React.useEffect(() => {
-        let cancelled = false
-        Promise.all([credentialApi(CREDENTIAL_ROUTES.list), credentialApi(CREDENTIAL_ROUTES.audit)])
-          .then(([listResult, auditResult]) => {
-            if (cancelled) return
-            setEntries(Array.isArray(listResult.entries) ? listResult.entries : [])
-            setAudit(Array.isArray(auditResult.records) ? auditResult.records : [])
-            setPhase('idle')
-          })
-          .catch((error) => {
-            if (cancelled) return
-            setFailure(error?.message ?? String(error))
-            setPhase('error')
-          })
-        return () => {
-          cancelled = true
-        }
-      }, [])
+        reload()
+      }, [reload])
 
       // A notice clears itself, EXCEPT the import summary (#513). That line packs
       // five counts (imported/updated/skipped/conflicts/stale) and 3 seconds is
@@ -386,7 +339,8 @@
         setFailure('')
         try {
           await work()
-          await reload()
+          // Inside a write the re-read must not announce itself as a read.
+          await reload(false)
         } catch (error) {
           setFailure(error?.message ?? String(error))
           setPhase('error')
@@ -449,7 +403,7 @@
             content: form.content,
             mode: form.overwrite ? 'overwrite' : 'skip',
           })
-          await reload()
+          await reload(false)
           setAux(null)
           setPhase('idle')
           // Long-form notice: no auto-clear, a dismiss button instead (#513).
@@ -468,52 +422,48 @@
       }
 
       const selected = entries.find((entry) => entry.name === selectedName) ?? null
-      const busy = phase === 'busy'
+      const busy = phase === 'busy' || phase === 'reloading'
 
-      let status = null
-      if (phase === 'loading') status = h('span', { style: S.noticeInline }, t('credentialLoading'))
-      else if (phase === 'error') status = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('credentialError')}${failure ? ` (${failure})` : ''}`)
-      else if (phase === 'busy') status = h('span', { style: S.noticeInline }, t('credentialSaving'))
+      // Phase is one Notice: reading and saving are quiet (`info`, no dismiss —
+      // they end by themselves). A failed read is `danger` but **role=status**:
+      // the user did not trigger it, so it must not interrupt (C4), and it
+      // carries the retry the copy promises.
+      const status =
+        phase === 'error'
+          ? h(Notice, {
+              t,
+              tone: 'danger',
+              role: 'status',
+              text: `${t('credentialError')}${failure ? ` (${failure})` : ''}`,
+              dismiss: {
+                label: t('retry'),
+                onClick: () => reload(),
+              },
+            })
+          : phase === 'loading'
+            ? h(Notice, { t, tone: 'info', icon: false, text: t('credentialLoading') })
+            : phase === 'reloading'
+              ? h(Notice, { t, tone: 'info', icon: false, text: t('credentialLoading') })
+              : phase === 'busy'
+                ? h(Notice, { t, tone: 'info', icon: false, text: t('credentialSaving') })
+                : null
 
       const list =
         entries.length === 0
-          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
+          ? h(Card, null, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
           : h(
-              'div',
-              { className: 'inv-card inv-glass', style: S.card, role: 'list' },
+              Card,
+              { role: 'list' },
               ...entries.map((entry, index) =>
-                h(
-                  'div',
-                  {
-                    key: entry.name,
-                    role: 'button',
-                    tabIndex: 0,
-                    'aria-pressed': entry.name === selectedName ? 'true' : 'false',
-                    className: 'inv-row',
-                    'data-interactive': 'true',
-                    style: {
-                      ...S.row,
-                      ...(index === entries.length - 1 ? S.rowLast : {}),
-                      cursor: 'pointer',
-                      ...(entry.name === selectedName ? { background: C.fill } : {}),
-                    },
-                    onClick: () => {
-                      setSelectedName(entry.name)
-                      setEditing(null)
-                    },
-                    onKeyDown: activate(() => {
-                      setSelectedName(entry.name)
-                      setEditing(null)
-                    }),
-                  },
-                  h(Icon, { name: 'lock', size: 16, style: { color: C.secondary } }),
-                  h(
-                    'div',
-                    { style: S.rowMain },
-                    h('span', { style: S.rowTitleMono }, entry.name),
+                h(ListRow, {
+                  rowKey: entry.name,
+                  last: index === entries.length - 1,
+                  leading: h(Icon, { name: 'lock', size: 16, style: { color: C.secondary } }),
+                  main: [
+                    h('span', { key: 'name', style: S.rowTitleMono }, entry.name),
                     h(
                       'span',
-                      { style: S.rowSub },
+                      { key: 'meta', style: S.rowSub },
                       [
                         credentialKindLabel(t, entry.kind),
                         entry.service,
@@ -522,94 +472,80 @@
                         .filter(Boolean)
                         .join(' · '),
                     ),
-                  ),
-                  h(Badge, { label: entry.preview || '***' }),
-                  h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
-                ),
+                  ],
+                  trailing: [h(Badge, { key: 'preview', label: entry.preview || '***' }), h(Icon, { key: 'chev', name: 'chevronRight', size: 16, style: S.chevronMuted })],
+                  'aria-pressed': entry.name === selectedName ? 'true' : 'false',
+                  style: {
+                    cursor: 'pointer',
+                    ...(entry.name === selectedName ? { background: C.fill } : {}),
+                  },
+                  onClick: () => {
+                    setSelectedName(entry.name)
+                    setEditing(null)
+                  },
+                }),
               ),
             )
 
       const auxPanel =
         aux === 'export'
-          ? h(CredentialExportForm, {
-              key: 'export-form',
-              t,
-              busy,
-              onSubmit: startExport,
-              onCancel: () => setAux(null),
-            })
+          ? h(
+              Card,
+              { key: 'export-form', style: S.cardBody },
+              h(CredentialExportForm, { t, busy, onSubmit: startExport, onCancel: () => setAux(null) }),
+            )
           : aux === 'import'
-            ? h(CredentialImportForm, {
-                key: 'import-form',
-                t,
-                busy,
-                onSubmit: startImport,
-                onCancel: () => setAux(null),
-              })
+            ? h(
+                Card,
+                { key: 'import-form', style: S.cardBody },
+                h(CredentialImportForm, { t, busy, onSubmit: startImport, onCancel: () => setAux(null) }),
+              )
             : null
 
       const details =
         aux === null && editing !== null
-          ? h(CredentialEditor, {
-              key: `editor-${editing.name ?? 'new'}`,
-              t,
-              initial: editing,
-              busy,
-              onSave: save,
-              onCancel: () => setEditing(null),
-            })
+          ? // The editor is a card like every other form on the page (#531 t6):
+            // a bare field stack on the page background was the one place where
+            // the panel's fields sat on nothing.
+            h(
+              Card,
+              { key: `editor-${editing.name ?? 'new'}`, style: S.cardBody },
+              h(CredentialEditor, { t, initial: editing, busy, onSave: save, onCancel: () => setEditing(null) }),
+            )
           : selected !== null
             ? h(
-                'div',
-                { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+                Card,
+                { style: S.cardBody },
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                  { style: S.actionRow },
                   h('span', { style: S.rowTitleMono }, selected.name),
                   h(Badge, { label: credentialKindLabel(t, selected.kind) }),
                   selected.hasSecret === true ? h(Badge, { label: t('credentialHasSecret'), tone: 'success', dot: true }) : null,
                 ),
-                CredentialField({ label: t('credentialMasked'), value: selected.preview || '***' }),
-                selected.service ? CredentialField({ label: t('credentialService'), value: selected.service }) : null,
+                h(ValueRow, { label: t('credentialMasked') }, selected.preview || '***'),
+                selected.service ? h(ValueRow, { label: t('credentialService') }, selected.service) : null,
                 Array.isArray(selected.aliases) && selected.aliases.length > 0
-                  ? h(
-                      'div',
-                      { style: { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
-                      h('span', { style: { ...T.caption, color: C.secondary, flex: '0 0 88px' } }, t('credentialAliases')),
-                      h(
-                        'div',
-                        { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-                        ...selected.aliases.map((alias) => h(Badge, { key: alias, label: alias })),
-                      ),
-                    )
+                  ? h(ValueRow, { label: t('credentialAliases') }, h('span', { style: S.subRow }, ...selected.aliases.map((alias) => h(Badge, { key: alias, label: alias }))))
                   : null,
-                selected.username ? CredentialField({ label: t('credentialUsername'), value: selected.username }) : null,
-                selected.url ? CredentialField({ label: t('credentialUrl'), value: selected.url }) : null,
-                selected.note ? CredentialField({ label: t('credentialNote'), value: selected.note }) : null,
-                CredentialField({ label: t('credentialUpdatedAt'), value: selected.updatedAt || '—' }),
+                selected.username ? h(ValueRow, { label: t('credentialUsername') }, selected.username) : null,
+                selected.url ? h(ValueRow, { label: t('credentialUrl') }, selected.url) : null,
+                selected.note ? h(ValueRow, { label: t('credentialNote') }, selected.note) : null,
+                h(ValueRow, { label: t('credentialUpdatedAt') }, selected.updatedAt || '—'),
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' } },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'inv-btn inv-chip',
-                      style: S.chip,
-                      onClick: () => setEditing({ ...selected, secret: '' }),
-                    },
-                    t('credentialEdit'),
-                  ),
-                  h(RowButton, { label: t('credentialDelete'), disabled: busy, onClick: () => remove(selected.name) }),
+                  { style: S.actionRow },
+                  h(Button, { label: t('credentialEdit'), onClick: () => setEditing({ ...selected, secret: '' }) }),
+                  h(Button, { kind: 'danger', label: t('credentialDelete'), disabled: busy, onClick: () => remove(selected.name) }),
                 ),
               )
             : null
 
       const auditPanel = showAudit
         ? h(
-            'div',
-            { className: 'inv-card inv-glass', style: { ...S.card, padding: '6px 16px 10px' } },
-            h('div', { style: { ...S.sectionHead, cursor: 'default', padding: '8px 0 6px' } }, h('span', { style: S.sectionTitle }, t('credentialAudit'))),
+            Card,
+            { style: { ...S.cardBody, gap: 0 } },
+            h('div', { style: S.row }, h('span', { style: S.sectionTitle }, t('credentialAudit'))),
             audit.length === 0
               ? h('div', { style: S.empty }, t('credentialAuditEmpty'))
               : h(
@@ -620,7 +556,10 @@
                       'div',
                       {
                         key: `audit-${index}`,
-                        style: { display: 'flex', alignItems: 'baseline', gap: '10px', padding: '6px 0', borderBottom: index === Math.min(audit.length, 40) - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
+                        // `padding: '6px 0'` is the audit row's own compact slot: the
+                        // list is a log, one line per record, and the 44px row of a
+                        // list of controls would double its height. issue-517 pins it.
+                        style: { display: 'flex', alignItems: 'baseline', gap: space(SPACE.md), padding: '6px 0', borderBottom: index === Math.min(audit.length, 40) - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
                       },
                       h('span', { style: { color: C.secondary, fontVariantNumeric: 'tabular-nums' } }, record.at || '—'),
                       h('span', { style: { fontWeight: 600 } }, record.name || '—'),
@@ -633,78 +572,22 @@
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { style: S.viewStack },
+        h(Hint, null, t('credentialToolHint')),
+        // 说明 → 操作区 → 列表 → 详情 → 日志 → 提示: one order, and the buttons
+        // are the compact secondary shape (the audit toggle is a state, so it is
+        // the Chip primitive; rotate is destructive, so it is the danger kind).
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-          h('span', { style: { ...T.caption, color: C.secondary, flex: '1 1 auto', minWidth: 0 } }, t('credentialToolHint')),
-          status,
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              onClick: () => setEditing({}),
-            },
-            t('credentialAdd'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: showAudit ? 'inv-btn inv-chip inv-chip-on' : 'inv-btn inv-chip',
-              'aria-pressed': showAudit ? 'true' : 'false',
-              style: { ...S.chip, ...(showAudit ? S.chipOn : {}) },
-              onClick: () => setShowAudit((prev) => !prev),
-            },
-            t('credentialAudit'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: () => setAux((current) => (current === 'export' ? null : 'export')),
-            },
-            t('credentialExport'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: () => setAux((current) => (current === 'import' ? null : 'import')),
-            },
-            t('credentialImport'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: rotate,
-            },
-            t('credentialRotate'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: () => reload(),
-            },
-            t('credentialRefresh'),
-          ),
+          { style: S.actionRow },
+          h(Button, { label: t('credentialAdd'), onClick: () => setEditing({}) }),
+          h(Chip, { id: 'credentialAudit', label: t('credentialAudit'), active: showAudit, onClick: () => setShowAudit((prev) => !prev) }),
+          h(Button, { label: t('credentialExport'), disabled: busy, onClick: () => setAux((current) => (current === 'export' ? null : 'export')) }),
+          h(Button, { label: t('credentialImport'), disabled: busy, onClick: () => setAux((current) => (current === 'import' ? null : 'import')) }),
+          h(Button, { kind: 'danger', label: t('credentialRotate'), disabled: busy, onClick: rotate }),
+          h(Button, { label: t('credentialRefresh'), disabled: busy, onClick: () => reload() }),
         ),
+        status,
         list,
         auxPanel,
         details,

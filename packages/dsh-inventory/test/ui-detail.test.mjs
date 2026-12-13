@@ -58,7 +58,7 @@ const NON_FOCUSABLE = new Set([
   // them is a control. The buttons inside the toolbar, the rail and the toast
   // keep their own rings.
   'inv-page',
-  'inv-body',
+  'inv-frame',
   'inv-glass',
   'inv-glass-nav',
   'inv-glass-rail',

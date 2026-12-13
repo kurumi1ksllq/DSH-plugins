@@ -21,11 +21,7 @@
  * The manifest never carries secrets. `redact.js` owns that.
  */
 
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 export const MANIFEST_VERSION = 1
-export const MANIFEST_FILE = 'dsh-manifest.json'
 
 const PLATFORMS = new Set(['any', 'win32', 'linux', 'darwin'])
 
@@ -226,16 +222,4 @@ export function entriesOf(manifest) {
 /** Stable identity for one entry: kind plus name. */
 export function entryKey(entry) {
   return `${entry.kind}:${entry.name}`
-}
-
-/** Read a manifest from a profile directory, or null when there is none. */
-export function readManifestFile(dir) {
-  if (typeof dir !== 'string' || dir.length === 0) return null
-  const path = join(dir, MANIFEST_FILE)
-  if (!existsSync(path)) return null
-  try {
-    return parseManifest(readFileSync(path, 'utf8')).manifest ?? null
-  } catch {
-    return null
-  }
 }

@@ -13,6 +13,10 @@
  *   node scripts/ui-harness.mjs                       # overview, one screenshot
  *   node scripts/ui-harness.mjs --view sync           # navigate by rail label
  *   node scripts/ui-harness.mjs --click '[data-action="official"]'
+ *   node scripts/ui-harness.mjs --click a --click b   # clicks run in order
+ *   node scripts/ui-harness.mjs --open-section 技能   # click the bar starting with 技能
+ *   node scripts/ui-harness.mjs --hide-skill office   # seed the hidden-skill list
+ *   node scripts/ui-harness.mjs --measure             # print the layout facts
  *   node scripts/ui-harness.mjs --out .tmp/shots/x.png --width 1100
  *   node scripts/ui-harness.mjs --fixture path.json   # real snapshot payload
  *
@@ -70,7 +74,19 @@ const arg = (name, fallback) => {
 const flag = (name) => argv.includes('--' + name)
 
 const view = arg('view', null)
-const clickSelector = arg('click', null)
+/**
+ * `--mount <name>` renders ONE exported slot instead of the whole panel. The
+ * plugin-update action lives on the Plugins page (the host mounts it there), so
+ * it cannot be reached by clicking the panel's rail; `--mount plugin-update`
+ * mounts that component on its own, against a stubbed update route.
+ */
+const mount = arg('mount', null)
+/** Every `--click <selector>` in order: a flow like open-a-section → click-inside-it. */
+const clickSelectors = argv.reduce((list, value, index) => (value === '--click' && argv[index + 1] !== undefined ? [...list, argv[index + 1]] : list), [])
+/** Every `--hide-skill <name>`: seeds the panel's remembered hidden set. */
+const hideSkills = argv.reduce((list, value, index) => (value === '--hide-skill' && argv[index + 1] !== undefined ? [...list, argv[index + 1]] : list), [])
+/** Every `--open-section <title>`: clicks the section bar whose text starts with it. */
+const openSections = argv.reduce((list, value, index) => (value === '--open-section' && argv[index + 1] !== undefined ? [...list, argv[index + 1]] : list), [])
 const out = resolve(repoRoot, arg('out', join('.tmp', 'shots', 'global.png')))
 const width = Number.parseInt(arg('width', '1280'), 10)
 const height = Number.parseInt(arg('height', '900'), 10)
@@ -119,6 +135,20 @@ const liveSync = {
   capabilities: { canPull: true, canPublish: true },
   manifest: null,
 }
+
+/**
+ * Optional live payloads: the configuration views render their real state only
+ * when their own routes answer with something. Drop a JSON file at
+ * `.tmp/fixtures/live.json` (any subset of `sync` / `prompt` / `providers` /
+ * `credentials`) to photograph actual rows instead of empty states; without it
+ * the harness keeps the empty shapes below. Temp data, never committed.
+ */
+const livePath = join(fixtureDir, 'live.json')
+const liveFixture = existsSync(livePath) ? JSON.parse(readFileSync(livePath, 'utf8')) : {}
+const liveSyncPayload = liveFixture.sync ?? liveSync
+const livePrompt = liveFixture.prompt ?? { text: '## Harness prompt\n\nrendered from the real client.js' }
+const liveProviders = liveFixture.providers ?? { ok: true, providers: [], generatedAt: 1 }
+const liveCredentials = liveFixture.credentials ?? { ok: true, entries: [], records: [] }
 
 // ---- the React chunks from the GUI ----------------------------------------
 
@@ -222,15 +252,22 @@ function ensureReact() {
 
 // ---- the page -------------------------------------------------------------
 
-function pageHtml(react) {
+function pageHtml(react, hiddenSkills, mounted) {
   const scripts =
     react.kind === 'gui'
       ? CHUNKS.map((name) => `<script src="/react/${name}"></script>`).join('\n')
       : `<script src="/vendor/react.development.js"></script>\n<script src="/vendor/react-dom.development.js"></script>`
+  // Seed the panel's remembered hidden-skill list before it mounts, so a
+  // screenshot can show the section-scoped reveal chip without a click path
+  // through the list it reveals.
+  const seed = hiddenSkills.length === 0
+    ? ''
+    : `<script>try{localStorage.setItem('dsh-inventory:hidden-skills', ${JSON.stringify(JSON.stringify(hiddenSkills))})}catch(error){}</script>`
   return `<!doctype html>
 <html lang="zh"><head><meta charset="utf-8"><title>dsh-inventory harness</title>
 <style>html,body{margin:0;height:100%;background:#0b0c10}#root{height:100%}</style>
 </head><body><div id="root"></div>
+${seed}
 <script>${loaderShim()}</script>
 ${scripts}
 <script src="/client.js"></script>
@@ -255,9 +292,28 @@ ${scripts}
     if (!main) throw new Error('the panel registered no main slot')
     const React = window.__harnessRequire('react')
     const ReactDOM = window.__harnessRequire('react-dom/client')
-    ReactDOM.createRoot(document.getElementById('root')).render(
-      React.createElement(main.component, main.spec.inject()),
-    )
+    const mounted = ${JSON.stringify(mounted)}
+    if (mounted === 'plugin-update') {
+      // The panel owns the stylesheet (its effect calls installStyles), so the
+      // slot is mounted next to a hidden panel: without it every class the slot
+      // uses would be unstyled — a screenshot of nothing.
+      const hiddenRoot = document.createElement('div')
+      hiddenRoot.style.display = 'none'
+      document.body.appendChild(hiddenRoot)
+      ReactDOM.createRoot(hiddenRoot).render(React.createElement(main.component, main.spec.inject()))
+      // The Plugins page slot: same props the host injects there (t + a bundle).
+      const t = (key) => dict[key] ?? key
+      const subject = { kind: 'bundle', pkg: { name: 'dsh-websearch-failover', installed: true } }
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        React.createElement('div', { style: { padding: '24px', maxWidth: '820px', margin: '0 auto' } },
+          React.createElement(mod.__pluginUpdateAction, { subject, t }),
+        ),
+      )
+    } else {
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        React.createElement(main.component, main.spec.inject()),
+      )
+    }
     window.__harness.status = 'ready'
   } catch (error) {
     window.__harness.error = String((error && error.stack) || error)
@@ -339,7 +395,7 @@ function startServer(react) {
       response.end(body)
     }
     const json = (value) => send('application/json', JSON.stringify(value))
-    if (url.pathname === '/') return send('text/html; charset=utf-8', pageHtml(react))
+    if (url.pathname === '/') return send('text/html; charset=utf-8', pageHtml(react, hideSkills, mount))
     if (url.pathname === '/client.js') {
       response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
       return createReadStream(clientJs).pipe(response)
@@ -359,12 +415,20 @@ function startServer(react) {
     // The plugin's own routes, answered from the fixture.
     if (url.pathname === '/inventory/snapshot') return send('application/json; charset=utf-8', fixture)
     if (request.method === 'POST') return json({ ok: true, changed: true, live: true, moved: [], skipped: [] })
-    if (url.pathname === '/inventory/sync') return json(liveSync)
+    if (url.pathname === '/inventory/sync') return json(liveSyncPayload)
     if (url.pathname === '/inventory/sync/config') return json({ ok: true })
     if (url.pathname === '/inventory/sync/preview') return json({ rows: [], counts: {}, manifest: null })
-    if (url.pathname.startsWith('/prompt-inject')) return json({ text: '## Harness prompt\n\nrendered from the real client.js' })
-    if (url.pathname.startsWith('/websearch-failover/api')) return json({ ok: true, providers: [], generatedAt: 1 })
-    if (url.pathname.startsWith('/credential-vault/api')) return json({ ok: true, entries: [], records: [] })
+    if (url.pathname.startsWith('/inventory/plugin-update')) {
+      // The Plugins page's own badge/action reads this route; --mount
+      // plugin-update needs one updatable bundle to have anything to draw.
+      if (mount === 'plugin-update') {
+        return json({ ok: true, bundles: [{ name: 'dsh-websearch-failover', version: '0.9.0', nextVersion: '0.10.0', updatable: true }], last: null })
+      }
+      return json({ ok: true, bundles: [], last: null })
+    }
+    if (url.pathname.startsWith('/prompt-inject')) return json(livePrompt)
+    if (url.pathname.startsWith('/websearch-failover/api')) return json(liveProviders)
+    if (url.pathname.startsWith('/credential-vault/api')) return json(liveCredentials)
     json({ ok: true })
   })
   return new Promise((resolveServer) => {
@@ -539,16 +603,84 @@ async function main() {
       if (clicked !== true) throw new Error(`no rail entry labelled "${view}"`)
       await sleep(250)
     }
-    if (clickSelector !== null) {
+    // Selector clicks run first (navigate the rail, open a card), in the order
+    // they were declared; the section bars are toggled after that. A flow reads
+    // 进入页面 → 打开某段 → 测量.
+    for (const selector of clickSelectors) {
       const clicked = await evaluate(`(() => {
-        const node = document.querySelector(${JSON.stringify(clickSelector)})
+        const node = document.querySelector(${JSON.stringify(selector)})
         if (!node) return false
         node.click()
         return true
       })()`)
-      if (clicked !== true) throw new Error(`no element matches ${clickSelector}`)
+      if (clicked !== true) throw new Error(`no element matches ${selector}`)
       await sleep(250)
     }
+    for (const title of openSections) {
+      const outcome = await evaluate(`(() => {
+        const wanted = ${JSON.stringify(title)}
+        const bars = [...document.querySelectorAll('.inv-section-head')]
+        const bar = bars.find((node) => node.textContent.trim().startsWith(wanted))
+        if (!bar) return { clicked: false, seen: bars.map((node) => node.textContent.trim().slice(0, 16)) }
+        bar.click()
+        return { clicked: true }
+      })()`)
+      if (outcome.clicked !== true) throw new Error(`no section bar starting with "${title}"; saw: ${JSON.stringify(outcome.seen)}`)
+      await sleep(250)
+    }
+    // ---- the layout facts -------------------------------------------------
+    //
+    // The unit tests can prove the structure; only a real browser can prove the
+    // numbers. This measures the rhythm the design pass is about: the gap from a
+    // section's head band to its tools / notice / pane, where the pane's first
+    // row starts, and whether anything overflows horizontally.
+    const measure = await evaluate(`(() => {
+      const rect = (node) => {
+        if (!node) return null
+        const box = node.getBoundingClientRect()
+        return { top: Math.round(box.top), bottom: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width), height: Math.round(box.height) }
+      }
+      const sections = [...document.querySelectorAll('.inv-section')].map((section) => {
+        const bar = section.querySelector('.inv-section-head')
+        const body = section.querySelector('.inv-section-body')
+        const chip = [...section.querySelectorAll('[data-action]')].find((node) => !section.querySelector('.inv-section-body')?.contains(node))
+        const notice = section.querySelector('.inv-notice')
+        const firstRow = body ? body.firstElementChild : null
+        return {
+          title: bar ? bar.textContent.trim().slice(0, 12) : null,
+          bar: rect(bar),
+          chip: rect(chip),
+          notice: rect(notice),
+          body: rect(body),
+          barToBody: bar && body ? Math.round(body.getBoundingClientRect().top - (notice ?? bar).getBoundingClientRect().bottom) : null,
+          barToNotice: bar && notice ? Math.round(notice.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) : null,
+          firstRow: rect(firstRow),
+        }
+      })
+      // The page column's own rhythm (M-01): hero -> toolbar -> search -> stats ->
+      // the view body. These are direct children of the .inv-page column, so the
+      // gap is the column's gap, not a per-block margin.
+      const column = document.querySelector('.inv-scroll > div')
+      const columnChildren = column ? [...column.children] : []
+      const pageGaps = []
+      for (let index = 1; index < columnChildren.length; index += 1) {
+        const previous = columnChildren[index - 1]
+        const current = columnChildren[index]
+        pageGaps.push({ between: (previous.getAttribute('data-toolbar') || previous.className || previous.tagName).slice(0, 24) + ' -> ' + (current.getAttribute('data-toolbar') || current.className || current.tagName).slice(0, 24), gap: Math.round(current.getBoundingClientRect().top - previous.getBoundingClientRect().bottom) })
+      }
+      const toolbar = document.querySelector('[data-toolbar="controls"]')
+      return {
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        toolbarActions: [...(toolbar ? toolbar.querySelectorAll('[data-action]') : [])].map((node) => node.getAttribute('data-action')),
+        sectionActions: [...document.querySelectorAll('.inv-section [data-action]')].map((node) => node.getAttribute('data-action')),
+        pageGaps,
+        noticeRows: document.querySelectorAll('.inv-notice li').length,
+        noticeButtons: [...document.querySelectorAll('.inv-notice button')].map((node) => node.textContent.trim()),
+        rows: document.querySelectorAll('.inv-row').length,
+        sections,
+      }
+    })()`)
     const shot = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, Buffer.from(shot.data, 'base64'))
@@ -573,6 +705,7 @@ async function main() {
     console.log('  classes   ', summary.classes)
     console.log('  page h    ', summary.pageHeight, ' scroll h', summary.scrollHeight)
     console.log('  screenshot', out)
+    if (flag('measure')) console.log('  measure   ', JSON.stringify(measure, null, 2))
     if (flag('json')) console.log(JSON.stringify(summary, null, 2))
   } finally {
     browser.kill()

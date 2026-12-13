@@ -104,9 +104,13 @@ test('#531 工具栏只含当前视图声明的动作，两个视图互不相交
   const overview = await toolbarOf('global', null)
   const providers = await toolbarOf('providers', 'Web 搜索提供方')
 
-  // The overview is a snapshot view: it declares the official switch, the
-  // stamp, and the refresh icon (rendered in the nav bar).
-  assert.deepEqual(overview.controls, ['official', 'stamp'], 'the overview toolbar must hold exactly its declared chip + stamp')
+  // The overview is a snapshot view: it declares the stamp and the refresh icon
+  // (rendered in the nav bar) — and NO chip. Since t5 (D1/D2) the two filters
+  // belong to the sections they filter: 显示官方条目 to the packages section,
+  // 显示已隐藏 to the skills section (and to the workspace detail's skills
+  // section). A page toolbar chip belongs to every block below it, which is how
+  // it used to show up on the workspace list and the sync page.
+  assert.deepEqual(overview.controls, ['stamp'], 'the overview page toolbar must declare no chip of its own')
   assert.ok(overview.nav.includes('refresh'), 'the overview must declare the refresh action')
 
   // The providers view is a live view: it has no snapshot chrome at all, so its

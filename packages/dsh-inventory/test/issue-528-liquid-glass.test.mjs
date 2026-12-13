@@ -104,6 +104,19 @@ function ruleBody(css, selector) {
   return hit.body
 }
 
+/**
+ * The token block (the rule that declares the design layer's custom properties).
+ *
+ * Since #531 t6 that block covers two mount points — `.inv-page` and the slot
+ * mounted outside the panel (`[data-inv-slot]`) — so it is located by what it
+ * declares instead of by one exact selector.
+ */
+function tokenBlock(css) {
+  const hit = rules(css).find((rule) => /--inv-page-bg\s*:/.test(rule.body))
+  assert.ok(hit, 'the stylesheet declares no design-token block')
+  return hit.body
+}
+
 /** The body of the first rule whose selector contains every one of `tokens`. */
 function ruleContaining(css, tokens) {
   const hit = rules(css).find((rule) => tokens.every((token) => rule.selector.includes(token)))
@@ -311,7 +324,7 @@ function ratio(a, b) {
 
 test('the ramp is readable on its own, with no filter to rescue it', async () => {
   const { css } = await boot('readability')
-  const page = ruleBody(css, '.inv-page')
+  const page = tokenBlock(css)
 
   const field = /--inv-page-bg:\s*(#[0-9a-fA-F]{6})/.exec(page)?.[1]
   const label = /--dsw-alias-label-primary:\s*(#[0-9a-fA-F]{6})/.exec(page)?.[1]
@@ -391,7 +404,7 @@ test('every view: no inline radius, no unstyled control, no bare interactive tex
   // render loading or empty states, which would make a coverage check lie.
   // Structure the views are allowed to put text in without its own surface: the
   // page column (hero, section labels) and the sticky toolbar title.
-  const PAGE_CHROME = new Set(['inv-page', 'inv-body', 'inv-scroll', 'inv-nav', 'inv-nav-title'])
+  const PAGE_CHROME = new Set(['inv-page', 'inv-frame', 'inv-scroll', 'inv-nav', 'inv-nav-title'])
   const CONTROL = /^inv-(btn|seg-btn|chip|primary|link|ctrl|search-wrap|rail-item|rail-active|section-head|fold-header|field|toast|notice|badge|rank)$/
 
   const views = ['global', 'workspaces', 'sync', 'providers', 'prompt', 'credentials']
@@ -522,7 +535,7 @@ test('the corner radius is one scale: 12px controls, 22px containers, pill only 
   assert.match(plain, /--inv-radius-container:\s*22px/, 'the container radius token is missing')
 
   // The whole control family takes the control radius from that token.
-  const family = ruleBody(css, '.inv-btn, .inv-seg-btn, .inv-chip, .inv-ctrl, .inv-search-wrap,\n.inv-rail-item, .inv-section-head, .inv-fold-header, .inv-toast, .inv-notice,\n.inv-field, .inv-badge')
+  const family = ruleBody(css, '.inv-btn, .inv-seg-btn, .inv-chip, .inv-primary, .inv-ctrl, .inv-search-wrap,\n.inv-rail-item, .inv-section-head, .inv-fold-header, .inv-toast, .inv-notice,\n.inv-field, .inv-badge')
   assert.match(family, /border-radius:\s*var\(--inv-radius-control\)/, 'the control family must share one radius')
 
   // No control may hard-code its own radius in the stylesheet…
@@ -605,7 +618,7 @@ test('the controls are glass too: chips, rail tabs, fields and pills carry the m
 
   // The tokens themselves: one diagonal catchlight, a faint opposite one, the
   // concave inner edge and a drop shadow — the same grammar as the pane.
-  const tokens = ruleBody(css, '.inv-page')
+  const tokens = tokenBlock(css)
   const shadow = /--inv-body-shadow:\s*([\s\S]*?);/.exec(tokens)?.[1] ?? ''
   assert.match(shadow, /inset 1\.5px -1\.5px/, 'the body needs its main diagonal catchlight')
   assert.match(shadow, /inset -1\.5px 1\.5px/, 'the body needs the faint opposite catchlight')
@@ -643,10 +656,13 @@ test('the controls are glass too: chips, rail tabs, fields and pills carry the m
     .map((rule) => rule.selector.trim())
   assert.deepEqual(invented, [], 'state rules must reuse the body tokens: ' + invented.join(' | '))
 
-  // The two ON states stay brand-accent fills.
+  // The two ON states stay accent fills (H-03: deepened so white clears AA).
   for (const selector of ['.inv-chip-on', '.inv-primary']) {
-    assert.match(ruleBody(css, selector), /background:\s*var\(--inv-focus\)/, `${selector} must stay a brand-accent fill`)
+    assert.match(ruleBody(css, selector), /background:\s*var\(--inv-accent-deep\)/, selector + ' must stay an accent fill')
   }
+  // H-03 (#531 t9): white on the raw host accent is 4.23:1, so the filled
+  // controls take the deepened accent derived from it.
+  assert.match(plain, /--inv-accent-deep:\s*color-mix\(in srgb, var\(--inv-focus\)/, 'the deep accent must derive from the host accent')
 
   // Still no backdrop filter: a flat field gives it nothing to fold.
   assert.doesNotMatch(plain, /backdrop-filter/, 'the control material must not reintroduce backdrop-filter')
@@ -686,7 +702,7 @@ test('the controls are glass too: chips, rail tabs, fields and pills carry the m
 
 test('the panel pins the DSH dark ramp and keeps the host accent colours', async () => {
   const { css } = await boot('theme-tokens')
-  const page = ruleBody(css, '.inv-page')
+  const page = tokenBlock(css)
 
   // Issue 528 follow-up: the panel is a DARK surface, matching DSH's own chrome.
   // It re-declares the host aliases on its own root, so the inline styles that

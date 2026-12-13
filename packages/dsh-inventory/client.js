@@ -272,16 +272,21 @@ window.__ModuleLoader__.load({
         width: '100%',
         maxWidth: `${WIDTH.page}px`,
         margin: '0 auto',
-        padding: `${space(SPACE.xs)} ${space(SPACE.xl)} ${space(SPACE.xxl)}`,
+        padding: `${space(SPACE.lg)} ${space(SPACE.xl)} ${space(SPACE.xxl)}`,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
+        // The page column owns the block rhythm: every direct child (hero,
+        // toolbar row, search, stats, the view's own stack) is one 16px step
+        // apart. Before this, only the view's blocks had a gap, so hero→toolbar
+        // and search→stats measured 0 (review M-01).
+        gap: space(SPACE.lg),
         flexShrink: 0,
       },
       // `paddingBottom` is 0 on purpose: the hero's bottom edge and the controls'
       // top padding were both "the gap after the title", and their sum (2 + 16)
       // made the first band 12px instead of the 16px rhythm.
-      hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), padding: `${space(SPACE.lg)} 0 0`, flexShrink: 0 },
+      hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), flexShrink: 0 },
       h1: { ...T.large },
       subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '64ch', lineHeight: 1.5, textWrap: 'pretty' },
       /**
@@ -293,7 +298,6 @@ window.__ModuleLoader__.load({
        * group only.
        */
       toolbar: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), padding: 0, flexShrink: 0, minWidth: 0 },
-      toolbarGroup: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', flexShrink: 1, minWidth: 0 },
       toolbarEnd: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexShrink: 0, marginLeft: 'auto' },
       // Left navigation rail (issue #91): a glass pane floating beside the
       // content column. Groups are caption-styled headers, the active item is
@@ -321,8 +325,7 @@ window.__ModuleLoader__.load({
         // tabs and the rail now read as one family.
         padding: '0 10px',
         border: 'none',
-        color: C.secondary,
-        fontSize: '13.5px',
+        fontSize: T.caption.fontSize,
         fontWeight: 500,
         textAlign: 'left',
         cursor: 'pointer',
@@ -357,8 +360,6 @@ window.__ModuleLoader__.load({
         padding: `0 ${space(SPACE.md)}`,
         boxSizing: 'border-box',
         flexShrink: 0,
-        // One rhythm step above the toolbar row (SPACE.lg == --inv-rhythm).
-        marginTop: space(SPACE.lg),
       },
       search: {
         flex: '1 1 auto',
@@ -489,11 +490,22 @@ window.__ModuleLoader__.load({
       // `auto`, the line-breaking decision uses the column's MAX-CONTENT width, so
       // a long command string (S.rowMono breaks anywhere) would fold the badges to a
       // second line even in a window where the row would otherwise fit (#178).
-      rowMain: { display: 'flex', flexDirection: 'column', gap: '2px', flex: '1 1 0', minWidth: 0 },
+      // H-07: flexBasis 0 let the title column collapse to ~2 characters on a
+      // narrow panel, and a package name then broke between any two letters. A
+      // 12ch floor makes the row wrap its badges instead of crushing the name.
+      rowMain: { display: 'flex', flexDirection: 'column', gap: '2px', flex: '1 1 0', minWidth: '12ch' },
       rowTitle: { ...T.rowTitle, wordBreak: 'break-word', textWrap: 'pretty' },
-      rowTitleMono: { ...T.rowTitle, fontFamily: FONT_MONO, fontSize: '14px', wordBreak: 'break-all' },
+      rowTitleMono: { ...T.rowTitle, fontFamily: FONT_MONO, fontSize: '14px', wordBreak: 'break-word' },
       rowSub: { ...T.caption, color: C.secondary, wordBreak: 'break-word', textWrap: 'pretty' },
       rowMono: { ...T.mono, color: C.secondary, wordBreak: 'break-all' },
+      /**
+       * The pane a row expands into. Its inline start is the chevron column's
+       * width plus the row's own gap, so the pane's first line starts under the
+       * row's title instead of jumping back to the card edge when it opens.
+       */
+      rowDetail: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), paddingInlineStart: space(SPACE.xl), minWidth: 0 },
+      /** A group INSIDE an expanded pane (the asset refs above the tool edges). */
+      rowDetailGroup: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), minWidth: 0 },
       note: {
         ...T.caption,
         color: C.secondary,
@@ -544,23 +556,26 @@ window.__ModuleLoader__.load({
         width: '27px',
         height: '27px',
         background: C.knob,
-        boxShadow: '0 1px 2px rgba(0,0,0,0.2), 0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
+        // The shadow lives in `.inv-switch > span` (M-09: it was defined here AND
+        // there, and the CSS needed !important to win over this inline copy).
       },
       chevronMuted: { color: C.secondary },
-      listRow: { cursor: 'pointer' },
-      subRow: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 },
+      subRow: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', minWidth: 0 },
+      // The tool/edge list inside an expanded row. Every value is on the scale:
+      // the pane's own gap supplies the space above it, so the list carries no
+      // margin of its own (an off-scale 4px was the old version's whole point).
       edgeList: {
-        margin: '4px 0 0',
-        padding: '8px 10px',
+        margin: 0,
+        padding: `${space(SPACE.sm)} ${space(SPACE.md)}`,
         listStyle: 'none',
         display: 'flex',
         flexDirection: 'column',
-        gap: '6px',
+        gap: space(SPACE.sm),
         background: C.fill,
         width: '100%',
         boxSizing: 'border-box',
       },
-      edge: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px' },
+      edge: { display: 'flex', gap: space(SPACE.sm), alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px' },
       evidence: { ...T.caption, color: C.secondary, wordBreak: 'break-word' },
       /**
        * One body for every "here is what happened" block — the warning list, a
@@ -597,12 +612,13 @@ window.__ModuleLoader__.load({
         flexShrink: 0,
       },
       primary: {
-        border: '1px solid transparent',
         boxSizing: 'border-box',
         fontSize: '13px',
         fontWeight: 600,
-        padding: `${space(SPACE.sm)} ${space(SPACE.lg)}`,
-        minHeight: '32px',
+        // 32px is the control height (chip, button, primary): a 37px primary
+        // next to a 32px chip was a visible step in every action row (B-01).
+        height: '32px',
+        padding: `0 ${space(SPACE.lg)}`,
         cursor: 'pointer',
         flexShrink: 0,
       },
@@ -626,10 +642,19 @@ window.__ModuleLoader__.load({
       },
       noticeBody: { display: 'flex', flexDirection: 'column', gap: space(SPACE.xs), flex: '1 1 auto', minWidth: 0 },
       noticeTitle: { fontWeight: 600 },
+      // H-06: a list whose every entry carries its own glyph needs the title to
+      // start on the same x, or the block reads as two misaligned columns.
+      noticeTitleIndented: { fontWeight: 600, paddingLeft: `calc(14px + ${space(SPACE.sm)})` },
       noticeList: { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: space(SPACE.xs) },
       noticeItem: { overflowWrap: 'anywhere' },
-      /** The inline one-liner (form status, "saved", "loading"): same type, no box. */
-      noticeInline: { ...T.caption, color: C.secondary },
+      // One notice entry: its own glyph in a fixed column, then the text. A row
+      // reads as "icon + text" whether the text is one short line or wraps at a
+      // narrow width, because the glyph column never moves.
+      noticeRow: { display: 'flex', alignItems: 'flex-start', gap: space(SPACE.sm), minWidth: 0 },
+      noticeText: { overflowWrap: 'anywhere', flex: '1 1 auto', minWidth: 0 },
+      // There is no `noticeInline`: the quiet one-liner (form status, "saved",
+      // "loading") is a Notice with `icon: false`, so it wears the same type and
+      // the same box as the loud ones instead of a third, half-styled variant.
       empty: { ...T.caption, color: C.secondary, padding: space(SPACE.lg) },
       // Small text button for row-level actions (vault moves); no fill, so it
       // reads as a link next to the row title instead of a second control.
@@ -646,7 +671,6 @@ window.__ModuleLoader__.load({
         whiteSpace: 'nowrap',
       },
       linkBtnDisabled: { opacity: 0.4, cursor: 'default' },
-      rowActions: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '6px 16px 2px', flexShrink: 0 },
       // Header that folds a block of rows away: a divider, not a box.
       foldHeader: {
         display: 'flex',
@@ -704,6 +728,74 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * ---- the form kit's geometry -------------------------------------------
+     *
+     * Every configuration view is the same column: a hint, a card of fields, a
+     * card of rows, and status. These four objects are the whole of it, so five
+     * views cannot invent five rhythms again (D13: sync stacked its blocks at
+     * 14/10/12/8px, the vault at 10/8/6, the providers at 10 only).
+     *
+     *   viewStack  the view's own root: one 16px step above the first block —
+     *              the same step a section takes below the toolbar — then 16px
+     *              between blocks (a form card and the list under it are two
+     *              groups, like two sections).
+     *   cardBody   the padding of a card that is NOT a row list (a form, a
+     *              detail pane): 16px all round, 12px between its parts.
+     *   formStack  the fields of one form: 12px apart, never a fixed height.
+     *   formRow    two or three fields side by side; they wrap on a narrow
+     *              column instead of squeezing.
+     *   actionRow  the buttons under a form or above a list: 8px apart.
+     *   fieldLabel / hint   the two caption lines a field carries.
+     */
+    S.viewStack = {
+      display: 'flex',
+      flexDirection: 'column',
+      // No marginTop: the page column's own gap already separates the block
+      // above from the view's first one (M-01). One gap, one owner.
+      gap: space(SPACE.lg),
+      flexShrink: 0,
+      minWidth: 0,
+    }
+    S.cardBody = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), padding: space(SPACE.lg) }
+    S.formStack = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), minWidth: 0 }
+    // Two or three fields side by side, as a grid: a row of fields reflows to one
+    // column on a narrow panel without any field having to know its own width
+    // (a flex-basis on a column child is a HEIGHT, which is how a form can
+    // collapse to nothing).
+    S.formRow = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: space(SPACE.md), minWidth: 0 }
+    S.actionRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', minWidth: 0 }
+    S.fieldLabel = { ...T.caption, color: C.secondary }
+    S.hint = { ...T.caption, color: C.secondary }
+
+    /**
+     * The section HEAD ROW (#531 t5, D1).
+     *
+     * A section carries up to two things in its header band: the bar (chevron,
+     * title, count, hint) and the section's OWN tools — the chips that filter
+     * exactly this list. The tools therefore live here, next to the bar, and not
+     * in the page toolbar: a chip in the page toolbar belongs to every block below
+     * it, which is how "显示已隐藏" ended up on the sync page.
+     *
+     * Geometry, all from SPACE:
+     *   · the row owns the group separator (marginTop = SPACE.lg = 16px), so the
+     *     bar and its tools share one vertical origin and the whole head band is
+     *     exactly one step from the block above it — the same step as every card;
+     *   · the bar shrinks (flex 1, minWidth 0) so a long hint truncates instead of
+     *     pushing the section's tools off the card;
+     *   · the tools never shrink and may wrap on a narrow column.
+     */
+    S.sectionHeadRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), marginTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
+    /** The bar inside the row: S.sectionHead without its own separator, allowed to shrink. */
+    S.sectionBar = { ...S.sectionHead, marginTop: undefined, flex: '1 1 auto' }
+    S.sectionTools = { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: space(SPACE.sm), flexShrink: 0, flexWrap: 'wrap', minWidth: 0 }
+    /**
+     * The slot a section's warning list occupies, between its head band and its
+     * pane. The padding is the group step (SPACE.lg) so the block sequence reads
+     * band → 16 → notice → 16 → pane, exactly like band → 16 → pane.
+     */
+    S.sectionNotice = { display: 'flex', flexDirection: 'column', paddingTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
+
+    /**
      * The one stylesheet. Inline styles cannot express :hover, :focus-visible,
      * pseudo-elements or a media query, so the entire liquid-glass surface —
      * tint, backdrop blur, the six shadow layers, the inner ring, the 45° sheen
@@ -736,7 +828,7 @@ window.__ModuleLoader__.load({
     const STYLES = `/* dsh-inventory — liquid glass controls on a plain DSH surface
    (issue 528; flattened again after review: the page carries NO decoration —
    no grid, no gradient, no aurora — and the glass lives on the controls). */
-.inv-page {
+.inv-page, [data-inv-slot] {
   /* ---- DSH dark ramp, pinned ---------------------------------------------
      The panel is a dark surface on purpose: DSH's desktop chrome is dark, and a
      glass pane only reads against a dark field (a light page washes the rim
@@ -840,6 +932,10 @@ window.__ModuleLoader__.load({
   --inv-text: #f2f4f7;
   --inv-text-muted: #9aa3ad;
   --inv-focus: var(--dsw-alias-button-info-fill, #4176e6);
+  /* White on the raw accent is 4.23:1 — under AA for 13px text. The filled
+     controls (primary button, selected chip) deepen the same hue until white
+     clears 4.5:1; the focus ring keeps the undiluted accent. */
+  --inv-accent-deep: color-mix(in srgb, var(--inv-focus) 82%, #000);
   --inv-fill: rgba(255, 255, 255, 0.07);
   --inv-fill-strong: rgba(255, 255, 255, 0.13);
   --inv-hairline: rgba(255, 255, 255, 0.10);
@@ -991,7 +1087,7 @@ window.__ModuleLoader__.load({
    shadows here, four there, none elsewhere), so every control ended up with
    a slightly different body.
 
-   There is now ONE body recipe (.inv-body, applied by the shared selector
+   There is now ONE body recipe (applied by the shared selector
    list below) and every control — 32px chip, icon button, rail tab, search
    field, full-width section header, toast — wears it with its own radius.
    Sizes differ; the material does not. A hover raises the same body; it does
@@ -1005,12 +1101,6 @@ window.__ModuleLoader__.load({
    cost a compositing layer. */
 .inv-btn, .inv-seg-btn, .inv-chip, .inv-primary, .inv-link, .inv-ctrl,
 .inv-switch, .inv-rail-item, .inv-row, .inv-search, .inv-textarea { outline: none; }
-/* The shared body. Applied by class, so anything that adds .inv-body is the
-   same material — see the note above. */
-.inv-body {
-  background: var(--inv-body-bg);
-  box-shadow: var(--inv-body-shadow);
-}
 .inv-badge {
   background: var(--inv-body-bg);
   box-shadow: var(--inv-body-shadow);
@@ -1025,22 +1115,31 @@ window.__ModuleLoader__.load({
 }
 /* One radius for the whole family (see --inv-radius-control). A chip, a button,
    an icon button, a rail tab and a section header are now the same corner. */
-.inv-btn, .inv-seg-btn, .inv-chip, .inv-ctrl, .inv-search-wrap,
+.inv-btn, .inv-seg-btn, .inv-chip, .inv-primary, .inv-ctrl, .inv-search-wrap,
 .inv-rail-item, .inv-section-head, .inv-fold-header, .inv-toast, .inv-notice,
 .inv-field, .inv-badge {
   border-radius: var(--inv-radius-control);
 }
 /* A rail tab is a compact control too, but 36px tall inside a 22px rail: it takes
    the tab token (see --inv-radius-tab) so the arc stays proportional. */
-.inv-rail-item { border-radius: var(--inv-radius-tab); }
+/* The rail's resting ink lives HERE, not inline: the selected tab sets its own
+   colour and an inline colour on every item outranked that rule, so the active
+   tab was dimmer than the idle ones (H-04). */
+.inv-rail-item { border-radius: var(--inv-radius-tab); color: var(--inv-text-muted); }
 .inv-chip {
   /* Trim + colour only: the body is the shared recipe above. */
   border: 1px solid var(--inv-glass-edge);
   color: var(--dsw-alias-label-primary, #1f2328);
 }
+/* Destructive controls (delete a credential, rotate the vault key) ----------
+   The tone rides in the data-tone attribute, never in an inline colour: a
+   control class is CSS-owned, so an inline colour would outrank the hover rule
+   underneath it and the button would stop reacting at all. One rule, both
+   button shapes. */
+.inv-link[data-tone='danger'], .inv-chip[data-tone='danger'] { color: var(--inv-danger); }
 .inv-chip-on {
-  background: var(--inv-focus);
-  border-color: var(--inv-focus);
+  background: var(--inv-accent-deep);
+  border-color: var(--inv-accent-deep);
   color: #ffffff;
   font-weight: 600;
   box-shadow:
@@ -1050,8 +1149,12 @@ window.__ModuleLoader__.load({
     0 2px 8px -1px color-mix(in srgb, var(--inv-focus) 60%, transparent);
 }
 .inv-primary {
-  background: var(--inv-focus);
+  background: var(--inv-accent-deep);
   color: #ffffff;
+  /* The chip's 1px rim, kept transparent: a filled button and a chip are the
+     same box, so they line up when they sit in one row. It lives here rather
+     than inline because every control's box is the stylesheet's business. */
+  border: 1px solid transparent;
   box-shadow:
     inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.5),
     inset -1.5px 1.5px 1px -1px rgba(255, 255, 255, 0.28),
@@ -1108,6 +1211,16 @@ window.__ModuleLoader__.load({
 }
 .inv-chip:active:enabled, .inv-primary:active:enabled,
 .inv-link:active:enabled, .inv-ctrl:active:enabled { transform: scale(0.96); }
+.inv-primary:disabled {
+  /* A disabled primary used to stay brand blue at 50% opacity: it read as
+     "still pressable" and it was the only blue block on the page. Neutral
+     fill, muted ink, flat. */
+  background: var(--inv-fill-strong);
+  color: var(--inv-text-muted);
+  box-shadow: var(--inv-body-shadow);
+  cursor: default;
+  filter: none;
+}
 .inv-btn:disabled, .inv-chip:disabled, .inv-primary:disabled,
 .inv-link:disabled, .inv-ctrl:disabled,
 .inv-switch:disabled { transform: none; cursor: default; opacity: 0.5; }
@@ -1128,10 +1241,12 @@ window.__ModuleLoader__.load({
     0 2px 6px -1px color-mix(in srgb, var(--inv-focus) 55%, transparent);
 }
 .inv-switch > span {
+  /* No !important: the knob's shadow has one owner (the old inline copy in
+     S.switchKnob is gone — M-09). */
   box-shadow:
     inset 0 1px 0 var(--inv-knob-rim),
     0 1px 2px var(--inv-knob-shadow),
-    0 3px 8px -2px var(--inv-knob-shadow) !important;
+    0 3px 8px -2px var(--inv-knob-shadow);
 }
 .inv-switch > span { transform: translateX(var(--inv-x, 0px)); transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
 .inv-switch:active:enabled > span { transform: translateX(var(--inv-x, 0px)) scale(0.94); }
@@ -1142,7 +1257,8 @@ window.__ModuleLoader__.load({
    (WCAG 2.2 SC 2.4.13 Focus Appearance). */
 .inv-btn:focus-visible, .inv-seg-btn:focus-visible, .inv-chip:focus-visible,
 .inv-primary:focus-visible, .inv-link:focus-visible, .inv-ctrl:focus-visible,
-.inv-rail-item:focus-visible, .inv-switch:focus-visible,
+.inv-rail-item:focus-visible, .inv-section-head:focus-visible, .inv-fold-header:focus-visible,
+.inv-switch:focus-visible,
 .inv-search:focus-visible, .inv-textarea:focus-visible {
   outline: 2px solid var(--inv-focus);
   outline-offset: 2px;
@@ -1217,7 +1333,11 @@ window.__ModuleLoader__.load({
 
 /* Section entrance + fold chevron --------------------------------------- */
 .inv-section-body { animation: inv-section-in ${MOTION.slow} ${EASE}; }
-@keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* Opacity ONLY on purpose (D3, #531 t5): the entrance used to slide the pane
+   down from translateY(-4px), so the first row of a freshly opened section
+   moved under the cursor while the header stood still — the "首行跳位" the
+   rhythm pass was asked to fix. A section now fades in place. */
+@keyframes inv-section-in { from { opacity: 0; } to { opacity: 1; } }
 .inv-chev { display: inline-flex; }
 /* A fold header is a row inside a card, so it wears the shared body at the
    card's own radius instead of a rounded-10px button shape. */
@@ -1226,27 +1346,32 @@ window.__ModuleLoader__.load({
   .inv-fold-header:hover { background: var(--inv-body-bg-hover); box-shadow: var(--inv-body-shadow-hover); }
 }
 
-/* A section is ONE group: a bar and its pane, SPACE.sm apart. The wrapper adds
-   NO spacing of its own — the bar carries the group separator (S.sectionHead's
-   marginTop = SPACE.lg), so "between groups" is defined exactly once.
+/* A section is ONE group: a head band and its pane. The wrapper adds NO spacing
+   of its own — S.sectionHeadRow carries the group separator (SPACE.lg = 16px),
+   and the pane sits one rhythm step under the band (--inv-rhythm, also 16px),
+   so "between blocks" and "inside a group" are the same number, defined once.
 
-   History: the wrapper used to add --inv-rhythm (16px) *and* the bar carried an
-   inline marginTop of 16px. The two do not collapse (a flex container's child
-   margins never do), so sections were 32px apart while the bar-to-pane gap was
-   forced to 8px by an !important override — two definitions of the same gap,
-   and the visible symptom was a bar floating away from its own panel. */
+   History: the wrapper used to add --inv-rhythm *and* the bar carried an inline
+   marginTop of 16px. The two do not collapse (a flex container's child margins
+   never do), so sections were 32px apart while the bar-to-pane gap was forced
+   to 8px by an !important override — two definitions of the same gap, and the
+   visible symptom was a bar floating away from its own panel. */
 .inv-section {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
 }
-.inv-section-body { margin-block-start: var(--inv-space-sm); }
+/* One rhythm step under the head band, the same step every block uses above it
+   (D3: 段头 → 面板 = 16px, 与其它卡片间距一致). */
+.inv-section-body { margin-block-start: var(--inv-rhythm); }
 
 /* Section header ---------------------------------------------------------
    The complaint this pass started from: on the page it read as a "glass bar"
    but not as liquid glass, because it carried a hand-made third recipe. It now
    wears the SAME body as every chip and button — one diagonal catchlight, one
-   inner edge, one drop — at full width. Nothing is special-cased any more. */
+   inner edge, one drop. It fills its head row unless the section declares its
+   own tools (a chip on the right), in which case the bar shrinks instead of
+   pushing that chip off the card. */
 .inv-section-head {
   transition: background-color 160ms ease, box-shadow 160ms ease;
   /* 18px: the intermediate step between the 12px chips and the 22px cards. A
@@ -1265,10 +1390,12 @@ window.__ModuleLoader__.load({
 
 /* Toast / notice: solid enough to read over the aurora, so no glass here. */
 .inv-toast {
-  /* Same body, tinted: the danger colour rides in the fill, the rims and the
-     shadow are the shared ones (only the drop grows, because it floats). */
-  background: color-mix(in srgb, var(--inv-danger) 22%, rgba(20, 22, 28, 0.86));
-  border: 1px solid color-mix(in srgb, var(--inv-danger) 26%, transparent);
+  /* Same body as every other pane (the shadow is shared, only the drop grows
+     because it floats). The FILL is neutral here and comes from the tone rule
+     below: it used to be the danger tint unconditionally, so an info or success
+     toast was painted red (L-07). */
+  background: rgba(20, 22, 28, 0.9);
+  border: 1px solid color-mix(in srgb, var(--inv-text-muted) 24%, transparent);
   box-shadow:
     var(--inv-body-shadow),
     0 18px 40px -12px var(--inv-glass-outer);
@@ -1456,35 +1583,69 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Section({ t, title, hint, count, open, onToggle, showCount = true, children }) {
+    /**
+     * A section: a head band and (for `variant: 'fold'`) its pane.
+     *
+     *   tools    the section's OWN controls — chips that filter exactly this list
+     *            (D1: 显示官方条目 lives in the packages section, 显示已隐藏 in the
+     *            skills section). They are rendered next to the bar, so they exist
+     *            whether the body is open or folded: a filter you cannot reach
+     *            while the list is collapsed is a filter that does not exist.
+     *   variant  'fold' (default) a collapsible group; 'link' the same band as a
+     *            navigation row (the overview's three live-settings entries, D3),
+     *            so the panel no longer has a third, hand-built header shape.
+     */
+    function Section({ t, title, hint, count, open, onToggle, showCount = true, tools, notice, variant = 'fold', children }) {
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      // Nulls are dropped so a view can declare "this tool only when it applies"
+      // without leaving an empty tools row behind.
+      const items = (tools === undefined || tools === null ? [] : Array.isArray(tools) ? tools : [tools]).filter(
+        (item) => item !== null && item !== undefined && item !== false,
+      )
+      const isLink = variant === 'link'
+      const bar = h(
+        'button',
+        {
+          type: 'button',
+          // The bar itself carries no separator: S.sectionHeadRow does (see
+          // 10-styles.js), so the bar and its tools share one vertical origin.
+          style: S.sectionBar,
+          // H-05: a control is named by what it is, not by the explanatory
+          // sentence beside it (that sentence repeated the target view's own
+          // description, so a screen reader read it twice).
+          'aria-label': title,
+          'aria-expanded': isLink ? undefined : open ? 'true' : 'false',
+          // `inv-btn` would give it the small-button fill; the full-width bar
+          // carries its own glass in `.inv-section-head`.
+          className: 'inv-section-head',
+          onClick: onToggle,
+        },
+        isLink ? null : h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
+        h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
+        showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
+        hint ? h('span', { style: S.sectionHint, title: hint, 'aria-hidden': 'true' }, hint) : null,
+        // A link row's chevron points at the page it opens, and sits last so the
+        // hint keeps the right edge it has in a fold bar.
+        isLink ? h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }) : null,
+      )
       return h(
         'div',
-        // `inv-section` owns the vertical rhythm: one 16px step above the bar,
-        // one between the bar and its body pane.
+        // `inv-section` owns the vertical rhythm: one 16px step above the head
+        // band, one between the band and its body pane.
         // `flexShrink: 0` inline: the content column's children must never shrink
         // (the "expanded everything, cannot scroll" regression, issue #33).
         { className: 'inv-section', style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
-        h(
-          'button',
-          {
-            type: 'button',
-            style: S.sectionHead,
-            'aria-expanded': open ? 'true' : 'false',
-            // `inv-btn` would give it the small-button fill; the full-width bar
-            // carries its own glass in `.inv-section-head`.
-            className: 'inv-section-head',
-            onClick: onToggle,
-          },
-          h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
-          h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
-          showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
-          hint ? h('span', { style: S.sectionHint, title: hint }, hint) : null,
-        ),
+        h('div', { style: S.sectionHeadRow }, bar, items.length === 0 ? null : h('div', { style: S.sectionTools }, ...items)),
+        // The section's status block sits on the HEAD band, not inside the pane:
+        // a warning about this section must not disappear because the list
+        // happens to be folded (D4 — a skill reference can be missing while the
+        // skills section is closed). One rhythm step above, the same 16px the
+        // pane uses, so the band, the notice and the pane are one column.
+        notice === undefined || notice === null ? null : h('div', { style: S.sectionNotice }, notice),
         // `inv-panel`: this pane is pinned to the section header's own radius.
         // It is a card, but it sits directly under a 12px header, so a 22px
         // corner on both ends read as a different arc from the bar above it.
-        open ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
+        open === true && isLink !== true ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
       )
     }
     /**
@@ -1632,18 +1793,21 @@ window.__ModuleLoader__.load({
      * wrap. Search and stats render under the row, in the page column.
      */
     function Toolbar({ model }) {
-      const actions = model?.actions ?? []
-      const left = actions.filter((action) => action.kind !== 'stamp')
-      const right = actions.filter((action) => action.kind === 'stamp')
-      const control = (action) => {
-        if (action.kind === 'chip') return h(Chip, { key: action.id, ...action })
-        if (action.kind === 'stamp') {
-          return h('span', { key: action.id, 'data-action': action.id, style: S.stamp }, action.label)
-        }
-        return null
-      }
+      // The row is STATUS only. A chip belongs to the section it filters (the
+      // view renders it there), an icon belongs to the nav bar; neither is the
+      // page toolbar's business. The old left group had no producer at all once
+      // the last page-level chip moved into its section (review M-04).
+      const stamps = (model?.actions ?? []).filter((action) => action.kind === 'stamp')
       return [
-        h('div', { key: 'toolbar', 'data-toolbar': 'controls', style: S.toolbar }, h('div', { style: S.toolbarGroup }, ...left.map(control)), h('div', { style: S.toolbarEnd }, ...right.map(control))),
+        h(
+          'div',
+          { key: 'toolbar', 'data-toolbar': 'controls', style: S.toolbar },
+          h(
+            'div',
+            { style: S.toolbarEnd },
+            ...stamps.map((action) => h('span', { key: action.id, 'data-action': action.id, style: S.stamp }, action.label)),
+          ),
+        ),
         model?.search ? SearchField(model.search) : null,
         model?.stats ?? null,
       ]
@@ -1688,6 +1852,7 @@ window.__ModuleLoader__.load({
      *  · past `limit` entries the rest folds behind "还有 N 条" (warningsMore)
      *    and can be re-folded (warningsCollapse) — the old warning block simply
      *    stopped at eight and said nothing;
+     *  · `itemIcon` puts a glyph in front of EVERY entry (one line = icon + text);
      *  · `variant: 'toast'` is the floating bar (role alert), otherwise it is an
      *    inline notice (role status);
      *  · `dismiss` is `{ label, onClick }`; without it there is no close button.
@@ -1695,7 +1860,7 @@ window.__ModuleLoader__.load({
      * Same material and same padding as every other block (S.notice /
      * S.toast + `.inv-notice` / `.inv-toast`); tone only retints the fill.
      */
-    function Notice({ t, tone = 'info', variant = 'notice', title, text, items, limit = 6, dismiss, icon = true, iconName = 'alert', children }) {
+    function Notice({ t, tone = 'info', variant = 'notice', title, text, items, limit = 6, dismiss, icon = true, itemIcon = false, iconName = 'alert', role, children }) {
       const list = Array.isArray(items) ? items.filter((item) => item !== null && item !== undefined && String(item).length > 0) : []
       const [expanded, setExpanded] = React.useState(false)
       const overflowing = list.length > limit
@@ -1708,7 +1873,9 @@ window.__ModuleLoader__.load({
         'div',
         {
           className: isToast ? 'inv-toast' : 'inv-notice',
-          role: isDanger ? 'alert' : 'status',
+          // Default follows the tone; a caller that knows better (a failed
+          // BACKGROUND read is not an alarm the user triggered) passes its own.
+          role: role !== undefined ? role : isDanger ? 'alert' : 'status',
           'data-tone': tone,
           'data-variant': variant,
           style: isToast ? { ...S.toast, ...(dismiss ? {} : { alignItems: 'flex-start' }) } : { ...S.notice, alignSelf: 'stretch' },
@@ -1717,14 +1884,21 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { style: S.noticeBody },
-          title ? h('strong', { style: S.noticeTitle }, title) : null,
+          title ? h('strong', { style: itemIcon ? S.noticeTitleIndented : S.noticeTitle }, title) : null,
           text ? h('span', { style: S.noticeItem }, text) : null,
           shown.length === 0
             ? children ?? null
             : h(
                 'ul',
                 { style: S.noticeList },
-                ...shown.map((item, index) => h('li', { key: `n-${index}`, style: S.noticeItem }, String(item))),
+                ...shown.map((item, index) =>
+                  h(
+                    'li',
+                    { key: `n-${index}`, style: itemIcon ? S.noticeRow : S.noticeItem },
+                    itemIcon ? h(Icon, { name: iconName, size: 14, style: { color: toneColor, marginTop: '1px' } }) : null,
+                    itemIcon ? h('span', { style: S.noticeText }, String(item)) : String(item),
+                  ),
+                ),
               ),
           overflowing
             ? h(
@@ -1759,44 +1933,211 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Warnings — the host's warning list as one Notice (D4), or nothing.
+     *
+     * `limit: 8` folds the rest behind "还有 N 条" instead of silently dropping
+     * them (the old block stopped at eight and said nothing), and `itemIcon`
+     * gives every entry its own glyph so one long message reads as icon + text
+     * and wraps at any width. The material, the radius and the type ramp are the
+     * Notice's own: this is a call site, not a second implementation.
+     */
+    function Warnings({ t, warnings, limit = 8 }) {
+      const items = (warnings ?? []).map((warning) => warning?.message ?? warning?.code).filter(Boolean)
+      if (items.length === 0) return null
+      return h(Notice, { t, tone: 'warning', title: t('warnings'), icon: false, itemIcon: true, items, limit })
+    }
+
+    /**
      * ListRow — the slot contract for a row that ends in controls (D7).
      *
      *   leading   chevron / icon column
      *   main      title + secondary lines
      *   meta      badges; this is the ONLY slot allowed to wrap
-     *   trailing  switch / buttons; never wraps, always in reading order
+     *   trailing  inline buttons, then the switch, then the busy spinner
+     *   detail    the pane a row expands into (optional)
      *
-     * The order is fixed here so ten rows cannot drift into three different
-     * orders again. Views that have not migrated keep their own markup; this is
-     * the shape they migrate to.
+     * The order is fixed HERE so ten rows cannot drift into three different
+     * orders again: `trailing` is handed over already ordered, and every slot is
+     * rendered in the order above.
+     *
+     * Without `detail` the row is FLAT — the slots are direct children of the row
+     * element (44px minimum, hairline, wrapping). That is deliberate: a switch
+     * must stay a direct child of its row, both because the row is the tap target
+     * and because "this switch belongs to this row" has to be readable from the
+     * markup. Rows that expand get one extra level: head row + pane.
      */
-    function ListRow({ leading, main, meta, trailing, style, className, onClick, rowKey, last, ...rest }) {
-      const body = h(
+    function ListRow({ leading, main, meta, trailing, detail, style, mainStyle, className, onClick, rowKey, last, expanded, ...rest }) {
+      const slots = [
+        leading ?? null,
+        h('div', { key: 'main', style: { ...S.rowMain, ...mainStyle } }, ...(Array.isArray(main) ? main : [main])),
+        meta === undefined || meta === null ? null : h('div', { key: 'meta', style: S.subRow }, ...(Array.isArray(meta) ? meta : [meta])),
+        // `trailing` is spread, not nested: the controls stay DIRECT children of
+        // the row, so "the switch of this row" is answerable from the markup.
+        ...(trailing === undefined || trailing === null ? [] : Array.isArray(trailing) ? trailing : [trailing]),
+      ]
+      const interactive =
+        onClick === undefined
+          ? {}
+          : { role: 'button', tabIndex: 0, 'data-interactive': 'true', onClick, onKeyDown: activate(onClick) }
+      // The DOM shape is decided by "does this row expand?", NOT by whether it is
+      // expanded right now: a row that starts flat and grows a wrapper when it
+      // opens moves its own first line (the 首行跳位 D3 reports).
+      if (expanded === undefined) {
+        return h(
+          'div',
+          {
+            ...rest,
+            key: rowKey,
+            className: onClick === undefined ? className : className === undefined ? 'inv-row' : `inv-row ${className}`,
+            ...interactive,
+            'aria-expanded': expanded,
+            style: { ...S.row, ...(last === true ? S.rowLast : {}), flexWrap: 'wrap', gap: space(SPACE.md), ...style },
+          },
+          ...slots,
+        )
+      }
+      return h(
         'div',
-        {
-          ...rest,
-          key: rowKey,
-          className,
-          style: { ...S.row, ...(last === true ? S.rowLast : {}), flexDirection: 'column', alignItems: 'stretch', gap: space(SPACE.xs), ...style },
-        },
+        { ...rest, key: rowKey, className, style: { ...S.row, ...(last === true ? S.rowLast : {}), flexDirection: 'column', alignItems: 'stretch', gap: space(SPACE.sm), ...style } },
         h(
           'div',
           {
-            role: onClick === undefined ? undefined : 'button',
-            tabIndex: onClick === undefined ? undefined : 0,
+            ...interactive,
             className: onClick === undefined ? undefined : 'inv-row',
-            'data-interactive': onClick === undefined ? undefined : 'true',
-            style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: space(SPACE.md), cursor: onClick === undefined ? 'default' : 'pointer', minWidth: 0 },
-            onClick,
-            onKeyDown: onClick === undefined ? undefined : activate(onClick),
+            'aria-expanded': expanded,
+            style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: space(SPACE.md), minWidth: 0, cursor: onClick === undefined ? 'default' : 'pointer' },
           },
-          leading ?? null,
-          h('div', { style: S.rowMain }, ...(Array.isArray(main) ? main : [main])),
-          meta === undefined || meta === null ? null : h('div', { style: S.subRow }, meta),
-          trailing ?? null,
+          ...slots,
         ),
+        detail,
       )
-      return body
+    }
+
+    // ---- the form kit --------------------------------------------------------
+    //
+    // One definition per control the configuration views need:
+    //
+    //   Field      a label, its control and an optional hint, as one column
+    //   Input      the single-line field (`secret` is a type, not a control)
+    //   TextArea   the multi-line editor (prompt text, imported envelope)
+    //   Select     the single-choice field (transport mode, credential kind)
+    //   Hint       the caption line that explains a control or a block
+    //   ValueRow   a read-only label/value line inside a detail pane
+    //   Button     primary / secondary / danger — one geometry per kind
+    //
+    // Before #531 t6 each of the five views built its own `<label style={{display:
+    // 'flex', flexDirection:'column', gap:'4px'}}>`, its own input geometry and its
+    // own button cluster: three field heights (34/32/36), two radii, a delete that
+    // was a chip in one view and a link in another. The surface itself
+    // (`.inv-field`) and the geometry (S.field) were already single-source; what
+    // was missing was the composition, so that is all this is.
+
+    /** A labelled control, one column: label, control, hint. */
+    function Field({ label, hint, style, children, ...rest }) {
+      const control = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      return h(
+        'label',
+        { ...rest, style: { display: 'flex', flexDirection: 'column', gap: space(SPACE.xs), minWidth: 0, ...style } },
+        label === undefined || label === null ? null : h('span', { style: S.fieldLabel }, label),
+        ...control,
+        hint === undefined || hint === null ? null : h('span', { style: S.hint }, hint),
+      )
+    }
+
+    /** The single-line field. `secret` renders the password input. */
+    function Input({ secret, type, className, style, ...rest }) {
+      return h('input', {
+        ...rest,
+        type: secret === true ? 'password' : type === undefined ? 'text' : type,
+        className: className === undefined ? 'inv-field' : `inv-field ${className}`,
+        style: { ...S.field, ...style },
+      })
+    }
+
+    /** The multi-line editor: the field's surface, no fixed height. */
+    function TextArea({ mono, minHeight = '120px', className, style, ...rest }) {
+      return h('textarea', {
+        ...rest,
+        className: className === undefined ? 'inv-field inv-textarea' : `inv-field inv-textarea ${className}`,
+        style: {
+          ...S.field,
+          height: 'auto',
+          minHeight,
+          margin: 0,
+          resize: 'vertical',
+          padding: `${space(SPACE.sm)} ${space(SPACE.md)}`,
+          lineHeight: 1.6,
+          ...(mono === true ? { fontFamily: FONT_MONO, fontSize: '12.5px' } : {}),
+          ...style,
+        },
+      })
+    }
+
+    /** The single-choice field. Its options are the caller's markup. */
+    function Select({ className, style, children, ...rest }) {
+      const options = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      return h('select', { ...rest, className: className === undefined ? 'inv-field' : `inv-field ${className}`, style: { ...S.field, ...style } }, ...options)
+    }
+
+    /** The caption line under a control, or above a block it explains. */
+    function Hint({ tone, style, children }) {
+      const tint = tone === 'danger' ? C.danger : tone === 'success' ? C.success : tone === 'warning' ? C.warning : null
+      return h('span', { style: { ...S.hint, ...(tint === null ? {} : { color: tint }), ...style } }, ...(Array.isArray(children) ? children : [children]))
+    }
+
+    /**
+     * A read-only label/value line (credential detail, provider detail).
+     *
+     * The label column is a fixed 88px so two detail panes line up; the value
+     * wraps instead of pushing the label around.
+     */
+    function ValueRow({ label, children }) {
+      const value = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
+      return h(
+        'div',
+        { style: { display: 'flex', alignItems: 'baseline', gap: space(SPACE.md), minWidth: 0 } },
+        h('span', { style: { ...S.fieldLabel, flex: '0 0 88px' } }, label),
+        h('span', { style: { ...S.hint, color: C.text, flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' } }, ...value),
+      )
+    }
+
+    /**
+     * A button. Three kinds, three geometries — and no view builds its own:
+     *
+     *   primary     the one filled action on a form (save, install)
+     *   secondary   everything else, in the panel's compact chip shape
+     *   danger      destructive (delete a credential, rotate the vault key). The
+     *               colour is `data-tone`: a control class is CSS-owned, so an
+     *               inline colour would outrank the hover rule underneath it.
+     *
+     * `disabled` dims and blocks; it does NOT drop the handler, because several
+     * call sites re-check their own state when invoked (and the tests drive those
+     * handlers directly).
+     */
+    function Button({ kind = 'secondary', label, disabled, onClick, type = 'button', icon, title, style, ...rest }) {
+      const isDisabled = disabled === true
+      const isPrimary = kind === 'primary'
+      const isDanger = kind === 'danger'
+      const geometry = isPrimary
+        ? { ...S.primary, ...(isDisabled ? { opacity: 0.5, cursor: 'default' } : {}) }
+        : isDanger
+          ? { ...S.linkBtn, ...(isDisabled ? S.linkBtnDisabled : {}) }
+          : { ...S.chip, ...(isDisabled ? { opacity: 0.5, cursor: 'default' } : {}) }
+      return h(
+        'button',
+        {
+          ...rest,
+          type,
+          className: isPrimary ? 'inv-primary' : isDanger ? 'inv-btn inv-link' : 'inv-btn inv-chip',
+          'data-tone': isDanger ? 'danger' : undefined,
+          disabled: isDisabled,
+          title: title ?? label,
+          style: { ...geometry, ...style },
+          onClick,
+        },
+        icon === undefined || icon === null ? null : h(Icon, { name: icon, size: 16 }),
+        label,
+      )
     }
     // ---- model: pure functions over the snapshot payload ----------------------
     //
@@ -1925,6 +2266,78 @@ window.__ModuleLoader__.load({
     }
 
     /** Left-sidebar entry icon: a boxed list, matching what the panel shows. */
+    /**
+     * Which section a snapshot warning belongs to (D4).
+     *
+     * The warning list used to be one block at the top of the page, so a missing
+     * skill reference sat above the packages it has nothing to do with. A code
+     * naming a section is rendered INSIDE that section; anything without a
+     * section here (a failed session scan, a large payload) stays on the page,
+     * where it actually belongs. Unknown codes are page-level on purpose: a new
+     * host warning must still be visible somewhere without a client change.
+     */
+    const WARNING_SECTION = {
+      'orphan-package': 'packages',
+      'mcp-no-tools': 'mcp',
+      'mcp-failed': 'mcp',
+      'skill-duplicate': 'skills',
+      'skill-invalid': 'skills',
+      'skill-ref-missing': 'skills',
+      'skills-registry-failed': 'skills',
+      'workspaces-list-failed': 'workspaces',
+      'workspaces-unavailable': 'workspaces',
+    }
+    /** The warnings for one section, in host order. */
+    const warningsFor = (warnings, section) => (warnings ?? []).filter((warning) => WARNING_SECTION[warning?.code] === section)
+    /** The warnings that name no section (or name one this page does not render). */
+    const warningsElsewhere = (warnings) =>
+      (warnings ?? []).filter((warning) => WARNING_SECTION[warning?.code] === undefined)
+
+    /**
+     * The toolbar actions every SNAPSHOT view declares: the refresh icon (the
+     * shell paints `kind: icon` in the nav bar) and the "generated at" stamp.
+     *
+     * Three views declared this same pair by hand (overview, workspace list,
+     * workspace detail, sync) — review C13.3. One helper, so a new snapshot
+     * view cannot forget the spinner state or phrase the stamp differently.
+     */
+    function snapshotChrome(ctx) {
+      const { t, actions, state } = ctx
+      const generated = ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'
+      return [
+        {
+          id: 'refresh',
+          kind: 'icon',
+          icon: 'refresh',
+          label: t('refresh'),
+          title: t('refresh'),
+          busy: state.status === 'loading',
+          onClick: () => actions.load(true),
+        },
+        { id: 'stamp', kind: 'stamp', label: t('generatedAt') + ' ' + generated },
+      ]
+    }
+
+    /**
+     * Why a row cannot be switched, in the host's own vocabulary (C5).
+     *
+     * The host already says why (`disabledReason`): no writable patch, vaulted,
+     * runtime-registered, unreadable, project-scoped. The panel used to ignore
+     * all five and draw one generic badge — which MISLABELLED an unreadable
+     * global skill as "project-scoped". Unknown values fall back to the
+     * generic sentence, so a future reason degrades instead of lying.
+     */
+    const TOGGLE_REASON_KEYS = {
+      'no-writable-patch': 'toggleReasonNoPatch',
+      vaulted: 'toggleReasonVaulted',
+      runtime: 'toggleReasonRuntime',
+      unreadable: 'toggleReasonUnreadable',
+      'project-scope': 'toggleReasonProjectScope',
+    }
+    function toggleReason(t, item, fallbackKey) {
+      const key = TOGGLE_REASON_KEYS[item?.disabledReason]
+      return t(key === undefined ? fallbackKey : key)
+    }
     // ---- shell: the navigation rail ------------------------------------------
     /**
      * Left navigation rail (issue #91): the six views in two labelled groups.
@@ -2034,7 +2447,13 @@ window.__ModuleLoader__.load({
       // does not re-render the panel.
       const [scrolled, setScrolled] = React.useState(false)
 
+      // C2 (#531 t9): the refresh icon is never disabled, so two loads can be in
+      // flight; without a sequence number the OLDER response lands last and puts
+      // the previous snapshot back on screen (a write followed by a manual
+      // refresh looked like the write had failed). Only the newest load commits.
+      const loadSeq = React.useRef(0)
       const load = React.useCallback(async (force) => {
+        const mine = ++loadSeq.current
         setStatus('loading')
         setMessage('')
         try {
@@ -2045,11 +2464,13 @@ window.__ModuleLoader__.load({
           })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const payload = await response.json()
+          if (mine !== loadSeq.current) return
           setData(payload)
           // Align the hidden list with the snapshot before it is displayed (#515).
           setHiddenSkills((prev) => pruneHiddenSkills(prev, payload))
           setStatus('ready')
         } catch (error) {
+          if (mine !== loadSeq.current) return
           setMessage(error && error.message ? error.message : String(error))
           setStatus('error')
         }
@@ -2183,7 +2604,9 @@ window.__ModuleLoader__.load({
         [load, t],
       )
 
-      React.useEffect(() => installStyles(), [])
+      // The stylesheet is installed by boot (99-boot/10-apply.js): apply() runs
+      // before this component mounts and installStyles() is idempotent, so a
+      // second effect here only ever received the no-op cleanup (review C13.4).
       React.useEffect(() => {
         load(false)
       }, [load])
@@ -2244,7 +2667,11 @@ window.__ModuleLoader__.load({
           navNode,
           h(
             'div',
-            { style: S.body, className: 'inv-body' },
+            // H-01: this is a LAYOUT row, and it used to carry the class name
+            // of the control material (.inv-body), so the content column picked
+            // up a raised fill that pushed .inv-link / rail / badge under 4.5:1.
+            // Layout and material are different namespaces.
+            { style: S.body, className: 'inv-frame' },
             navRailFor(rails),
             h(
               'div',
@@ -2353,7 +2780,6 @@ window.__ModuleLoader__.load({
       const totals = snapshotTotals(data)
       const workspaceList = Array.isArray(data?.workspaces) ? data.workspaces : []
       const activeWorkspace = workspaceList.find((workspace) => workspace.id === currentWorkspace) ?? null
-      const showList = view === 'workspaces' || (view === 'workspace' && activeWorkspace === null)
       const openWorkspace = (id) => {
         setCurrentWorkspace(id)
         setWsQuery('')
@@ -2383,19 +2809,15 @@ window.__ModuleLoader__.load({
           toggleItem,
           detailOpen,
           toggleDetail,
+          // C12: only what a view actually reads. The blocked flags are derived
+          // by the one view that uses them (the overview), so there is no second
+          // copy here that could disagree.
           globalBusy,
-          globalBlocked: globalBusy.length > 0,
-          globalNotice,
-          setGlobalNotice,
           vaultBusy,
-          vaultBlocked: vaultBusy.length > 0,
           wsBusy,
           status,
-          workspaceList,
           activeWorkspace,
-          showList,
           openWorkspace,
-          scrolled,
         },
       }
       const current = viewOf(view)
@@ -2448,8 +2870,24 @@ window.__ModuleLoader__.load({
         persistentHost('sync', view === 'sync', h(SyncPanel, { key: 'sync-panel', t, ui, onReloadSnapshot: () => load(true) })),
       ]
 
+      // C1 (#531 t9): the skeleton and the first-load error bar only cover the
+      // data === null states, so a failed REFRESH stopped the spinner and said
+      // nothing — `message` had no reader at all. The panel keeps the data it
+      // already has and says so, with the one action that helps.
+      const refreshFailed =
+        status === 'error' && data !== null
+          ? h(Notice, {
+              key: 'refresh-error',
+              t,
+              tone: 'danger',
+              text: t('refreshFailed') + (message ? ' (' + message + ')' : ''),
+              dismiss: { label: t('retry'), kind: 'primary', onClick: () => load(true) },
+            })
+          : null
+
       // One Notice per status, four instances of the same primitive (D10).
       const notices = [
+        refreshFailed,
         wsError.length > 0
           ? h(Notice, {
               key: 'ws-error',
@@ -2594,9 +3032,19 @@ window.__ModuleLoader__.load({
     // switch) arrive through `state` / `hidden`, which is exactly what makes
     // "this chip belongs to that view" inspectable instead of accidental.
     //
-    // The skill/hidden chip is declared HERE because the overview is a skill
-    // surface. t5 moves it from the toolbar into the skills section itself
-    // (D1); until then this list is the single place that decides.
+    // The two filters are NOT in the page toolbar (#531 t5, D1). They belong to
+    // the list they filter:
+    //
+    //   · 显示官方条目  — the packages section's own tool: it changes that list
+    //     and nothing else;
+    //   · 显示已隐藏    — the skills section's own tool, declared here and in the
+    //     workspace detail's skills section, and nowhere else. A chip in the page
+    //     toolbar belongs to every block below it, which is how it used to appear
+    //     on the workspace list and the sync page.
+    //
+    // Because a section renders its tools next to its bar (Section primitive),
+    // the chip is reachable while the section is folded — a filter you cannot
+    // reach without opening the list is a filter that does not exist.
 
     const globalView = defineView({
       id: 'global',
@@ -2611,48 +3059,17 @@ window.__ModuleLoader__.load({
       },
 
       /**
-       * Everything the toolbar shows for this view, in reading order:
-       * the official switch, the hidden-skills chip, the refresh icon (rendered
-       * by the shell in the nav bar, because it is chrome) and the stamp.
+       * The page toolbar: the refresh icon (rendered by the shell in the nav bar)
+       * and the "generated at" stamp. No chip — see the header comment.
        */
       toolbar(ctx) {
-        const { t, actions, hidden, state, ui } = ctx
+        const { t, state, ui } = ctx
         const { S } = ui
-        const specs = []
-        specs.push({
-          id: 'official',
-          kind: 'chip',
-          label: state.showOfficial ? t('hideOfficial') : t('showOfficial'),
-          title: t('officialHint'),
-          active: state.showOfficial,
-          onClick: () => state.setShowOfficial((prev) => !prev),
-        })
-        if (hidden.hiddenSkills.length > 0) {
-          specs.push({
-            id: 'hiddenSkills',
-            kind: 'chip',
-            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
-            title: t('hiddenSkillsHint'),
-            active: hidden.showHiddenSkills,
-            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
-          })
-        }
-        specs.push({
-          id: 'refresh',
-          kind: 'icon',
-          icon: 'refresh',
-          label: t('refresh'),
-          title: t('refresh'),
-          busy: state.status === 'loading',
-          onClick: () => actions.load(true),
-        })
-        specs.push({
-          id: 'stamp',
-          kind: 'stamp',
-          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-        })
+        // C13.2: computed once; the four stat cells used to call snapshotTotals
+        // each and rebuild the object four times per render.
+        const totals = snapshotTotals(ctx.data)
         return {
-          actions: specs,
+          actions: snapshotChrome(ctx),
           search: {
             value: state.query,
             placeholder: t('search'),
@@ -2663,9 +3080,9 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'inv-card inv-glass', 'data-stats': 'overview', style: { ...S.card, ...S.stats } },
             ...[
-              [t('packages'), snapshotTotals(ctx.data).packages],
-              [t('mcp'), snapshotTotals(ctx.data).mcp],
-              [t('skills'), snapshotTotals(ctx.data).skills],
+              [t('packages'), totals.packages],
+              [t('mcp'), totals.mcp],
+              [t('skills'), totals.skills],
               [t('wsWorkspaces'), Array.isArray(ctx.data?.workspaces) ? ctx.data.workspaces.length : 0],
             ].map(([label, value]) =>
               h(
@@ -2679,10 +3096,10 @@ window.__ModuleLoader__.load({
         }
       },
 
-      /** The body: the warning notice, the two live-settings links, three sections. */
+      /** The body: the live-settings links, then the three sections. */
       render(ctx) {
         const { t, data, ui, hidden, state, actions } = ctx
-        const { S, C } = ui
+        const { S, T } = ui
         const q = state.query.trim().toLowerCase()
         const allPackages = data?.packages ?? []
         const packages = allPackages.filter(
@@ -2707,6 +3124,14 @@ window.__ModuleLoader__.load({
         // needs its own message; "nothing installed" would be a lie.
         const hiddenPackages = state.showOfficial ? 0 : allPackages.filter(isOfficialEntry).length
         const warnings = data?.warnings ?? []
+        // One notice per owner, built only when it has entries: a component that
+        // resolves to null would leave an empty element (and its padding) in the
+        // page column, which is not the same thing as "there is nothing to say".
+        const noticeFor = (section) => {
+          const list = warningsFor(warnings, section)
+          return list.length === 0 ? null : h(Warnings, { t, warnings: list })
+        }
+        const pageWarnings = warningsElsewhere(warnings)
         // Capability bits: a false means the host cannot persist that kind at
         // all, so the whole section renders its switches disabled.
         const globalMcpLocked = data?.globalToggle?.mcp === false
@@ -2714,6 +3139,11 @@ window.__ModuleLoader__.load({
         // "Move all" only makes sense while a globally registered skill is still
         // outside the vault.
         const vaultCandidates = (data?.skills ?? []).filter((item) => item.global === true && item.vaulted !== true)
+        // C6: when the host cannot persist a switch at all, the section says so.
+        // A disabled control with no reason reads as a broken control.
+        const lockReason = (locked) =>
+          locked !== true ? null : data?.globalToggle?.via === null ? t('globalToggleLockedNoPatch') : t('globalToggleLocked')
+
         // A write in flight blocks EVERY switch of that kind (not just the row):
         // the host serialises them, so a second click would queue behind the
         // first with no feedback at all.
@@ -2726,29 +3156,253 @@ window.__ModuleLoader__.load({
         // its parent chain plus its key: rendering it under a Section here and
         // under a wrapper div on the dedicated view made two instances, and
         // navigating between them remounted and discarded local state.
-        const liveSectionRow = (key, title, hint, target) =>
-          h(
-            'div',
-            { key: 'link-' + key, style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'inv-section-head',
-                style: S.sectionHead,
-                onClick: () => state.setView(target),
-              },
-              h('span', { className: 'inv-chev', style: { ...S.chev, transform: 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
-              h('span', { style: S.sectionTitle }, title),
-              h('span', { style: S.sectionHint }, hint),
-            ),
-          )
-
         const liveSections = [
-          liveSectionRow('providers', t('providerSection'), t('providerHint'), 'providers'),
-          liveSectionRow('credentials', t('credentialSection'), t('credentialToolHint'), 'credentials'),
-          liveSectionRow('prompt', t('promptSection'), t('promptDescription'), 'prompt'),
+          h(Section, { key: 'link-providers', t, variant: 'link', showCount: false, title: t('providerSection'), hint: t('providerHint'), onToggle: () => state.setView('providers') }),
+          h(Section, { key: 'link-credentials', t, variant: 'link', showCount: false, title: t('credentialSection'), hint: t('credentialToolHint'), onToggle: () => state.setView('credentials') }),
+          h(Section, { key: 'link-prompt', t, variant: 'link', showCount: false, title: t('promptSection'), hint: t('promptDescription'), onToggle: () => state.setView('prompt') }),
         ]
+
+        // The two section-scoped filters (see the header comment).
+        const officialChip = h(Chip, {
+          id: 'official',
+          label: state.showOfficial ? t('hideOfficial') : t('showOfficial'),
+          title: t('officialHint'),
+          active: state.showOfficial,
+          onClick: () => state.setShowOfficial((prev) => !prev),
+        })
+        const hiddenChip =
+          hidden.hiddenSkills.length === 0
+            ? null
+            : h(Chip, {
+                id: 'hiddenSkills',
+                label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
+                title: t('hiddenSkillsHint'),
+                active: hidden.showHiddenSkills,
+                onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
+              })
+
+        /** The row chevron every expandable row starts with (order D7). */
+        const chevron = (open) =>
+          h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 15 }))
+
+        // ---- packages ---------------------------------------------------------
+        const packageRows = packages.map((item, index) =>
+          h(ListRow, {
+            key: `pkg-${item.name}-${index}`,
+            rowKey: `pkg-${item.name}-${index}`,
+            last: index === packages.length - 1,
+            main: [
+              h('span', { key: 'name', style: S.rowTitleMono }, item.name),
+              item.version || item.spec ? h('span', { key: 'version', style: S.rowSub }, item.version ?? item.spec) : null,
+            ],
+            meta: [
+              ...(item.declaredBy ?? []).map((source) =>
+                h(Badge, { key: `d-${source}`, label: source === 'dependencies' ? t('declaresDeps') : source }),
+              ),
+              item.loaded ? h(Badge, { key: 'loaded', label: t('loaded'), tone: 'success', dot: true }) : null,
+              item.orphan ? h(Badge, { key: 'orphan', label: t('orphan'), tone: 'danger', dot: true }) : null,
+              !item.loaded && !item.orphan && item.rowless === true ? h(Badge, { key: 'rowless', label: t('noRow') }) : null,
+              !item.loaded && !item.orphan && item.rowless !== true && item.fiberPhase !== null && item.fiberPhase !== undefined
+                ? h(Badge, { key: 'inactive', label: t('inactive'), tone: 'warning', dot: true })
+                : null,
+            ],
+          }),
+        )
+
+        // ---- MCP servers ------------------------------------------------------
+        const mcpRows = mcp.map((item, index) => {
+          const key = `mcp-${item.entryId}`
+          const isOpen = state.expanded[key] === true
+          const tone =
+            item.status === 'connected' ? 'success' : item.status === 'failed' ? 'danger' : item.status === 'disabled' ? undefined : 'warning'
+          const statusLabel =
+            item.status === 'connected'
+              ? t('statusConnected')
+              : item.status === 'failed'
+                ? t('statusFailed')
+                : item.status === 'disabled'
+                  ? t('disabled')
+                  : t('statusNoTools')
+          const isOn = item.enabled === true
+          const rowLocked = item.toggleable === false
+          const switchable = !rowLocked && !globalMcpLocked
+          return h(ListRow, {
+            key,
+            rowKey: key,
+            last: index === mcp.length - 1,
+            expanded: isOpen ? 'true' : 'false',
+            onClick: () => state.toggleItem(key),
+            leading: chevron(isOpen),
+            main: [
+              h('span', { key: 'server', style: S.rowTitle }, item.server),
+              item.command || item.url ? h('span', { key: 'endpoint', style: S.rowMono }, item.command ?? item.url) : null,
+              isOn ? null : h('span', { key: 'registry', style: S.rowSub }, t('registryOnlyNote')),
+            ],
+            meta: [
+              h(Badge, { key: 'status', label: statusLabel, tone, dot: true }),
+              h(Badge, { key: 'tools', label: `${item.toolCount} ${t('toolsCount')}` }),
+              item.transport ? h(Badge, { key: 'transport', label: item.transport }) : null,
+              item.source && item.source !== 'bundle' ? h(Badge, { key: 'source', label: t(`source_${item.source}`) }) : null,
+              !isOn ? h(Badge, { key: 'registryOnly', label: t('registryOnly') }) : null,
+              // C5: the host already says WHY (disabledReason); the badge quotes it.
+              rowLocked ? h(Badge, { key: 'locked', label: toggleReason(t, item, 'toggleUnavailableMcp'), tone: 'warning' }) : null,
+            ],
+            // Order (D7): inline buttons, then the switch, then the busy spinner.
+            trailing: [
+              h(Switch, {
+                key: 'switch',
+                checked: isOn,
+                disabled: !switchable || globalBlocked,
+                label: item.server,
+                stateLabel: isOn ? t('toggleOn') : t('toggleOff'),
+                onToggle: () => actions.global({ kind: 'mcp', name: item.server, enabled: !isOn }),
+              }),
+              state.globalBusy === `mcp|${item.server}` ? h('span', { key: 'busy', style: S.spinner, className: 'inv-spin' }) : null,
+            ],
+            detail: isOpen
+              ? (item.toolNames ?? []).length === 0
+                ? h('div', { style: S.empty }, t('noTools'))
+                : h(
+                    'ul',
+                    { style: S.edgeList },
+                    ...item.toolNames.map((name) => h('li', { key: `mt-${name}`, style: S.edge }, h('code', { style: T.mono }, name))),
+                  )
+              : null,
+          })
+        })
+
+        // ---- skills -----------------------------------------------------------
+        const skillRows = skills.map((item, index) => {
+          const key = `skill-${item.name}`
+          const isOpen = state.expanded[key] === true
+          const edges = item.edges ?? []
+          const isOn = item.disabled !== true
+          const rowLocked = item.toggleable === false
+          const switchable = !rowLocked && !globalSkillLocked
+          const vaulted = item.vaulted === true
+          const globalSkill = item.global === true
+          const isHidden = hidden.hiddenSkills.includes(item.name)
+          // Vault moves only apply to skills that are globally registered
+          // and still live in the global root.
+          const showVaultIn = !vaulted && globalSkill && item.toggleable !== false
+          const vaultRowBusy = state.vaultBusy === `in|${item.name}` || state.vaultBusy === `out|${item.name}`
+          return h(ListRow, {
+            key,
+            rowKey: key,
+            last: index === skills.length - 1,
+            expanded: isOpen ? 'true' : 'false',
+            onClick: () => state.toggleItem(key),
+            leading: chevron(isOpen),
+            main: [
+              h(
+                'div',
+                { key: 'title', style: S.subRow },
+                h('span', { style: S.rowTitle }, item.name),
+                h(Badge, { label: item.source ?? 'disk' }),
+                h(Badge, { label: vaulted ? t('vaultScope') : globalSkill ? t('globalScope') : t('projectScope') }),
+                item.disabled ? h(Badge, { label: t('shadowed'), tone: 'warning', dot: true }) : null,
+              ),
+              vaulted ? h('span', { key: 'vaulted', style: S.rowSub }, t('vaultedNote')) : null,
+              item.description ? h('span', { key: 'description', style: S.note }, item.description) : null,
+            ],
+            // The dimming is per-column: dimming the row would dim its switch too
+            // and read as disabled while it is still operable (S.rowTextHidden).
+            mainStyle: isHidden ? S.rowTextHidden : undefined,
+            meta: [
+              item.deps && item.deps.assets > 1
+                ? h(Badge, {
+                    key: 'assets',
+                    label: `${item.deps.assets} ${t('skillAssets')}`,
+                    tone: item.deps.missing > 0 ? 'danger' : undefined,
+                    dot: item.deps.missing > 0,
+                  })
+                : null,
+              h(Badge, { key: 'edges', label: `${edges.length} ${t('edges')}`, tone: edges.length > 0 ? 'success' : undefined, dot: edges.length > 0 }),
+              // C5: an unreadable global skill used to be labelled 「项目级技能」 — a
+              // wrong attribution. The reason now comes from the host's own code.
+              vaulted || !rowLocked ? null : h(Badge, { key: 'lockedSkill', label: toggleReason(t, item, 'toggleUnavailableProject'), tone: 'warning' }),
+            ],
+            // Order (D7): inline buttons first (vault move, then the per-row hide),
+            // then the switch, then the two busy spinners.
+            trailing: [
+              vaulted
+                ? h(RowButton, {
+                    key: 'vaultOut',
+                    label: t('vaultOut'),
+                    disabled: vaultBlocked,
+                    onClick: () => actions.vault({ action: 'out', name: item.name }),
+                  })
+                : showVaultIn
+                  ? h(RowButton, {
+                      key: 'vaultIn',
+                      label: t('vaultIn'),
+                      disabled: vaultBlocked,
+                      onClick: () => actions.vault({ action: 'in', name: item.name }),
+                    })
+                  : null,
+              h(RowIconButton, {
+                key: 'hide',
+                label: isHidden ? `${t('unhideSkill')} ${item.name}` : `${t('hideSkill')} ${item.name}`,
+                icon: isHidden ? 'eye' : 'eyeOff',
+                onClick: () => hidden.setSkillHidden(item.name, !isHidden),
+              }),
+              vaulted
+                ? null
+                : h(Switch, {
+                    key: 'switch',
+                    checked: isOn,
+                    disabled: !switchable || globalBlocked,
+                    label: item.name,
+                    stateLabel: isOn ? t('toggleOn') : t('toggleOff'),
+                    onToggle: () => actions.global({ kind: 'skill', name: item.name, enabled: !isOn }),
+                  }),
+              vaultRowBusy ? h('span', { key: 'vaultBusy', style: S.spinner, className: 'inv-spin' }) : null,
+              state.globalBusy === `skill|${item.name}` ? h('span', { key: 'busy', style: S.spinner, className: 'inv-spin' }) : null,
+            ],
+            detail: isOpen
+              ? h(
+                  'div',
+                  { style: S.rowDetail },
+                  (item.deps?.edges ?? []).length === 0
+                    ? null
+                    : h(
+                        'div',
+                        { style: S.rowDetailGroup },
+                        h('span', { style: S.note }, `${t('skillAssetRefs')} · ${t('skillAssetsHint')}`),
+                        h(
+                          'ul',
+                          { style: S.edgeList },
+                          ...item.deps.edges.map((dep, at) =>
+                            h(
+                              'li',
+                              { key: `ref-${at}`, style: S.edge },
+                              h('code', { style: T.mono }, `${dep.from} → ${dep.to}`),
+                              dep.exists ? null : h(Badge, { label: t('skillRefMissing'), tone: 'danger', dot: true }),
+                            ),
+                          ),
+                        ),
+                      ),
+                  edges.length === 0
+                    ? h('div', { style: S.empty }, t('noEdges'))
+                    : h(
+                        'ul',
+                        { style: S.edgeList },
+                        ...edges.map((edge, at) =>
+                          h(
+                            'li',
+                            { key: `edge-${at}`, style: S.edge },
+                            h('code', { style: T.mono }, edge.id),
+                            h(Badge, { label: edgeKindLabel(t, edge.kind) }),
+                            h(Badge, { label: confidenceLabel(t, edge.confidence) }),
+                            edge.evidence?.count > 0 ? h(Badge, { label: t('edgeCount').replace('{count}', String(edge.evidence.count)), tone: 'success', dot: true }) : null,
+                            edge.evidence?.sample ? h('span', { style: S.evidence }, edge.evidence.sample) : null,
+                          ),
+                        ),
+                      ),
+                )
+              : null,
+          })
+        })
 
         const sections = [
           h(
@@ -2761,35 +3415,19 @@ window.__ModuleLoader__.load({
               count: packages.length,
               open: state.open.packages,
               onToggle: () => state.toggle('packages'),
+              tools: [officialChip],
+              notice: noticeFor('packages'),
             },
-            packages.length === 0
-              ? [
-                  h(EmptyState, {
+            [
+              packages.length === 0
+                ? h(EmptyState, {
                     key: 'pkg-empty',
                     t,
                     reason: q.length > 0 ? 'search' : hiddenPackages > 0 ? 'hidden' : 'none',
                     none: hiddenPackages > 0 ? 'officialHidden' : 'noPackages',
-                  }),
-                ]
-              : packages.map((item, index) =>
-                  h(
-                    'div',
-                    { key: `pkg-${item.name}-${index}`, style: { ...S.row, ...(index === packages.length - 1 ? S.rowLast : {}) } },
-                    h(
-                      'div',
-                      { style: S.rowMain },
-                      h('span', { style: S.rowTitleMono }, item.name),
-                      item.version || item.spec ? h('span', { style: S.rowSub }, item.version ?? item.spec) : null,
-                    ),
-                    ...item.declaredBy.map((source) => h(Badge, { key: `d-${source}`, label: source === 'dependencies' ? t('declaresDeps') : source })),
-                    item.loaded ? h(Badge, { label: t('loaded'), tone: 'success', dot: true }) : null,
-                    item.orphan ? h(Badge, { label: t('orphan'), tone: 'danger', dot: true }) : null,
-                    !item.loaded && !item.orphan && item.rowless === true ? h(Badge, { label: t('noRow') }) : null,
-                    !item.loaded && !item.orphan && item.rowless !== true && item.fiberPhase !== null && item.fiberPhase !== undefined
-                      ? h(Badge, { label: t('inactive'), tone: 'warning', dot: true })
-                      : null,
-                  ),
-                ),
+                  })
+                : packageRows,
+            ],
           ),
           h(
             Section,
@@ -2797,81 +3435,15 @@ window.__ModuleLoader__.load({
               key: 'mcp',
               t,
               title: t('mcp'),
-              hint: `${t('mcpHint')} · ${t('globalHint')}`,
+              hint: lockReason(globalMcpLocked) ?? `${t('mcpHint')} · ${t('globalHint')}`,
               count: mcp.length,
               open: state.open.mcp,
               onToggle: () => state.toggle('mcp'),
+              notice: noticeFor('mcp'),
             },
-            mcp.length === 0
-              ? [h(EmptyState, { key: 'mcp-empty', t, reason: q.length > 0 ? 'search' : 'none', none: 'noMcp' })]
-              : mcp.map((item, index) => {
-                  const key = `mcp-${item.entryId}`
-                  const isOpen = state.expanded[key] === true
-                  const tone =
-                    item.status === 'connected' ? 'success' : item.status === 'failed' ? 'danger' : item.status === 'disabled' ? undefined : 'warning'
-                  const statusLabel =
-                    item.status === 'connected'
-                      ? t('statusConnected')
-                      : item.status === 'failed'
-                        ? t('statusFailed')
-                        : item.status === 'disabled'
-                          ? t('disabled')
-                          : t('statusNoTools')
-                  const toggleRow = () => state.toggleItem(key)
-                  const isOn = item.enabled === true
-                  const rowLocked = item.toggleable === false
-                  const switchable = !rowLocked && !globalMcpLocked
-                  return h(
-                    'div',
-                    { key, style: { ...S.row, ...(index === mcp.length - 1 ? S.rowLast : {}), flexDirection: 'column', alignItems: 'stretch', gap: '6px' } },
-                    h(
-                      'div',
-                      {
-                        role: 'button',
-                        tabIndex: 0,
-                        'aria-expanded': isOpen ? 'true' : 'false',
-                        className: 'inv-row',
-                        'data-interactive': 'true',
-                        // flexWrap keeps a long badge run from pushing the switch past the card
-                        // edge, where overflow:hidden would clip it out of reach (#178).
-                        style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', cursor: 'pointer', minWidth: 0 },
-                        onClick: toggleRow,
-                        onKeyDown: activate(toggleRow),
-                      },
-                      h('span', { className: 'inv-chev', style: { ...S.chev, transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 15 })),
-                      h(
-                        'div',
-                        { style: S.rowMain },
-                        h('span', { style: S.rowTitle }, item.server),
-                        item.command || item.url ? h('span', { style: S.rowMono }, item.command ?? item.url) : null,
-                        isOn ? null : h('span', { style: S.rowSub }, t('registryOnlyNote')),
-                      ),
-                      h(Badge, { label: statusLabel, tone, dot: true }),
-                      h(Badge, { label: `${item.toolCount} ${t('toolsCount')}` }),
-                      item.transport ? h(Badge, { label: item.transport }) : null,
-                      item.source && item.source !== 'bundle' ? h(Badge, { label: t(`source_${item.source}`) }) : null,
-                      !isOn ? h(Badge, { label: t('registryOnly') }) : null,
-                      rowLocked ? h(Badge, { label: t('toggleUnavailableMcp'), tone: 'warning' }) : null,
-                      h(Switch, {
-                        checked: isOn,
-                        disabled: !switchable || globalBlocked,
-                        label: item.server,
-                        stateLabel: isOn ? t('toggleOn') : t('toggleOff'),
-                        onToggle: () => actions.global({ kind: 'mcp', name: item.server, enabled: !isOn }),
-                      }),
-                      state.globalBusy === `mcp|${item.server}` ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-                    ),
-                    isOpen
-                      ? (item.toolNames ?? []).length === 0
-                        ? h('div', { style: { ...S.empty, padding: '4px 0 2px 26px' } }, t('noTools'))
-                        : h(
-                            'ul',
-                            { style: S.edgeList },
-                            ...item.toolNames.map((name) => h('li', { key: `mt-${name}`, style: S.edge }, h('code', { style: { fontSize: '12.5px' } }, name))),
-                          )
-                      : null,
-                  )
-                }),
+            [
+              mcp.length === 0 ? h(EmptyState, { key: 'mcp-empty', t, reason: q.length > 0 ? 'search' : 'none', none: 'noMcp' }) : mcpRows,
+            ],
           ),
           h(
             Section,
@@ -2879,259 +3451,151 @@ window.__ModuleLoader__.load({
               key: 'skills',
               t,
               title: t('skills'),
-              hint: `${t('skillsHint')} · ${t('globalHint')}`,
+              hint: lockReason(globalSkillLocked) ?? `${t('skillsHint')} · ${t('globalHint')}`,
               count: skills.length,
               open: state.open.skills,
               onToggle: () => state.toggle('skills'),
+              // The section's own tools (D1): the vault sweep it offers, then the
+              // reveal chip — both about THIS list.
+              tools: [
+                vaultCandidates.length === 0
+                  ? null
+                  : h(RowButton, { key: 'vaultInAll', label: t('vaultInAll'), disabled: vaultBlocked, onClick: () => actions.vault({ action: 'in-all' }) }),
+                hiddenChip,
+              ],
+              notice: noticeFor('skills'),
             },
-            skills.length === 0
-              ? [
-                  h(EmptyState, {
+            [
+              skills.length === 0
+                ? h(EmptyState, {
                     key: 'skills-empty',
                     t,
                     reason: q.length > 0 ? 'search' : hidden.hiddenSkills.length > 0 && !hidden.showHiddenSkills ? 'hidden' : 'none',
                     none: hidden.hiddenSkills.length > 0 && !hidden.showHiddenSkills ? 'hiddenSkillsEmpty' : 'noSkills',
-                  }),
-                ]
-              : [
-                  vaultCandidates.length === 0
-                    ? null
-                    : h(
-                        'div',
-                        { key: 'vault-in-all', style: S.rowActions },
-                        h(RowButton, {
-                          label: t('vaultInAll'),
-                          disabled: vaultBlocked,
-                          onClick: () => actions.vault({ action: 'in-all' }),
-                        }),
-                      ),
-                  ...skills.map((item, index) => {
-                    const key = `skill-${item.name}`
-                    const isOpen = state.expanded[key] === true
-                    const edges = item.edges ?? []
-                    const toggleRow = () => state.toggleItem(key)
-                    const isOn = item.disabled !== true
-                    const rowLocked = item.toggleable === false
-                    const switchable = !rowLocked && !globalSkillLocked
-                    const vaulted = item.vaulted === true
-                    const globalSkill = item.global === true
-                    // Vault moves only apply to skills that are globally registered
-                    // and still live in the global root.
-                    const showVaultIn = !vaulted && globalSkill && item.toggleable !== false
-                    const vaultRowBusy = state.vaultBusy === `in|${item.name}` || state.vaultBusy === `out|${item.name}`
-                    // Anything the host cannot switch is a project-scoped skill.
-                    return h(
-                      'div',
-                      { key, style: { ...S.row, ...(index === skills.length - 1 ? S.rowLast : {}), flexDirection: 'column', alignItems: 'stretch', gap: '6px' } },
-                      h(
-                        'div',
-                        {
-                          role: 'button',
-                          tabIndex: 0,
-                          'aria-expanded': isOpen ? 'true' : 'false',
-                          className: 'inv-row',
-                          'data-interactive': 'true',
-                          // flexWrap keeps a long badge run from pushing the switch past the card
-                          // edge, where overflow:hidden would clip it out of reach (#178).
-                          style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', cursor: 'pointer', minWidth: 0 },
-                          onClick: toggleRow,
-                          onKeyDown: activate(toggleRow),
-                        },
-                        h('span', { className: 'inv-chev', style: { ...S.chev, transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 15 })),
-                        h(
-                          'div',
-                          { style: { ...S.rowMain, ...(hidden.hiddenSkills.includes(item.name) ? S.rowTextHidden : {}) } },
-                          h(
-                            'div',
-                            { style: S.subRow },
-                            h('span', { style: S.rowTitle }, item.name),
-                            h(Badge, { label: item.source ?? 'disk' }),
-                            h(Badge, { label: vaulted ? t('vaultScope') : globalSkill ? t('globalScope') : t('projectScope') }),
-                            item.disabled ? h(Badge, { label: t('shadowed'), tone: 'warning', dot: true }) : null,
-                          ),
-                          vaulted ? h('span', { style: S.rowSub }, t('vaultedNote')) : null,
-                          item.description ? h('span', { style: S.note }, item.description) : null,
-                        ),
-                        item.deps && item.deps.assets > 1
-                          ? h(Badge, {
-                              label: `${item.deps.assets} ${t('skillAssets')}`,
-                              tone: item.deps.missing > 0 ? 'danger' : undefined,
-                              dot: item.deps.missing > 0,
-                            })
-                          : null,
-                        h(Badge, { label: `${edges.length} ${t('edges')}`, tone: edges.length > 0 ? 'success' : undefined, dot: edges.length > 0 }),
-                        vaulted ? null : rowLocked ? h(Badge, { label: t('toggleUnavailableProject'), tone: 'warning' }) : null,
-                        vaulted
-                          ? h(RowButton, {
-                              label: t('vaultOut'),
-                              disabled: vaultBlocked,
-                              onClick: () => actions.vault({ action: 'out', name: item.name }),
-                            })
-                          : h(Switch, {
-                              checked: isOn,
-                              disabled: !switchable || globalBlocked,
-                              label: item.name,
-                              stateLabel: isOn ? t('toggleOn') : t('toggleOff'),
-                              onToggle: () => actions.global({ kind: 'skill', name: item.name, enabled: !isOn }),
-                            }),
-                        showVaultIn
-                          ? h(RowButton, {
-                              label: t('vaultIn'),
-                              disabled: vaultBlocked,
-                              onClick: () => actions.vault({ action: 'in', name: item.name }),
-                            })
-                          : null,
-                        vaultRowBusy ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-                        state.globalBusy === `skill|${item.name}` ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-                        h(RowIconButton, {
-                          label: hidden.hiddenSkills.includes(item.name) ? `${t('unhideSkill')} ${item.name}` : `${t('hideSkill')} ${item.name}`,
-                          icon: hidden.hiddenSkills.includes(item.name) ? 'eye' : 'eyeOff',
-                          onClick: () => hidden.setSkillHidden(item.name, !hidden.hiddenSkills.includes(item.name)),
-                        }),
-                      ),
-                      isOpen
-                        ? h(
-                            'div',
-                            { style: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '2px 0 2px 26px' } },
-                            item.deps && (item.deps.edges ?? []).length > 0
-                              ? h(
-                                  'div',
-                                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                                  h('span', { style: S.note }, `${t('skillAssetRefs')} · ${t('skillAssetsHint')}`),
-                                  h(
-                                    'ul',
-                                    { style: S.edgeList },
-                                    ...item.deps.edges.map((dep, index3) =>
-                                      h(
-                                        'li',
-                                        { key: `d-${index3}`, style: S.edge },
-                                        h('code', { style: { fontSize: '12.5px' } }, `${dep.from} → ${dep.to}`),
-                                        dep.exists ? null : h(Badge, { label: t('skillRefMissing'), tone: 'danger', dot: true }),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : null,
-                            edges.length === 0
-                              ? h('div', { style: S.empty }, t('noEdges'))
-                              : h(
-                                  'ul',
-                                  { style: S.edgeList },
-                                  ...edges.map((edge, index2) =>
-                                    h(
-                                      'li',
-                                      { key: `e-${index2}`, style: S.edge },
-                                      h('code', { style: { fontSize: '12.5px' } }, edge.id),
-                                      h(Badge, { label: edgeKindLabel(t, edge.kind) }),
-                                      h(Badge, { label: confidenceLabel(t, edge.confidence) }),
-                                      edge.evidence?.count > 0 ? h(Badge, { label: t('edgeCount').replace('{count}', String(edge.evidence.count)), tone: 'success', dot: true }) : null,
-                                      edge.evidence?.sample ? h('span', { style: S.evidence }, edge.evidence.sample) : null,
-                                    ),
-                                  ),
-                                ),
-                          )
-                        : null,
-                    )
-                  }),
-                ],
+                  })
+                : skillRows,
+            ],
           ),
         ]
 
-        // D4: the warning list is a Notice like every other status block — one
-        // list, one material, and past eight entries it SAYS how many are left
-        // instead of silently stopping.
-        const warningNotice =
-          warnings.length === 0
-            ? null
-            : h(Notice, {
-                key: 'warnings',
-                t,
-                tone: 'warning',
-                title: t('warnings'),
-                items: warnings.map((warning) => warning.message ?? warning.code),
-                limit: 8,
-              })
-
-        return [warningNotice, ...liveSections, ...sections]
+        // Anything the host reported that no section on this page owns stays on
+        // the page — it is still a status line, not a section's business.
+        const pageNotice = pageWarnings.length === 0 ? null : h(Warnings, { key: 'page-warnings', t, warnings: pageWarnings })
+        return [pageNotice, ...liveSections, ...sections].filter((block) => block !== null && block !== undefined)
       },
     })
     // ---- view: workspaces (list + per-workspace detail) ----------------------
-    /** Workspace list: one grouped card, one row per workspace. */
-    function WorkspaceList({ t, data, onEnter, query, hiddenSkills, showHiddenSkills, ui }) {
+    //
+    // Two view ids share this module: the workspace LIST and one workspace's
+    // DETAIL. Both are pure props components; the shell owns the state
+    // (currentWorkspace, wsQuery, detailOpen) and hands it over, which is why the
+    // detail page keeps its fold state when you leave and come back. Entering a
+    // workspace clears the LIST query on purpose: the detail's search filters MCP
+    // servers and skills, so carrying a workspace-name fragment over would filter
+    // a list it was never meant for.
+    //
+    // The hidden-skills chip is declared HERE, by the detail's skills section,
+    // and NOT by either page toolbar (#531 t5, D1): the workspace list does not
+    // list skill rows, so a reveal chip there would reveal nothing. Hiding is a
+    // shared display choice, and both pages exclude hidden names from the set
+    // they count (D12), so "已开启 X/N" on the card describes exactly the rows the
+    // detail page draws.
+
+    /**
+     * The one "how many skills of this workspace are on" computation, shared by
+     * the card and the detail page (they used to derive it separately and could
+     * disagree). A hidden name is out of the set on both pages, because the
+     * detail page does not draw its row either — the two numbers have to describe
+     * the same list.
+     */
+    function workspaceSkillSummary(installedSkills, workspace, hiddenSkills) {
+      const hidden = Array.isArray(hiddenSkills) ? hiddenSkills : []
+      const visible = workspaceSkillSet(installedSkills, workspace).filter((skill) => !hidden.includes(skill.name))
+      return { visible, enabled: visible.filter(workspaceSkillEnabled).length }
+    }
+
+    /** The empty line a workspace list can end at, with its REASON (D12). */
+    function workspaceEmpty(t, reason, none) {
+      return h(EmptyState, { t, reason, none })
+    }
+
+    /** Workspace list: one head band, one grouped card, one row per workspace. */
+    function WorkspaceList({ t, data, onEnter, query, hiddenSkills, ui }) {
       // Design layer through props (#531): a view module never reads the ambient
       // token objects, so its layout dependency is visible in its signature.
-      const { S, T } = ui ?? UI
+      const { S, T } = ui
       const all = Array.isArray(data?.workspaces) ? data.workspaces : []
       const installed = Array.isArray(data?.skills) ? data.skills : []
       const hidden = Array.isArray(hiddenSkills) ? hiddenSkills : []
       const q = typeof query === 'string' ? query.trim().toLowerCase() : ''
       const workspaces = all.filter((workspace) => q.length === 0 || `${workspace.title} ${workspace.path}`.toLowerCase().includes(q))
-      if (data?.workspaceRegistryAvailable === false) return h('div', { style: S.empty }, t('wsUnavailable'))
-      if (all.length === 0) return h('div', { style: S.empty }, t('wsNoWorkspaces'))
-      if (workspaces.length === 0) return h('div', { style: S.empty }, t('emptySearch'))
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', flexShrink: 0, paddingTop: '8px' } },
+      const head = (count) =>
         h(
           'div',
-          { className: 'inv-section-head', style: { ...S.sectionHead, cursor: 'default' } },
-          h('span', { style: S.sectionTitle }, t('wsWorkspaces')),
-          h('span', { style: S.sectionCount }, `${workspaces.length}`),
-        ),
-        h(
-          'div',
-          { className: 'inv-card inv-glass', style: S.card, role: 'list' },
-          ...workspaces.map((workspace, index) => {
-            const counts = workspace.counts ?? {}
-            // Same set the detail page lists, so the card reads like the page's
-            // "已开启 X/N": how many of this workspace's skills are on, out of all.
-            const skillSet = workspaceSkillSet(installed, workspace).filter((skill) => showHiddenSkills === true || !hidden.includes(skill.name))
-            const onCount = skillSet.filter(workspaceSkillEnabled).length
-            const meta = [`MCP ${counts.declared ?? 0}`, `${t('skills')} ${onCount}/${skillSet.length}`].join(' · ')
-            const open = () => onEnter(workspace.id)
-            return h(
+          { style: S.sectionHeadRow },
+          h(
+            'div',
+            // A static band, not a control: it carries the bar's material but it
+            // does not fold and it is not clickable, so it stays a div.
+            { className: 'inv-section-head', style: { ...S.sectionBar, cursor: 'default' } },
+            h('span', { style: S.sectionTitle }, t('wsWorkspaces')),
+            h('span', { style: S.sectionCount }, `${count}`),
+          ),
+        )
+      const pane = (children) =>
+        h('div', { className: 'inv-section-body inv-card inv-glass inv-panel', style: S.card, role: 'list' }, ...children)
+      // The registry's own warnings belong to the page that renders the registry
+      // (D4: a warning sits with the list it is about).
+      const registryWarnings = warningsFor(data?.warnings, 'workspaces')
+      const column = (...blocks) => h('div', { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } }, ...blocks.filter((block) => block !== null && block !== undefined))
+      const pageNotice = registryWarnings.length === 0 ? null : h(Warnings, { t, warnings: registryWarnings })
+      if (data?.workspaceRegistryAvailable === false) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsUnavailable'))]))
+      if (all.length === 0) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsNoWorkspaces'))]))
+      if (workspaces.length === 0) return column(pageNotice, pane([workspaceEmpty(t, 'search')]))
+
+      const rows = workspaces.map((workspace, index) => {
+        const counts = workspace.counts ?? {}
+        // Same set the detail page lists, so the card reads like the page's
+        // "已开启 X/N": how many of this workspace's skills are on, out of all.
+        const summary = workspaceSkillSummary(installed, workspace, hidden)
+        const meta = [`MCP ${counts.declared ?? 0}`, `${t('skills')} ${summary.enabled}/${summary.visible.length}`].join(' · ')
+        return h(ListRow, {
+          key: `ws-${workspace.id}`,
+          rowKey: `ws-${workspace.id}`,
+          last: index === workspaces.length - 1,
+          onClick: () => onEnter(workspace.id),
+          'aria-label': `${t('wsOpen')} ${workspace.title}`,
+          main: [
+            h(
               'div',
-              {
-                key: `ws-${workspace.id}`,
-                role: 'button',
-                tabIndex: 0,
-                'aria-label': `${t('wsOpen')} ${workspace.title}`,
-                className: 'inv-row',
-                'data-interactive': 'true',
-                style: { ...S.row, ...(index === workspaces.length - 1 ? S.rowLast : {}), ...S.listRow },
-                onClick: open,
-                onKeyDown: activate(open),
-              },
-              h(
-                'div',
-                { style: S.rowMain },
-                h(
-                  'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
-                  h('span', { style: { ...T.listTitle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, workspace.title),
-                  workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
-                  workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
-                ),
-                h('span', { style: S.rowMono }, workspace.path),
-                h('span', { style: S.rowSub }, meta),
-              ),
-              h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
-            )
-          }),
-        ),
-      )
+              { key: 'title', style: S.subRow },
+              h('span', { style: { ...T.listTitle, minWidth: 0, wordBreak: 'break-word' } }, workspace.title),
+              workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
+              workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
+            ),
+            h('span', { key: 'path', style: S.rowMono }, workspace.path),
+            h('span', { key: 'meta', style: S.rowSub }, meta),
+          ],
+          trailing: h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
+        })
+      })
+      return column(pageNotice, head(workspaces.length), pane(rows))
     }
 
     /**
-     * Workspace detail: MCP and skill sets of one workspace, one row each with a
-     * switch on the right. Rows that cannot be switched state why instead of
-     * showing a disabled switch that still looks "on".
+     * Workspace detail: the MCP and skill sets of one workspace, one row each.
+     * Rows that cannot be switched say why instead of showing a disabled switch
+     * that still looks "on".
      */
     function WorkspaceDetail(props) {
       const { t, data, workspace, busy, onAssign, query, ui } = props
-      const { S, T } = ui
+      const { S } = ui
       // Global-reachable skills are already on everywhere, so they sit behind
       // one collapsed header instead of padding the switchable rows.
+      // C15 (#531 t9): this fold is SESSION-LOCAL on purpose — unlike the two
+      // section folds it is not part of the shell's detailOpen, so leaving the
+      // page and coming back starts it closed again, exactly like the list query
+      // is cleared on entry. Pinned here so it is not 'fixed' back and forth.
       const [showGlobalSkills, setShowGlobalSkills] = React.useState(false)
       // Hidden skill names and the reveal switch are shared with the overview, so
       // a skill hidden once stays hidden on both pages.
@@ -3193,39 +3657,42 @@ window.__ModuleLoader__.load({
       )
 
       const mcpNodes = mcpRows.map((row, index) =>
-        h(
-          'div',
-          {
-            key: `ws-mcp-${workspace.id}-${row.name}`,
-            style: { ...S.row, ...(index === mcpRows.length - 1 ? S.rowLast : {}) },
-          },
-          h(
-            'div',
-            { style: S.rowMain },
-            h('span', { style: S.rowTitle }, row.name),
-            row.sub.length > 0 ? h('span', { style: S.rowMono }, row.sub) : null,
-            row.locked ? h('span', { style: S.rowSub }, t('wsGlobalNote')) : null,
-          ),
-          row.declaredEntry?.mountedAs && row.declaredEntry.mountedAs !== row.name
-            ? h(Badge, { label: `${t('wsMountedAs')} ${row.declaredEntry.mountedAs}`, tone: 'success', dot: true })
-            : null,
-          // The suffix decides what a same-name declaration means: with a
-          // gate suffix both copies mount (tools double up); without one the
-          // runtime rejects the second serverName, so nothing extra mounts.
-          row.locked && row.isDeclared
-            ? h(Badge, { label: t(data?.gateServerNameSuffix ? 'wsGlobalDuplicate' : 'wsSameNameConflict'), tone: 'warning', dot: true })
-            : null,
-          row.locked
-            ? h('span', { style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${t('wsGlobalMounted')}`)
-            : h(Switch, {
-                checked: row.isOn,
-                disabled: blocked,
-                label: row.name,
-                stateLabel: row.isOn ? t('wsSwitchOn') : t('wsSwitchOff'),
-                onToggle: () => onAssign({ workspace, kind: 'mcp', action: row.isDeclared ? 'remove' : 'add', name: row.name }),
-              }),
-          blocked && busy.includes('|mcp|') && busy.endsWith(`|${row.name}`) ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-        ),
+        h(ListRow, {
+          key: `ws-mcp-${workspace.id}-${row.name}`,
+          rowKey: `ws-mcp-${workspace.id}-${row.name}`,
+          last: index === mcpRows.length - 1,
+          main: [
+            h('span', { key: 'name', style: S.rowTitle }, row.name),
+            row.sub.length > 0 ? h('span', { key: 'endpoint', style: S.rowMono }, row.sub) : null,
+            row.locked ? h('span', { key: 'note', style: S.rowSub }, t('wsGlobalNote')) : null,
+          ],
+          meta: [
+            row.declaredEntry?.mountedAs && row.declaredEntry.mountedAs !== row.name
+              ? h(Badge, { key: 'mountedAs', label: `${t('wsMountedAs')} ${row.declaredEntry.mountedAs}`, tone: 'success', dot: true })
+              : null,
+            // The suffix decides what a same-name declaration means: with a
+            // gate suffix both copies mount (tools double up); without one the
+            // runtime rejects the second serverName, so nothing extra mounts.
+            row.locked && row.isDeclared
+              ? h(Badge, { key: 'conflict', label: t(data?.gateServerNameSuffix ? 'wsGlobalDuplicate' : 'wsSameNameConflict'), tone: 'warning', dot: true })
+              : null,
+          ],
+          // Order (D7): the lock statement is this row's control, then the switch,
+          // then the busy spinner.
+          trailing: [
+            row.locked
+              ? h('span', { key: 'lock', style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${t('wsGlobalMounted')}`)
+              : h(Switch, {
+                  key: 'switch',
+                  checked: row.isOn,
+                  disabled: blocked,
+                  label: row.name,
+                  stateLabel: row.isOn ? t('wsSwitchOn') : t('wsSwitchOff'),
+                  onToggle: () => onAssign({ workspace, kind: 'mcp', action: row.isDeclared ? 'remove' : 'add', name: row.name }),
+                }),
+            blocked && busy.includes('|mcp|') && busy.endsWith(`|${row.name}`) ? h('span', { key: 'busy', style: S.spinner, className: 'inv-spin' }) : null,
+          ],
+        }),
       )
 
       // Skill set of this workspace, shared with the workspace card so both
@@ -3288,42 +3755,49 @@ window.__ModuleLoader__.load({
 
       const skillRowNode = (row, last) => {
         const skill = row.skill
-        const hidden = hiddenSkills.includes(skill.name)
-        return h(
-          'div',
-          { key: `ws-skill-${workspace.id}-${skill.name}`, style: { ...S.row, ...(last ? S.rowLast : {}) } },
-          h(
-            'div',
-            { style: { ...S.rowMain, ...(hidden ? S.rowTextHidden : {}) } },
+        const isHidden = hiddenSkills.includes(skill.name)
+        return h(ListRow, {
+          key: `ws-skill-${workspace.id}-${skill.name}`,
+          rowKey: `ws-skill-${workspace.id}-${skill.name}`,
+          last,
+          // Only the text column steps back: dimming the row would dim its
+          // controls and read as disabled while they are still operable.
+          mainStyle: isHidden ? S.rowTextHidden : undefined,
+          main: [
             h(
               'div',
-              { style: S.subRow },
+              { key: 'title', style: S.subRow },
               h('span', { style: S.rowTitle }, skill.name),
               h(Badge, { label: skill.source ? sourceLabel(t, skill.source) : 'disk' }),
               row.shadowed ? h(Badge, { label: t('shadowed'), tone: 'warning', dot: true }) : null,
             ),
-            row.note ? h('span', { style: S.rowSub }, row.note) : null,
-            skill.description ? h('span', { style: S.note }, skill.description) : null,
-          ),
-          row.locked
-            ? h('span', { style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${row.reason}`)
-            : h(Switch, {
-                checked: row.assigned,
-                disabled: blocked,
-                label: skill.name,
-                stateLabel: row.assigned ? t('wsSwitchOn') : t('wsSwitchOff'),
-                onToggle: () => onAssign({ workspace, kind: 'skill', action: row.assigned ? 'remove' : 'add', name: skill.name }),
-              }),
-          h(RowIconButton, {
-            label: hidden ? `${t('unhideSkill')} ${skill.name}` : `${t('hideSkill')} ${skill.name}`,
-            icon: hidden ? 'eye' : 'eyeOff',
-            onClick: () => setSkillHidden(skill.name, !hidden),
-          }),
-          // In-flight feedback for the skill row, matching the MCP row above (#511):
-          // the global `blocked` flag disables every switch, but only the row in
-          // flight shows a spinner.
-          blocked && busy.includes('|skill|') && busy.endsWith(`|${skill.name}`) ? h('span', { style: S.spinner, className: 'inv-spin' }) : null,
-        )
+            row.note ? h('span', { key: 'note', style: S.rowSub }, row.note) : null,
+            skill.description ? h('span', { key: 'description', style: S.note }, skill.description) : null,
+          ],
+          // Order (D7): inline buttons (hide), then the switch, then the spinner.
+          trailing: [
+            h(RowIconButton, {
+              key: 'hide',
+              label: isHidden ? `${t('unhideSkill')} ${skill.name}` : `${t('hideSkill')} ${skill.name}`,
+              icon: isHidden ? 'eye' : 'eyeOff',
+              onClick: () => setSkillHidden(skill.name, !isHidden),
+            }),
+            row.locked
+              ? h('span', { key: 'lock', style: S.lockLabel }, h(Icon, { name: 'lock', size: 14 }), ` ${row.reason}`)
+              : h(Switch, {
+                  key: 'switch',
+                  checked: row.assigned,
+                  disabled: blocked,
+                  label: skill.name,
+                  stateLabel: row.assigned ? t('wsSwitchOn') : t('wsSwitchOff'),
+                  onToggle: () => onAssign({ workspace, kind: 'skill', action: row.assigned ? 'remove' : 'add', name: skill.name }),
+                }),
+            // In-flight feedback for the skill row, matching the MCP row above (#511):
+            // the global `blocked` flag disables every switch, but only the row in
+            // flight shows a spinner.
+            blocked && busy.includes('|skill|') && busy.endsWith(`|${skill.name}`) ? h('span', { key: 'busy', style: S.spinner, className: 'inv-spin' }) : null,
+          ],
+        })
       }
 
       // Two blocks: what this workspace decides, then what the machine already
@@ -3389,12 +3863,26 @@ window.__ModuleLoader__.load({
         .filter(Boolean)
         .join(' · ')
 
+      // The detail's skill section owns the reveal chip (D1): it filters THIS
+      // list, and the list page has no skills to filter.
+      const hiddenChip =
+        hiddenSkills.length === 0
+          ? null
+          : h(Chip, {
+              id: 'hiddenSkills',
+              label: `${t('showHiddenSkills')} ${hiddenSkills.length}`,
+              title: t('hiddenSkillsHint'),
+              active: showHidden,
+              onClick: () => props.onToggleHidden((prev) => !prev),
+            })
+
       return h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
         h(
           Section,
           {
+            key: 'ws-mcp',
             t,
             title: t('wsMcpSection'),
             hint: mcpHint,
@@ -3402,32 +3890,46 @@ window.__ModuleLoader__.load({
             open: props.mcpOpen,
             onToggle: props.onToggleMcp,
           },
-          mcpRows.length === 0
-            ? h('div', { key: 'mcp-empty', style: S.empty }, q.length > 0 ? t('emptySearch') : t('noMcp'))
-            : mcpNodes,
+          [mcpRows.length === 0 ? workspaceEmpty(t, q.length > 0 ? 'search' : 'none', 'noMcp') : mcpNodes],
         ),
         h(
           Section,
           {
+            key: 'ws-skills',
             t,
             title: t('wsSkillsSection'),
             hint: skillsHint,
             count: skillRows.length,
             open: props.skillsOpen,
             onToggle: props.onToggleSkills,
+            tools: [hiddenChip],
           },
-          skillRows.length === 0
-            ? h('div', { key: 'sk-empty', style: S.empty }, q.length > 0 ? t('emptySearch') : hiddenSkills.length > 0 && !showHidden ? t('hiddenSkillsEmpty') : t('noSkills'))
-            : skillNodes,
+          [
+            skillRows.length === 0
+              ? workspaceEmpty(
+                  t,
+                  q.length > 0 ? 'search' : hiddenSkills.length > 0 && !showHidden ? 'hidden' : 'none',
+                  hiddenSkills.length > 0 && !showHidden ? 'hiddenSkillsEmpty' : 'noSkills',
+                )
+              : skillNodes,
+          ],
         ),
       )
     }
 
-    // ---- view declarations ----------------------------------------------------
-    //
-    // Two view ids share this module: the workspace LIST and one workspace's
-    // DETAIL. Both are pure props components; the shell owns the state
-    // (currentWorkspace, wsQuery, detailOpen) and hands it over.
+    /**
+     * The toolbar both workspace views declare. One function, so the list and the
+     * detail can never drift into "one has a refresh, the other does not", and so
+     * a chip can only appear here if THIS page declares one — neither does (D1).
+     */
+    function workspaceToolbar(ctx, searchKey) {
+      const { t, actions, state } = ctx
+      return {
+        // C13.3: the snapshot chrome is declared once, in the model.
+        actions: snapshotChrome(ctx),
+        search: { value: state.wsQuery, placeholder: t(searchKey), label: t(searchKey), onChange: state.setWsQuery },
+      }
+    }
 
     const workspacesView = defineView({
       id: 'workspaces',
@@ -3436,36 +3938,7 @@ window.__ModuleLoader__.load({
         return { title: t('title'), subtitle: h('p', { style: ui.S.subtitle }, t('subtitle')) }
       },
       toolbar(ctx) {
-        const { t, actions, hidden, state } = ctx
-        const specs = []
-        if (hidden.hiddenSkills.length > 0) {
-          specs.push({
-            id: 'hiddenSkills',
-            kind: 'chip',
-            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
-            title: t('hiddenSkillsHint'),
-            active: hidden.showHiddenSkills,
-            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
-          })
-        }
-        specs.push({
-          id: 'refresh',
-          kind: 'icon',
-          icon: 'refresh',
-          label: t('refresh'),
-          title: t('refresh'),
-          busy: state.status === 'loading',
-          onClick: () => actions.load(true),
-        })
-        specs.push({
-          id: 'stamp',
-          kind: 'stamp',
-          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-        })
-        return {
-          actions: specs,
-          search: { value: state.wsQuery, placeholder: t('wsSearchList'), label: t('wsSearchList'), onChange: state.setWsQuery },
-        }
+        return workspaceToolbar(ctx, 'wsSearchList')
       },
       render(ctx) {
         const { t, data, hidden, state } = ctx
@@ -3477,7 +3950,6 @@ window.__ModuleLoader__.load({
             onEnter: state.openWorkspace,
             query: state.wsQuery,
             hiddenSkills: hidden.hiddenSkills,
-            showHiddenSkills: hidden.showHiddenSkills,
             ui: ctx.ui,
           }),
         ]
@@ -3494,7 +3966,7 @@ window.__ModuleLoader__.load({
           subtitle: workspace
             ? h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                { style: { display: 'flex', alignItems: 'center', gap: ui.SPACE.sm, flexWrap: 'wrap' } },
                 h('span', { style: ui.S.groupDir }, workspace.path),
                 workspace.default === true ? h(Badge, { label: t('wsDefault'), tone: 'success', dot: true }) : null,
                 workspace.available === false ? h(Badge, { label: t('wsUnavailableDir'), tone: 'danger', dot: true }) : null,
@@ -3503,28 +3975,7 @@ window.__ModuleLoader__.load({
         }
       },
       toolbar(ctx) {
-        const { t, actions, hidden, state } = ctx
-        const specs = []
-        if (hidden.hiddenSkills.length > 0) {
-          specs.push({
-            id: 'hiddenSkills',
-            kind: 'chip',
-            label: `${t('showHiddenSkills')} ${hidden.hiddenSkills.length}`,
-            title: t('hiddenSkillsHint'),
-            active: hidden.showHiddenSkills,
-            onClick: () => hidden.setShowHiddenSkills((prev) => !prev),
-          })
-        }
-        specs.push({ id: 'refresh', kind: 'icon', icon: 'refresh', label: t('refresh'), title: t('refresh'), busy: state.status === 'loading', onClick: () => actions.load(true) })
-        specs.push({
-          id: 'stamp',
-          kind: 'stamp',
-          label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-        })
-        return {
-          actions: specs,
-          search: { value: state.wsQuery, placeholder: t('wsSearch'), label: t('wsSearch'), onChange: state.setWsQuery },
-        }
+        return workspaceToolbar(ctx, 'wsSearch')
       },
       render(ctx) {
         const { t, data, hidden, state, actions } = ctx
@@ -3542,6 +3993,7 @@ window.__ModuleLoader__.load({
             hiddenSkills: hidden.hiddenSkills,
             showHiddenSkills: hidden.showHiddenSkills,
             onSetSkillHidden: hidden.setSkillHidden,
+            onToggleHidden: hidden.setShowHiddenSkills,
             mcpOpen: state.detailOpen.mcp,
             skillsOpen: state.detailOpen.skills,
             onToggleMcp: () => state.toggleDetail('mcp'),
@@ -3589,11 +4041,24 @@ window.__ModuleLoader__.load({
      */
     function SyncPanel({ t, onReloadSnapshot, ui }) {
       // Design layer through props (#531); the ambient tokens are shell-only.
-      const { S, C, T } = ui ?? UI
+      const { S, C } = ui ?? UI
       const [payload, setPayload] = React.useState(null)
       const [error, setError] = React.useState('')
       const [notice, setNotice] = React.useState('')
-      const [busy, setBusy] = React.useState('')
+      // Tags in flight, with a count per tag: `load` can nest inside `save`,
+      // and two loads can overlap, so a single string (or a Set that forgets
+      // duplicates) lets an older completion clear a newer request's state.
+      const [inflight, setInflight] = React.useState({})
+      const begin = (tag) => setInflight((prev) => ({ ...prev, [tag]: (prev[tag] ?? 0) + 1 }))
+      const end = (tag) =>
+        setInflight((prev) => {
+          const next = { ...prev }
+          const count = (next[tag] ?? 0) - 1
+          if (count > 0) next[tag] = count
+          else delete next[tag]
+          return next
+        })
+
       const [selection, setSelection] = React.useState([])
       const [preview, setPreview] = React.useState(null)
       const [repo, setRepo] = React.useState('')
@@ -3606,7 +4071,7 @@ window.__ModuleLoader__.load({
       const seeded = React.useRef(false)
 
       const load = React.useCallback(async () => {
-        setBusy('load')
+        begin('load')
         setError('')
         try {
           const response = await fetch(SYNC_ROUTE, { headers: { accept: 'application/json' } })
@@ -3624,7 +4089,7 @@ window.__ModuleLoader__.load({
         } catch (e) {
           setError(e !== null && e !== undefined && e.message ? e.message : String(e))
         } finally {
-          setBusy('')
+          end('load')
         }
       }, [])
 
@@ -3655,7 +4120,7 @@ window.__ModuleLoader__.load({
       }
 
       const save = React.useCallback(async () => {
-        setBusy('save')
+        begin('save')
         setError('')
         setNotice('')
         try {
@@ -3676,14 +4141,14 @@ window.__ModuleLoader__.load({
         } catch (e) {
           setError(e !== null && e !== undefined && e.message ? e.message : String(e))
         } finally {
-          setBusy('')
+          end('save')
         }
       }, [repo, repoUrl, mode, ref, path, token, load, t])
 
       /** POST a body to the apply route and re-read both views afterwards. */
       const runApply = React.useCallback(
         async (body, tag) => {
-          setBusy(tag)
+          begin(tag)
           setError('')
           setNotice('')
           try {
@@ -3716,7 +4181,7 @@ window.__ModuleLoader__.load({
           } catch (e) {
             setError(e !== null && e !== undefined && e.message ? e.message : String(e))
           } finally {
-            setBusy('')
+            end(tag)
           }
         },
         [load, t, onReloadSnapshot],
@@ -3735,7 +4200,7 @@ window.__ModuleLoader__.load({
       }, [runApply])
 
       const showPreview = React.useCallback(async () => {
-        setBusy('preview')
+        begin('preview')
         setError('')
         try {
           const response = await fetch(SYNC_PREVIEW_ROUTE, { headers: { accept: 'application/json' } })
@@ -3744,7 +4209,7 @@ window.__ModuleLoader__.load({
         } catch (e) {
           setError(e !== null && e !== undefined && e.message ? e.message : String(e))
         } finally {
-          setBusy('')
+          end('preview')
         }
       }, [t])
 
@@ -3770,227 +4235,233 @@ window.__ModuleLoader__.load({
           ? t('syncFleetSelf')
           : ''
 
-      const field = (label, value, onChange, placeholder, isSecret) =>
-        h(
-          'label',
-          { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
-          h('span', { style: S.rowSub }, label),
-          h('input', {
-            className: 'inv-field',
-            style: S.field,
-            value,
-            placeholder,
-            type: isSecret === true ? 'password' : 'text',
-            onChange: (event) => onChange(event.target.value),
-          }),
-        )
+      // One request at a time per kind: `inflight` counts the tags in flight, so
+      // a nested reload finishing first no longer clears the outer POST's busy
+      // state (C8). `pending` disables every control that could start another
+      // write; `tagBusy` names the one button whose label changes.
+      const pending = Object.keys(inflight).length > 0
+      const tagBusy = (tag) => (inflight[tag] ?? 0) > 0
 
       const configCard = h(
-        'div',
-        { className: 'inv-card inv-glass', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
-        configured
-          ? null
-          : h('div', { style: S.rowSub }, t('syncNotConfigured')),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+        Card,
+        { style: S.cardBody },
+        configured ? null : h(Hint, { tone: 'warning' }, t('syncNotConfigured')),
+        h(
+          'div',
+          { style: S.formRow },
           h(
-            'label',
-            { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
-            h('span', { style: S.rowSub }, t('syncMode')),
+            Field,
+            { label: t('syncMode') },
             h(
-              'select',
-              {
-                className: 'inv-field',
-                style: S.field,
-                value: mode,
-                onChange: (event) => setMode(event.target.value),
-              },
+              Select,
+              { value: mode, onChange: (event) => setMode(event.target.value) },
               h('option', { value: 'github' }, t('syncModeGithub')),
               h('option', { value: 'gitee' }, t('syncModeGitee')),
               h('option', { value: 'http' }, t('syncModeHttp')),
             ),
           ),
         ),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-          field(t('syncRepo'), repo, setRepo, mode === 'http' ? t('syncRepoPlaceholderHttp') : t('syncRepoPlaceholder')),
-          mode === 'http'
-            ? h('span', { style: { flex: '1 1 auto', minWidth: 0 } })
-            : field(t('syncRef'), ref, setRef, 'main'),
-        ),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-          field(t('syncRepoUrl'), repoUrl, setRepoUrl, t('syncRepoUrlPlaceholder')),
-        ),
-        mode === 'http' ? h('div', { style: S.rowSub }, t('syncModeHttpHint')) : null,
-        mode === 'http'
-          ? null
-          : h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-              field(t('syncPath'), path, setPath, 'dsh-manifest.json'),
-              field(
-                t('syncToken'),
-                token,
-                setToken,
-                state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
-                true,
-              ),
-            ),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-          mode === 'http'
-            ? field(
-                t('syncToken'),
-                token,
-                setToken,
-                state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
-                true,
-              )
-            : h('span', { style: { display: 'none' } }),
-        ),
-        h('div', { style: S.rowSub }, t('syncTokenHint')),
-        h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip inv-chip-on',
-              style: { ...S.chip, ...S.chipOn, opacity: busy === 'save' ? 0.5 : 1 },
-              disabled: busy === 'save',
-              onClick: save,
-            },
-            t('syncSave'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, opacity: busy === 'load' ? 0.5 : 1 },
-              disabled: busy === 'load',
-              onClick: load,
-            },
-            t('syncRefresh'),
-          ),
-          h('span', { style: S.rowSub },
-            `${t('syncCanPull')}: ${capabilities.canPull === true ? '✓' : t('syncNo')} · ${t('syncCanPublish')}: ${capabilities.canPublish === true ? '✓' : t('syncNo')}`),
-        ),
-        h('span', { style: S.rowSub }, fleetLine),
-        typeof state.lastFetchError === 'string' && state.lastFetchError.length > 0
-          ? h('div', { style: { ...S.rowSub, color: C.danger }, role: 'alert' },
-              `${t('syncFetchError')}: ${state.lastFetchError}`)
-          : null,
-        error.length > 0 ? h('div', { style: S.rowSub, role: 'alert' }, `${t('syncErrorTitle')}: ${error}`) : null,
-        notice.length > 0 ? h('div', { style: S.rowSub, role: 'status' }, notice) : null,
-      )
-
-      const diffCard = h(
-        'div',
-        { className: 'inv-card inv-glass', style: S.card },
         h(
           'div',
-          { style: S.row },
-          h('div', { style: S.rowMain },
-            h('span', { style: S.rowTitle }, t('syncTitle')),
-            h('span', { style: S.rowSub },
-              rows.length === 0
-                ? t('syncEmpty')
-                : `${counts.missing ?? 0} ${t('syncStatusMissing')} · ${counts.outdated ?? 0} ${t('syncStatusOutdated')} · ${counts.blocked ?? 0} ${t('syncStatusBlocked')} · ${counts.current ?? 0} ${t('syncStatusCurrent')}`),
-          ),
-        ),
-        ...rows.map((item, index) =>
+          { style: S.formRow },
           h(
-            'div',
-            { key: `${item.key}-${index}`, style: { ...S.row, ...(index === rows.length - 1 ? S.rowLast : {}) } },
-            item.status === 'missing' || item.status === 'outdated'
-              ? h('input', {
-                  type: 'checkbox',
-                  checked: selection.includes(item.key),
-                  onChange: () => toggleRow(item.key),
-                  'aria-label': `${syncKindLabel(t, item.kind)} ${item.name}`,
-                  style: { width: '17px', height: '17px', flexShrink: 0, cursor: 'pointer', accentColor: C.accent },
-                })
-              : h('span', { style: { width: '17px', flexShrink: 0 } }),
-            h('div', { style: S.rowMain },
-              h('span', { style: S.rowTitleMono }, item.name),
-              h('span', { style: S.rowSub },
-                `${syncKindLabel(t, item.kind)}${typeof item.version === 'string' ? ` · ${item.version}` : ''}${Array.isArray(item.requires) && item.requires.length > 0 ? ` · ${t('syncRequires')} ${item.requires.join(', ')}` : ''}`),
-              item.reason !== null && item.reason !== undefined ? h('span', { style: S.rowSub }, item.reason) : null,
-            ),
-            h(Badge, { label: syncStatusLabel(t, item.status), tone: syncTone(item.status), dot: true }),
+            Field,
+            { label: t('syncRepo') },
+            h(Input, {
+              value: repo,
+              placeholder: mode === 'http' ? t('syncRepoPlaceholderHttp') : t('syncRepoPlaceholder'),
+              onChange: (event) => setRepo(event.target.value),
+            }),
+          ),
+          mode === 'http'
+            ? null
+            : h(Field, { label: t('syncRef') }, h(Input, { value: ref, placeholder: 'main', onChange: (event) => setRef(event.target.value) })),
+        ),
+        h(
+          'div',
+          { style: S.formRow },
+          h(
+            Field,
+            { label: t('syncRepoUrl') },
+            h(Input, { value: repoUrl, placeholder: t('syncRepoUrlPlaceholder'), onChange: (event) => setRepoUrl(event.target.value) }),
           ),
         ),
+        mode === 'http' ? h(Hint, null, t('syncModeHttpHint')) : null,
+        mode === 'http'
+          ? null
+          : h(
+              'div',
+              { style: S.formRow },
+              h(Field, { label: t('syncPath') }, h(Input, { value: path, placeholder: 'dsh-manifest.json', onChange: (event) => setPath(event.target.value) })),
+              h(
+                Field,
+                { label: t('syncToken') },
+                h(Input, {
+                  secret: true,
+                  value: token,
+                  placeholder: state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
+                  onChange: (event) => setToken(event.target.value),
+                }),
+              ),
+            ),
+        mode === 'http'
+          ? h(
+              'div',
+              { style: S.formRow },
+              h(
+                Field,
+                { label: t('syncToken') },
+                h(Input, {
+                  secret: true,
+                  value: token,
+                  placeholder: state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
+                  onChange: (event) => setToken(event.target.value),
+                }),
+              ),
+            )
+          : null,
+        h(Hint, null, t('syncTokenHint')),
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, { kind: 'primary', label: t('syncSave'), disabled: pending, onClick: save }),
+          h(Button, { label: t('syncRefresh'), disabled: pending, onClick: load }),
+        ),
+        h(
+          Hint,
+          null,
+          `${t('syncCanPull')}: ${capabilities.canPull === true ? '✓' : t('syncNo')} · ${t('syncCanPublish')}: ${capabilities.canPublish === true ? '✓' : t('syncNo')}`,
+        ),
+        fleetLine.length > 0 ? h(Hint, null, fleetLine) : null,
       )
 
+      // The selection actions sit ABOVE the list they act on (the order the page
+      // claims to have: form → actions → list). They used to be a third card
+      // after the diff, so "全选" was below the last row it selects.
       const actionsCard = h(
-        'div',
-        { className: 'inv-card inv-glass', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
-        h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip inv-chip-on',
-              style: { ...S.chip, ...S.chipOn, opacity: busy === 'install' || selection.length === 0 ? 0.45 : 1 },
-              disabled: busy === 'install' || selection.length === 0,
-              onClick: install,
-            },
-            busy === 'install' ? t('syncInstalling') : `${t('syncInstall')} (${selection.length})`,
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              onClick: () => setSelection(selection.length === installable.length ? [] : installable.map((item) => item.key)),
-            },
-            selection.length === installable.length && installable.length > 0 ? t('syncClearAll') : t('syncSelectAll'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, opacity: busy === 'publish' ? 0.5 : 1 },
-              disabled: busy === 'publish',
-              onClick: publish,
-            },
-            busy === 'publish' ? t('syncPublishing') : t('syncPublish'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, opacity: busy === 'preview' ? 0.5 : 1 },
-              disabled: busy === 'preview',
-              onClick: showPreview,
-            },
-            t('syncPreview'),
-          ),
+        Card,
+        { style: S.cardBody },
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            // Design ruling 2: one primary per card. 保存配置 owns it; installing
+            // is primary only once there is something to install.
+            kind: selection.length > 0 ? 'primary' : 'secondary',
+            label: tagBusy('install') ? t('syncInstalling') : `${t('syncInstall')} (${selection.length})`,
+            disabled: pending || selection.length === 0,
+            onClick: install,
+          }),
+          h(Button, {
+            label: selection.length === installable.length && installable.length > 0 ? t('syncClearAll') : t('syncSelectAll'),
+            // C8: changing the selection mid-request would let the POST that is
+            // already in flight apply a set the user no longer sees.
+            disabled: pending || installable.length === 0,
+            onClick: () => setSelection(selection.length === installable.length ? [] : installable.map((item) => item.key)),
+          }),
+          h(Button, { label: tagBusy('publish') ? t('syncPublishing') : t('syncPublish'), disabled: pending, onClick: publish }),
+          h(Button, { label: t('syncPreview'), disabled: pending, onClick: showPreview }),
         ),
-        preview !== null
-          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+        preview === null
+          ? null
+          : h(
+              'div',
+              { style: S.formStack },
               h('span', { style: S.rowTitle }, t('syncPreviewTitle')),
               // #370 review: the server can explain why the repository could not
               // be resolved; without this line the panel showed an empty-repo
               // manifest with no explanation.
               typeof preview.previewError === 'string' && preview.previewError.length > 0
-                ? h('span', { style: { ...S.rowSub, color: 'var(--dsw-alias-label-error, #b3261e)' } },
-                  `${t('syncPreviewError')}: ${preview.previewError}`)
+                ? h(Hint, { tone: 'danger' }, `${t('syncPreviewError')}: ${preview.previewError}`)
                 : null,
-              h('span', { style: S.rowSub },
-                `${t('syncPreviewRedacted')}: ${t('syncPreviewSecrets').replace('{count}', String(preview.report?.secretCount ?? 0))} · ${t('syncPreviewPaths').replace('{count}', String(preview.report?.pathCount ?? 0))}`),
+              h(
+                Hint,
+                null,
+                `${t('syncPreviewRedacted')}: ${t('syncPreviewSecrets').replace('{count}', String(preview.report?.secretCount ?? 0))} · ${t('syncPreviewPaths').replace('{count}', String(preview.report?.pathCount ?? 0))}`,
+              ),
               h('pre', { style: { ...S.rowMono, maxHeight: '220px', overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' } }, preview.text ?? ''),
-            )
-          : null,
+            ),
       )
 
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '14px', padding: '0 16px 24px' } },
-        h('h3', { style: S.h1 }, t('syncTitle')),
-        h('p', { style: S.subtitle }, t('syncSubtitle')),
-        configCard,
-        diffCard,
-        actionsCard,
+      const diffCard = h(
+        Card,
+        null,
+        h(
+          'div',
+          { style: S.row },
+          h(
+            'div',
+            { style: S.rowMain },
+            // The page and this card used to share one title; this one is the diff.
+                h('span', { style: S.rowTitle }, t('syncDiffTitle')),
+            h(
+              'span',
+              { style: S.rowSub },
+              rows.length === 0
+                ? t('syncEmpty')
+                : `${counts.missing ?? 0} ${t('syncStatusMissing')} · ${counts.outdated ?? 0} ${t('syncStatusOutdated')} · ${counts.blocked ?? 0} ${t('syncStatusBlocked')} · ${counts.current ?? 0} ${t('syncStatusCurrent')}`,
+            ),
+          ),
+        ),
+        ...rows.map((item, index) =>
+          h(ListRow, {
+            rowKey: `${item.key}-${index}`,
+            last: index === rows.length - 1,
+            leading:
+              item.status === 'missing' || item.status === 'outdated'
+                ? h('input', {
+                    type: 'checkbox',
+                    checked: selection.includes(item.key),
+                    onChange: () => toggleRow(item.key),
+                    'aria-label': `${syncKindLabel(t, item.kind)} ${item.name}`,
+                    style: { width: '17px', height: '17px', flexShrink: 0, cursor: 'pointer', accentColor: C.accent },
+                  })
+                : h('span', { style: { width: '17px', flexShrink: 0 } }),
+            main: [
+              h('span', { key: 'name', style: S.rowTitleMono }, item.name),
+              h(
+                'span',
+                { key: 'meta', style: S.rowSub },
+                `${syncKindLabel(t, item.kind)}${typeof item.version === 'string' ? ` · ${item.version}` : ''}${Array.isArray(item.requires) && item.requires.length > 0 ? ` · ${t('syncRequires')} ${item.requires.join(', ')}` : ''}`,
+              ),
+              item.reason !== null && item.reason !== undefined ? h('span', { key: 'reason', style: S.rowSub }, item.reason) : null,
+            ],
+            trailing: h(Badge, { label: syncStatusLabel(t, item.status), tone: syncTone(item.status), dot: true }),
+          }),
+        ),
       )
+
+      // Status is one region, below the content it describes, and every entry is
+      // the same Notice: a failed request is `danger` (role=alert, closable), a
+      // completed write is `success`, and the host's own last-fetch complaint is
+      // a `warning` that clears when the host state does.
+      const notices = [
+        typeof state.lastFetchError === 'string' && state.lastFetchError.length > 0
+          ? h(Notice, { key: 'fetch-error', t, tone: 'warning', title: t('syncFetchError'), text: state.lastFetchError })
+          : null,
+        error.length > 0
+          ? h(Notice, {
+              key: 'error',
+              t,
+              tone: 'danger',
+              title: t('syncErrorTitle'),
+              text: error,
+              dismiss: { label: t('wsDismiss'), onClick: () => setError('') },
+            })
+          : null,
+        notice.length > 0
+          ? h(Notice, {
+              key: 'notice',
+              t,
+              tone: 'success',
+              icon: false,
+              text: notice,
+              dismiss: { label: t('wsDismiss'), onClick: () => setNotice('') },
+            })
+          : null,
+      ]
+
+      return h('div', { style: S.viewStack }, configCard, actionsCard, diffCard, ...notices)
     }
 
     // ---- view declaration ----------------------------------------------------
@@ -4005,17 +4476,8 @@ window.__ModuleLoader__.load({
         return { title: t('syncTitle'), subtitle: h('p', { style: ui.S.subtitle }, t('syncSubtitle')) }
       },
       toolbar(ctx) {
-        const { t, actions, state } = ctx
-        return {
-          actions: [
-            { id: 'refresh', kind: 'icon', icon: 'refresh', label: t('refresh'), title: t('refresh'), busy: state.status === 'loading', onClick: () => actions.load(true) },
-            {
-              id: 'stamp',
-              kind: 'stamp',
-              label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-            },
-          ],
-        }
+        // C13.3: the snapshot chrome is declared once, in the model.
+        return { actions: snapshotChrome(ctx) }
       },
       render() {
         return []
@@ -4086,15 +4548,6 @@ window.__ModuleLoader__.load({
       })
 
 
-    function CredentialField({ label, value }) {
-      return h(
-        'div',
-        { style: { display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 } },
-        h('span', { style: { ...T.caption, color: C.secondary, flex: '0 0 88px' } }, label),
-        h('span', { style: { ...T.caption, color: C.text, flex: '1 1 auto', minWidth: 0, wordBreak: 'break-all' } }, value),
-      )
-    }
-
     /** Add/edit form. Editing an entry leaves the stored secret alone unless retyped. */
     function CredentialEditor({ t, initial, busy, onSave, onCancel }) {
       const isUpdate = Boolean(initial && initial.name && initial.updatedAt)
@@ -4116,7 +4569,7 @@ window.__ModuleLoader__.load({
       return h(
         'form',
         {
-          style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+          style: S.formStack,
           onSubmit: (event) => {
             event.preventDefault()
             if (canSave && !busy) {
@@ -4129,89 +4582,54 @@ window.__ModuleLoader__.load({
             }
           },
         },
-        [
-          h('span', { key: 'caption', style: S.sectionTitle }, isUpdate ? t('credentialEdit') : t('credentialAdd')),
+        h('span', { style: S.sectionTitle }, isUpdate ? t('credentialEdit') : t('credentialAdd')),
+        h(
+          Field,
+          {
+            label: t('credentialName'),
+            hint: form.name.trim().length > 0 ? `${t('credentialSlugPreview')}: ${credentialSlug(form.name) || '—'}` : null,
+          },
+          h(Input, { placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
+        ),
+        h(
+          'div',
+          { style: S.formRow },
           h(
-            'label',
-            { key: 'name', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialName')),
-            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialNamePlaceholder'), ...bind('name') }),
-            form.name.trim().length > 0
-              ? h(
-                  'span',
-                  { style: { ...T.caption, color: C.secondary } },
-                  `${t('credentialSlugPreview')}: ${credentialSlug(form.name) || '—'}`,
-                )
-              : null,
+            Field,
+            { label: t('credentialKind') },
+            h(Select, bind('kind'), ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind)))),
           ),
-          h(
-            'label',
-            { key: 'kind', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialKind')),
-            h(
-              'select',
-              { className: 'inv-field', style: S.field, ...bind('kind') },
-              ...CREDENTIAL_KINDS.map((kind) => h('option', { key: kind, value: kind }, credentialKindLabel(t, kind))),
-            ),
-          ),
-          h(
-            'label',
-            { key: 'service', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialService')),
-            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialServicePlaceholder'), ...bind('service') }),
-          ),
-          h(
-            'label',
-            { key: 'aliases', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialAliases')),
-            h('input', { className: 'inv-field', style: S.field, placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') }),
-          ),
-          h(
-            'label',
-            { key: 'secret', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret')),
-            h('input', {
-              className: 'inv-field', style: S.field,
-              type: 'password',
-              placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
-              autoComplete: 'off',
-              ...bind('secret'),
-            }),
-          ),
-          h(
-            'label',
-            { key: 'username', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUsername')),
-            h('input', { className: 'inv-field', style: S.field, ...bind('username') }),
-          ),
-          h(
-            'label',
-            { key: 'url', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialUrl')),
-            h('input', { className: 'inv-field', style: S.field, ...bind('url') }),
-          ),
-          h(
-            'label',
-            { key: 'note', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, t('credentialNote')),
-            h('input', { className: 'inv-field', style: S.field, ...bind('note') }),
-          ),
-          h(
-            'div',
-            { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h(
-              'button',
-              {
-                type: 'submit',
-                className: 'inv-btn inv-primary',
-                style: { ...S.primary, ...(canSave && !busy ? {} : { opacity: 0.5, cursor: 'default' }) },
-                disabled: !canSave || busy,
-              },
-              busy ? t('credentialSaving') : t('credentialSave'),
-            ),
-            h(RowButton, { label: t('credentialCancel'), onClick: onCancel }),
-          ),
-        ],
+          h(Field, { label: t('credentialService') }, h(Input, { placeholder: t('credentialServicePlaceholder'), ...bind('service') })),
+        ),
+        h(Field, { label: t('credentialAliases') }, h(Input, { placeholder: t('credentialAliasesPlaceholder'), ...bind('aliases') })),
+        h(
+          Field,
+          { label: isUpdate ? `${t('credentialSecret')} · ${t('credentialMasked')}` : t('credentialSecret') },
+          h(Input, {
+            secret: true,
+            placeholder: isUpdate ? '\u2022\u2022\u2022\u2022' : t('credentialSecretPlaceholder'),
+            autoComplete: 'off',
+            ...bind('secret'),
+          }),
+        ),
+        h(
+          'div',
+          { style: S.formRow },
+          h(Field, { label: t('credentialUsername') }, h(Input, bind('username'))),
+          h(Field, { label: t('credentialUrl') }, h(Input, bind('url'))),
+        ),
+        h(Field, { label: t('credentialNote') }, h(Input, bind('note'))),
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            type: 'submit',
+            label: busy ? t('credentialSaving') : t('credentialSave'),
+            disabled: !canSave || busy,
+          }),
+          h(Button, { label: t('credentialCancel'), onClick: onCancel }),
+        ),
       )
     }
 
@@ -4224,37 +4642,44 @@ window.__ModuleLoader__.load({
       return h(
         'form',
         {
-          style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+          style: S.formStack,
           onSubmit: (event) => {
             event.preventDefault()
             if (canSave && !busy) onSubmit({ passphrase })
           },
         },
-        [
-          h('span', { key: 'caption', style: S.sectionTitle }, t('credentialExportTitle')),
-          h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialExportHint')),
-          h('input', {
-            key: 'passphrase', type: 'password', className: 'inv-field', style: S.field,
-            autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
-            value: passphrase, onChange: (event) => setPassphrase(event.target.value),
+        h('span', { style: S.sectionTitle }, t('credentialExportTitle')),
+        h(Hint, null, t('credentialExportHint')),
+        h(
+          'div',
+          { style: S.formRow },
+          h(Field, null, h(Input, {
+            secret: true,
+            autoComplete: 'new-password',
+            placeholder: t('credentialPassphrasePlaceholder'),
+            value: passphrase,
+            onChange: (event) => setPassphrase(event.target.value),
+          })),
+          h(Field, null, h(Input, {
+            secret: true,
+            autoComplete: 'new-password',
+            placeholder: t('credentialPassphraseConfirm'),
+            value: confirmPassphrase,
+            onChange: (event) => setConfirmPassphrase(event.target.value),
+          })),
+        ),
+        mismatch ? h(Hint, { tone: 'danger' }, t('credentialPassphraseMismatch')) : null,
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            type: 'submit',
+            label: busy ? t('credentialSaving') : t('credentialExportGo'),
+            disabled: !canSave || busy,
           }),
-          h('input', {
-            key: 'confirm', type: 'password', className: 'inv-field', style: S.field,
-            autoComplete: 'new-password', placeholder: t('credentialPassphraseConfirm'),
-            value: confirmPassphrase, onChange: (event) => setConfirmPassphrase(event.target.value),
-          }),
-          mismatch ? h('span', { key: 'mismatch', style: { ...T.caption, color: C.danger } }, t('credentialPassphraseMismatch')) : null,
-          h(
-            'div',
-            { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h(
-              'button',
-              { type: 'submit', className: 'inv-btn inv-primary', style: { ...S.primary, ...(canSave && !busy ? {} : { opacity: 0.5, cursor: 'default' }) }, disabled: !canSave || busy },
-              busy ? t('credentialSaving') : t('credentialExportGo'),
-            ),
-            h(RowButton, { label: t('credentialCancel'), onClick: onCancel }),
-          ),
-        ],
+          h(Button, { label: t('credentialCancel'), onClick: onCancel }),
+        ),
       )
     }
 
@@ -4267,45 +4692,45 @@ window.__ModuleLoader__.load({
       return h(
         'form',
         {
-          style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+          style: S.formStack,
           onSubmit: (event) => {
             event.preventDefault()
             if (canSave && !busy) onSubmit({ passphrase, content: content.trim(), overwrite })
           },
         },
-        [
-          h('span', { key: 'caption', style: S.sectionTitle }, t('credentialImportTitle')),
-          h('span', { key: 'hint', style: { ...T.caption, color: C.secondary } }, t('credentialImportHint')),
-          h('input', {
-            key: 'passphrase', type: 'password', className: 'inv-field', style: S.field,
-            autoComplete: 'new-password', placeholder: t('credentialPassphrasePlaceholder'),
-            value: passphrase, onChange: (event) => setPassphrase(event.target.value),
+        h('span', { style: S.sectionTitle }, t('credentialImportTitle')),
+        h(Hint, null, t('credentialImportHint')),
+        h(Input, {
+          secret: true,
+          autoComplete: 'new-password',
+          placeholder: t('credentialPassphrasePlaceholder'),
+          value: passphrase,
+          onChange: (event) => setPassphrase(event.target.value),
+        }),
+        h(TextArea, {
+          minHeight: '120px',
+          mono: true,
+          placeholder: t('credentialImportContentPlaceholder'),
+          value: content,
+          onChange: (event) => setContent(event.target.value),
+        }),
+        h(
+          'label',
+          { style: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), ...T.caption } },
+          h('input', { type: 'checkbox', checked: overwrite, onChange: (event) => setOverwrite(event.target.checked) }),
+          t('credentialImportOverwrite'),
+        ),
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            type: 'submit',
+            label: busy ? t('credentialSaving') : t('credentialImportGo'),
+            disabled: !canSave || busy,
           }),
-          h('textarea', {
-            key: 'content',
-            className: 'inv-field',
-            style: { ...S.field, height: 'auto', minHeight: '120px', fontFamily: 'monospace', resize: 'vertical' },
-            placeholder: t('credentialImportContentPlaceholder'),
-            value: content,
-            onChange: (event) => setContent(event.target.value),
-          }),
-          h(
-            'label',
-            { key: 'overwrite', style: { display: 'flex', alignItems: 'center', gap: '8px', ...T.caption } },
-            h('input', { type: 'checkbox', checked: overwrite, onChange: (event) => setOverwrite(event.target.checked) }),
-            t('credentialImportOverwrite'),
-          ),
-          h(
-            'div',
-            { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h(
-              'button',
-              { type: 'submit', className: 'inv-btn inv-primary', style: { ...S.primary, ...(canSave && !busy ? {} : { opacity: 0.5, cursor: 'default' }) }, disabled: !canSave || busy },
-              busy ? t('credentialSaving') : t('credentialImportGo'),
-            ),
-            h(RowButton, { label: t('credentialCancel'), onClick: onCancel }),
-          ),
-        ],
+          h(Button, { label: t('credentialCancel'), onClick: onCancel }),
+        ),
       )
     }
 
@@ -4339,7 +4764,7 @@ window.__ModuleLoader__.load({
      * masked preview the host sent.
      */
     function CredentialVault(props) {
-      const { S, C, T, FONT_MONO } = props.ui ?? UI
+      const { S, C, T } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const confirm = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm.bind(window) : () => true
       // The export download is injectable so tests can drive it without a DOM
@@ -4361,8 +4786,11 @@ window.__ModuleLoader__.load({
       const [showAudit, setShowAudit] = React.useState(false)
       const [aux, setAux] = React.useState(null) // null | 'export' | 'import'
 
-      const reload = React.useCallback(async () => {
-        setPhase((current) => (current === 'loading' ? 'loading' : 'busy'))
+      // C7 (#531 t9): the manual refresh borrowed the WRITE phase, so pressing
+      // 刷新 said 「正在保存…」. Reads get their own phase; the write path keeps
+      // 'busy' (and passes read: false) so its own status line is unchanged.
+      const reload = React.useCallback(async (read = true) => {
+        setPhase((current) => (current === 'loading' ? 'loading' : read === true ? 'reloading' : 'busy'))
         setFailure('')
         try {
           const [listResult, auditResult] = await Promise.all([credentialApi(CREDENTIAL_ROUTES.list), credentialApi(CREDENTIAL_ROUTES.audit)])
@@ -4375,24 +4803,11 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      // The mount read IS reload() (C13.1): two copies of "GET list + audit and
+      // land it" had already drifted (only one of them ignored a late reply).
       React.useEffect(() => {
-        let cancelled = false
-        Promise.all([credentialApi(CREDENTIAL_ROUTES.list), credentialApi(CREDENTIAL_ROUTES.audit)])
-          .then(([listResult, auditResult]) => {
-            if (cancelled) return
-            setEntries(Array.isArray(listResult.entries) ? listResult.entries : [])
-            setAudit(Array.isArray(auditResult.records) ? auditResult.records : [])
-            setPhase('idle')
-          })
-          .catch((error) => {
-            if (cancelled) return
-            setFailure(error?.message ?? String(error))
-            setPhase('error')
-          })
-        return () => {
-          cancelled = true
-        }
-      }, [])
+        reload()
+      }, [reload])
 
       // A notice clears itself, EXCEPT the import summary (#513). That line packs
       // five counts (imported/updated/skipped/conflicts/stale) and 3 seconds is
@@ -4409,7 +4824,8 @@ window.__ModuleLoader__.load({
         setFailure('')
         try {
           await work()
-          await reload()
+          // Inside a write the re-read must not announce itself as a read.
+          await reload(false)
         } catch (error) {
           setFailure(error?.message ?? String(error))
           setPhase('error')
@@ -4472,7 +4888,7 @@ window.__ModuleLoader__.load({
             content: form.content,
             mode: form.overwrite ? 'overwrite' : 'skip',
           })
-          await reload()
+          await reload(false)
           setAux(null)
           setPhase('idle')
           // Long-form notice: no auto-clear, a dismiss button instead (#513).
@@ -4491,52 +4907,48 @@ window.__ModuleLoader__.load({
       }
 
       const selected = entries.find((entry) => entry.name === selectedName) ?? null
-      const busy = phase === 'busy'
+      const busy = phase === 'busy' || phase === 'reloading'
 
-      let status = null
-      if (phase === 'loading') status = h('span', { style: S.noticeInline }, t('credentialLoading'))
-      else if (phase === 'error') status = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('credentialError')}${failure ? ` (${failure})` : ''}`)
-      else if (phase === 'busy') status = h('span', { style: S.noticeInline }, t('credentialSaving'))
+      // Phase is one Notice: reading and saving are quiet (`info`, no dismiss —
+      // they end by themselves). A failed read is `danger` but **role=status**:
+      // the user did not trigger it, so it must not interrupt (C4), and it
+      // carries the retry the copy promises.
+      const status =
+        phase === 'error'
+          ? h(Notice, {
+              t,
+              tone: 'danger',
+              role: 'status',
+              text: `${t('credentialError')}${failure ? ` (${failure})` : ''}`,
+              dismiss: {
+                label: t('retry'),
+                onClick: () => reload(),
+              },
+            })
+          : phase === 'loading'
+            ? h(Notice, { t, tone: 'info', icon: false, text: t('credentialLoading') })
+            : phase === 'reloading'
+              ? h(Notice, { t, tone: 'info', icon: false, text: t('credentialLoading') })
+              : phase === 'busy'
+                ? h(Notice, { t, tone: 'info', icon: false, text: t('credentialSaving') })
+                : null
 
       const list =
         entries.length === 0
-          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
+          ? h(Card, null, h('div', { style: S.empty }, phase === 'loading' ? t('credentialLoading') : t('credentialNoEntries')))
           : h(
-              'div',
-              { className: 'inv-card inv-glass', style: S.card, role: 'list' },
+              Card,
+              { role: 'list' },
               ...entries.map((entry, index) =>
-                h(
-                  'div',
-                  {
-                    key: entry.name,
-                    role: 'button',
-                    tabIndex: 0,
-                    'aria-pressed': entry.name === selectedName ? 'true' : 'false',
-                    className: 'inv-row',
-                    'data-interactive': 'true',
-                    style: {
-                      ...S.row,
-                      ...(index === entries.length - 1 ? S.rowLast : {}),
-                      cursor: 'pointer',
-                      ...(entry.name === selectedName ? { background: C.fill } : {}),
-                    },
-                    onClick: () => {
-                      setSelectedName(entry.name)
-                      setEditing(null)
-                    },
-                    onKeyDown: activate(() => {
-                      setSelectedName(entry.name)
-                      setEditing(null)
-                    }),
-                  },
-                  h(Icon, { name: 'lock', size: 16, style: { color: C.secondary } }),
-                  h(
-                    'div',
-                    { style: S.rowMain },
-                    h('span', { style: S.rowTitleMono }, entry.name),
+                h(ListRow, {
+                  rowKey: entry.name,
+                  last: index === entries.length - 1,
+                  leading: h(Icon, { name: 'lock', size: 16, style: { color: C.secondary } }),
+                  main: [
+                    h('span', { key: 'name', style: S.rowTitleMono }, entry.name),
                     h(
                       'span',
-                      { style: S.rowSub },
+                      { key: 'meta', style: S.rowSub },
                       [
                         credentialKindLabel(t, entry.kind),
                         entry.service,
@@ -4545,94 +4957,80 @@ window.__ModuleLoader__.load({
                         .filter(Boolean)
                         .join(' · '),
                     ),
-                  ),
-                  h(Badge, { label: entry.preview || '***' }),
-                  h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
-                ),
+                  ],
+                  trailing: [h(Badge, { key: 'preview', label: entry.preview || '***' }), h(Icon, { key: 'chev', name: 'chevronRight', size: 16, style: S.chevronMuted })],
+                  'aria-pressed': entry.name === selectedName ? 'true' : 'false',
+                  style: {
+                    cursor: 'pointer',
+                    ...(entry.name === selectedName ? { background: C.fill } : {}),
+                  },
+                  onClick: () => {
+                    setSelectedName(entry.name)
+                    setEditing(null)
+                  },
+                }),
               ),
             )
 
       const auxPanel =
         aux === 'export'
-          ? h(CredentialExportForm, {
-              key: 'export-form',
-              t,
-              busy,
-              onSubmit: startExport,
-              onCancel: () => setAux(null),
-            })
+          ? h(
+              Card,
+              { key: 'export-form', style: S.cardBody },
+              h(CredentialExportForm, { t, busy, onSubmit: startExport, onCancel: () => setAux(null) }),
+            )
           : aux === 'import'
-            ? h(CredentialImportForm, {
-                key: 'import-form',
-                t,
-                busy,
-                onSubmit: startImport,
-                onCancel: () => setAux(null),
-              })
+            ? h(
+                Card,
+                { key: 'import-form', style: S.cardBody },
+                h(CredentialImportForm, { t, busy, onSubmit: startImport, onCancel: () => setAux(null) }),
+              )
             : null
 
       const details =
         aux === null && editing !== null
-          ? h(CredentialEditor, {
-              key: `editor-${editing.name ?? 'new'}`,
-              t,
-              initial: editing,
-              busy,
-              onSave: save,
-              onCancel: () => setEditing(null),
-            })
+          ? // The editor is a card like every other form on the page (#531 t6):
+            // a bare field stack on the page background was the one place where
+            // the panel's fields sat on nothing.
+            h(
+              Card,
+              { key: `editor-${editing.name ?? 'new'}`, style: S.cardBody },
+              h(CredentialEditor, { t, initial: editing, busy, onSave: save, onCancel: () => setEditing(null) }),
+            )
           : selected !== null
             ? h(
-                'div',
-                { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+                Card,
+                { style: S.cardBody },
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                  { style: S.actionRow },
                   h('span', { style: S.rowTitleMono }, selected.name),
                   h(Badge, { label: credentialKindLabel(t, selected.kind) }),
                   selected.hasSecret === true ? h(Badge, { label: t('credentialHasSecret'), tone: 'success', dot: true }) : null,
                 ),
-                CredentialField({ label: t('credentialMasked'), value: selected.preview || '***' }),
-                selected.service ? CredentialField({ label: t('credentialService'), value: selected.service }) : null,
+                h(ValueRow, { label: t('credentialMasked') }, selected.preview || '***'),
+                selected.service ? h(ValueRow, { label: t('credentialService') }, selected.service) : null,
                 Array.isArray(selected.aliases) && selected.aliases.length > 0
-                  ? h(
-                      'div',
-                      { style: { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
-                      h('span', { style: { ...T.caption, color: C.secondary, flex: '0 0 88px' } }, t('credentialAliases')),
-                      h(
-                        'div',
-                        { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-                        ...selected.aliases.map((alias) => h(Badge, { key: alias, label: alias })),
-                      ),
-                    )
+                  ? h(ValueRow, { label: t('credentialAliases') }, h('span', { style: S.subRow }, ...selected.aliases.map((alias) => h(Badge, { key: alias, label: alias }))))
                   : null,
-                selected.username ? CredentialField({ label: t('credentialUsername'), value: selected.username }) : null,
-                selected.url ? CredentialField({ label: t('credentialUrl'), value: selected.url }) : null,
-                selected.note ? CredentialField({ label: t('credentialNote'), value: selected.note }) : null,
-                CredentialField({ label: t('credentialUpdatedAt'), value: selected.updatedAt || '—' }),
+                selected.username ? h(ValueRow, { label: t('credentialUsername') }, selected.username) : null,
+                selected.url ? h(ValueRow, { label: t('credentialUrl') }, selected.url) : null,
+                selected.note ? h(ValueRow, { label: t('credentialNote') }, selected.note) : null,
+                h(ValueRow, { label: t('credentialUpdatedAt') }, selected.updatedAt || '—'),
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' } },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'inv-btn inv-chip',
-                      style: S.chip,
-                      onClick: () => setEditing({ ...selected, secret: '' }),
-                    },
-                    t('credentialEdit'),
-                  ),
-                  h(RowButton, { label: t('credentialDelete'), disabled: busy, onClick: () => remove(selected.name) }),
+                  { style: S.actionRow },
+                  h(Button, { label: t('credentialEdit'), onClick: () => setEditing({ ...selected, secret: '' }) }),
+                  h(Button, { kind: 'danger', label: t('credentialDelete'), disabled: busy, onClick: () => remove(selected.name) }),
                 ),
               )
             : null
 
       const auditPanel = showAudit
         ? h(
-            'div',
-            { className: 'inv-card inv-glass', style: { ...S.card, padding: '6px 16px 10px' } },
-            h('div', { style: { ...S.sectionHead, cursor: 'default', padding: '8px 0 6px' } }, h('span', { style: S.sectionTitle }, t('credentialAudit'))),
+            Card,
+            { style: { ...S.cardBody, gap: 0 } },
+            h('div', { style: S.row }, h('span', { style: S.sectionTitle }, t('credentialAudit'))),
             audit.length === 0
               ? h('div', { style: S.empty }, t('credentialAuditEmpty'))
               : h(
@@ -4643,7 +5041,10 @@ window.__ModuleLoader__.load({
                       'div',
                       {
                         key: `audit-${index}`,
-                        style: { display: 'flex', alignItems: 'baseline', gap: '10px', padding: '6px 0', borderBottom: index === Math.min(audit.length, 40) - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
+                        // `padding: '6px 0'` is the audit row's own compact slot: the
+                        // list is a log, one line per record, and the 44px row of a
+                        // list of controls would double its height. issue-517 pins it.
+                        style: { display: 'flex', alignItems: 'baseline', gap: space(SPACE.md), padding: '6px 0', borderBottom: index === Math.min(audit.length, 40) - 1 ? 'none' : `1px solid ${C.hairline}`, ...T.caption, flexWrap: 'wrap' },
                       },
                       h('span', { style: { color: C.secondary, fontVariantNumeric: 'tabular-nums' } }, record.at || '—'),
                       h('span', { style: { fontWeight: 600 } }, record.name || '—'),
@@ -4656,78 +5057,22 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { style: S.viewStack },
+        h(Hint, null, t('credentialToolHint')),
+        // 说明 → 操作区 → 列表 → 详情 → 日志 → 提示: one order, and the buttons
+        // are the compact secondary shape (the audit toggle is a state, so it is
+        // the Chip primitive; rotate is destructive, so it is the danger kind).
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-          h('span', { style: { ...T.caption, color: C.secondary, flex: '1 1 auto', minWidth: 0 } }, t('credentialToolHint')),
-          status,
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              onClick: () => setEditing({}),
-            },
-            t('credentialAdd'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: showAudit ? 'inv-btn inv-chip inv-chip-on' : 'inv-btn inv-chip',
-              'aria-pressed': showAudit ? 'true' : 'false',
-              style: { ...S.chip, ...(showAudit ? S.chipOn : {}) },
-              onClick: () => setShowAudit((prev) => !prev),
-            },
-            t('credentialAudit'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: () => setAux((current) => (current === 'export' ? null : 'export')),
-            },
-            t('credentialExport'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: () => setAux((current) => (current === 'import' ? null : 'import')),
-            },
-            t('credentialImport'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: rotate,
-            },
-            t('credentialRotate'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              disabled: busy,
-              onClick: () => reload(),
-            },
-            t('credentialRefresh'),
-          ),
+          { style: S.actionRow },
+          h(Button, { label: t('credentialAdd'), onClick: () => setEditing({}) }),
+          h(Chip, { id: 'credentialAudit', label: t('credentialAudit'), active: showAudit, onClick: () => setShowAudit((prev) => !prev) }),
+          h(Button, { label: t('credentialExport'), disabled: busy, onClick: () => setAux((current) => (current === 'export' ? null : 'export')) }),
+          h(Button, { label: t('credentialImport'), disabled: busy, onClick: () => setAux((current) => (current === 'import' ? null : 'import')) }),
+          h(Button, { kind: 'danger', label: t('credentialRotate'), disabled: busy, onClick: rotate }),
+          h(Button, { label: t('credentialRefresh'), disabled: busy, onClick: () => reload() }),
         ),
+        status,
         list,
         auxPanel,
         details,
@@ -4982,15 +5327,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ProviderField({ label, value }) {
-      return h(
-        'div',
-        { style: { display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 } },
-        h('span', { style: { ...T.caption, color: C.secondary, flex: '0 0 88px' } }, label),
-        h('span', { style: { ...T.caption, color: C.text, flex: '1 1 auto', minWidth: 0, wordBreak: 'break-word', fontVariantNumeric: 'tabular-nums' } }, value),
-      )
-    }
-
     /**
      * Web-search provider manager: call priority (drag or arrows), live balance
      * per billing unit, cooldown countdown, per-provider enable switch and the
@@ -5000,11 +5336,13 @@ window.__ModuleLoader__.load({
      * explicit refresh hits `/refresh`.
      */
     function WebSearchProviders(props) {
-      const { S, C, T } = props.ui ?? UI
+      const { S, C } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const [snapshot, setSnapshot] = React.useState(null)
       const [phase, setPhase] = React.useState('loading')
       const [failure, setFailure] = React.useState('')
+      // 'read' when a GET failed (nobody asked), 'write' when a POST did.
+      const [failureKind, setFailureKind] = React.useState('')
       const [selectedId, setSelectedId] = React.useState('')
       const [dragId, setDragId] = React.useState('')
       const [overId, setOverId] = React.useState('')
@@ -5013,35 +5351,27 @@ window.__ModuleLoader__.load({
       const providers = Array.isArray(snapshot?.providers) ? snapshot.providers : []
       const busy = phase === 'loading' || phase === 'saving' || phase === 'refreshing'
 
+      // One read implementation, callable by the mount effect AND the refresh
+      // button (C13.1: the two copies had already drifted). A read failure is
+      // flagged as such: it is a status, not an alarm (C4).
       const reload = React.useCallback(async () => {
         setPhase('loading')
         setFailure('')
+        setFailureKind('read')
         try {
           setSnapshot(normalizeProviders(await providerFetch(WEBSEARCH_ROUTES.state, { headers: { accept: 'application/json' }, cache: 'no-store' })))
+          setFailureKind('')
           setPhase('ready')
         } catch (error) {
           setFailure(error?.message ?? String(error))
+          setFailureKind('read')
           setPhase('error')
         }
       }, [])
 
       React.useEffect(() => {
-        let cancelled = false
-        providerFetch(WEBSEARCH_ROUTES.state, { headers: { accept: 'application/json' }, cache: 'no-store' })
-          .then((payload) => {
-            if (cancelled) return
-            setSnapshot(normalizeProviders(payload))
-            setPhase('ready')
-          })
-          .catch((error) => {
-            if (cancelled) return
-            setFailure(error?.message ?? String(error))
-            setPhase('error')
-          })
-        return () => {
-          cancelled = true
-        }
-      }, [])
+        reload()
+      }, [reload])
 
       // One-second tick while something is cooling down, or while a period-end
       // provider's reset countdown is still running (#510): the countdown text
@@ -5067,6 +5397,7 @@ window.__ModuleLoader__.load({
       }
       const reject = (error) => {
         setFailure(error?.message ?? String(error))
+        setFailureKind('write')
         setPhase('error')
       }
 
@@ -5156,18 +5487,36 @@ window.__ModuleLoader__.load({
 
       const maxRemaining = providerMaxRemaining(providers)
 
-      let status = null
-      if (phase === 'loading' || (failure === '' && snapshot === null)) status = h('span', { style: S.noticeInline }, t('providerLoading'))
-      else if (phase === 'refreshing') status = h('span', { style: S.noticeInline }, t('providerRefreshing'))
-      else if (phase === 'saving') status = h('span', { style: S.noticeInline }, t('providerSaving'))
-      else if (phase === 'error') status = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('providerFailed')} (${failure})`)
+      // Phase is one Notice. A read in flight is quiet; a failed read is a
+      // warning, not the page's error bar: this section owns a route of its own
+      // and search keeps working without it, so it must not raise the assertive
+      // alert the action bars use (that bar belongs to whoever the user just
+      // asked to do something). The retry button above IS the recovery.
+      const status =
+        phase === 'error'
+          ? h(Notice, {
+              t,
+              tone: 'danger',
+              // C4: a read nobody triggered must not interrupt; a write the user
+              // started must. Same tone, different role.
+              role: failureKind === 'read' ? 'status' : undefined,
+              text: `${t('providerFailed')} (${failure})`,
+              dismiss: failureKind === 'read' ? { label: t('retry'), onClick: reload } : undefined,
+            })
+          : phase === 'loading' || (failure === '' && snapshot === null)
+            ? h(Notice, { t, tone: 'info', icon: false, text: t('providerLoading') })
+            : phase === 'refreshing'
+              ? h(Notice, { t, tone: 'info', icon: false, text: t('providerRefreshing') })
+              : phase === 'saving'
+                ? h(Notice, { t, tone: 'info', icon: false, text: t('providerSaving') })
+                : null
 
       const card =
         providers.length === 0
-          ? h('div', { className: 'inv-card inv-glass', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
+          ? h(Card, null, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
           : h(
-              'div',
-              { className: 'inv-card inv-glass', style: S.card },
+              Card,
+              null,
               ...providers.map((provider, index) => {
                 const tone = providerStatus(provider)
                 const ratio = providerRatio(provider, maxRemaining)
@@ -5176,80 +5525,65 @@ window.__ModuleLoader__.load({
                 const isOver = overId === provider.id && dragId !== '' && dragId !== provider.id
                 const upDisabled = index === 0 || phase === 'saving'
                 const downDisabled = index === providers.length - 1 || phase === 'saving'
-                const last = index === providers.length - 1
-                return h(
-                  'div',
-                  {
-                    key: provider.id,
-                    draggable: true,
-                    style: {
-                      ...S.row,
-                      ...(last ? S.rowLast : {}),
-                      flexDirection: 'column',
-                      alignItems: 'stretch',
-                      gap: '6px',
-                      cursor: 'grab',
-                      ...(provider.enabled === false ? { opacity: 0.55 } : {}),
-                      ...(isDragging ? { opacity: 0.45 } : {}),
-                      ...(isOver ? { boxShadow: `inset 0 2px 0 ${C.accent}` } : {}),
-                    },
-                    'aria-label': `${provider.label ?? provider.id} · ${t('providerRank')} ${index + 1}`,
-                    title: t('providerDragHint'),
-                    onDragStart: (event) => {
-                      setDragId(provider.id)
-                      setOverId('')
-                      try {
-                        event.dataTransfer.effectAllowed = 'move'
-                        event.dataTransfer.setData('text/plain', provider.id)
-                      } catch {
-                        // Older engines refuse dataTransfer writes; the arrows still work.
-                      }
-                    },
-                    onDragOver: (event) => {
-                      event.preventDefault()
-                      if (overId !== provider.id) setOverId(provider.id)
-                    },
-                    onDragLeave: () => setOverId((current) => (current === provider.id ? '' : current)),
-                    onDrop: (event) => onDropRow(event, provider.id),
-                    onDragEnd: () => {
-                      setDragId('')
-                      setOverId('')
-                    },
-                  },
-                  h(
+                return h(ListRow, {
+                  rowKey: provider.id,
+                  last: index === providers.length - 1,
+                  // The row IS the drag handle and the row IS the selection: the
+                  // slots are ListRow's (rank badge, main column, arrows), the
+                  // drag handlers ride on the row element itself.
+                  leading: h('span', { className: 'inv-badge inv-rank', style: S.providerRank }, String(index + 1)),
+                  main: [
+                    h(
+                      'div',
+                      { key: 'title', style: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), minWidth: 0 } },
+                      h('span', {
+                        style: { ...S.dot, background: tone === 'success' ? C.success : tone === 'warning' ? C.warning : C.secondary },
+                        title: providerStatusText(t, tone),
+                      }),
+                      h('span', { style: { ...S.rowTitle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, provider.label ?? provider.id),
+                      provider.enabled === false ? h(Badge, { label: t('disabled') }) : null,
+                    ),
+                    h('span', { key: 'balance', style: S.rowSub }, `${t('providerBalance')} ${providerBalanceText(t, provider.balance)}`),
+                    h(ProviderBar, { key: 'bar', ratio, tone }),
+                  ],
+                  trailing: h(
                     'div',
-                    {
-                      role: 'button',
-                      tabIndex: 0,
-                      'aria-pressed': active ? 'true' : 'false',
-                      className: 'inv-row',
-                      'data-interactive': 'true',
-                      style: { display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, cursor: 'pointer' },
-                      onClick: () => setSelectedId(provider.id),
-                      onKeyDown: activate(() => setSelectedId(provider.id)),
-                    },
-                    h('span', { className: 'inv-badge inv-rank', style: S.providerRank }, String(index + 1)),
-                    h(
-                      'div',
-                      { style: S.rowMain },
-                      h(
-                        'div',
-                        { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
-                        h('span', { style: { ...S.dot, background: tone === 'success' ? C.success : tone === 'warning' ? C.warning : C.secondary }, title: providerStatusText(t, tone) }),
-                        h('span', { style: { ...S.rowTitle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, provider.label ?? provider.id),
-                        provider.enabled === false ? h(Badge, { label: t('disabled') }) : null,
-                      ),
-                      h('span', { style: S.rowSub }, `${t('providerBalance')} ${providerBalanceText(t, provider.balance)}`),
-                      h(ProviderBar, { ratio, tone }),
-                    ),
-                    h(
-                      'div',
-                      { style: { display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 } },
-                      h(RowIconButton, { label: t('providerMoveUp'), icon: 'chevronUp', onClick: () => moveBy(provider.id, -1), disabled: upDisabled }),
-                      h(RowIconButton, { label: t('providerMoveDown'), icon: 'chevronDown', onClick: () => moveBy(provider.id, 1), disabled: downDisabled }),
-                    ),
+                    { style: { display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 } },
+                    h(RowIconButton, { label: t('providerMoveUp'), icon: 'chevronUp', onClick: () => moveBy(provider.id, -1), disabled: upDisabled }),
+                    h(RowIconButton, { label: t('providerMoveDown'), icon: 'chevronDown', onClick: () => moveBy(provider.id, 1), disabled: downDisabled }),
                   ),
-                )
+                  draggable: true,
+                  'aria-label': `${provider.label ?? provider.id} · ${t('providerRank')} ${index + 1}`,
+                  title: t('providerDragHint'),
+                  'aria-pressed': active ? 'true' : 'false',
+                  style: {
+                    cursor: 'grab',
+                    ...(provider.enabled === false ? { opacity: 0.55 } : {}),
+                    ...(isDragging ? { opacity: 0.45 } : {}),
+                    ...(isOver ? { boxShadow: `inset 0 2px 0 ${C.accent}` } : {}),
+                  },
+                  onDragStart: (event) => {
+                    setDragId(provider.id)
+                    setOverId('')
+                    try {
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', provider.id)
+                    } catch {
+                      // Older engines refuse dataTransfer writes; the arrows still work.
+                    }
+                  },
+                  onDragOver: (event) => {
+                    event.preventDefault()
+                    if (overId !== provider.id) setOverId(provider.id)
+                  },
+                  onDragLeave: () => setOverId((current) => (current === provider.id ? '' : current)),
+                  onDrop: (event) => onDropRow(event, provider.id),
+                  onDragEnd: () => {
+                    setDragId('')
+                    setOverId('')
+                  },
+                  onClick: () => setSelectedId(provider.id),
+                })
               }),
             )
 
@@ -5267,29 +5601,29 @@ window.__ModuleLoader__.load({
         const statCell = (key, label, value) =>
           h(
             'div',
-            { key, style: { display: 'flex', flexDirection: 'column', gap: '2px', padding: '10px 12px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, label),
-            h('span', { style: { ...T.caption, color: C.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums', wordBreak: 'break-word' } }, value),
+            { key, style: S.statCell },
+            h('span', { style: S.statLabel }, label),
+            h('span', { style: { ...S.hint, color: C.text, fontWeight: 600, overflowWrap: 'anywhere' } }, value),
           )
         detail = h(
-          'div',
-          { className: 'inv-card inv-glass', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+          Card,
+          { style: S.cardBody },
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+            { style: S.actionRow },
             h('span', { style: S.rowTitle }, selected.label ?? selected.id),
             h(Badge, { label: selected.kind ?? '—' }),
             h(Badge, { label: providerStatusText(t, tone), tone: providerTone(tone), dot: true }),
           ),
-          ProviderField({ label: t('providerRank'), value: rank === null ? '—' : `#${rank}` }),
-          ProviderField({ label: t('providerBalance'), value: ratioText ? `${balanceLabel} · ${ratioText}` : balanceLabel }),
+          h(ValueRow, { label: t('providerRank') }, rank === null ? '—' : `#${rank}`),
+          h(ValueRow, { label: t('providerBalance') }, ratioText ? `${balanceLabel} · ${ratioText}` : balanceLabel),
           h(ProviderBar, { ratio, tone }),
-          ProviderField({ label: t('providerReset'), value: providerResetText(t, selected.balance, selected, now) }),
-          ProviderField({ label: t('providerCooldown'), value: cooldown.active === true ? providerCooldownText(cooldown, now) : '—' }),
-          ProviderField({ label: t('providerKey'), value: selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing') }),
+          h(ValueRow, { label: t('providerReset') }, providerResetText(t, selected.balance, selected, now)),
+          h(ValueRow, { label: t('providerCooldown') }, cooldown.active === true ? providerCooldownText(cooldown, now) : '—'),
+          h(ValueRow, { label: t('providerKey') }, selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing')),
           h(
             'div',
-            { className: 'inv-inset', style: { ...S.insetCard, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '2px' } },
+            { className: 'inv-inset', style: { ...S.insetCard, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 0 } },
             statCell('calls', t('providerCalls'), String(providerNum(stats.calls) ?? 0)),
             statCell('successes', t('providerSuccesses'), String(providerNum(stats.successes) ?? 0)),
             statCell('failures', t('providerFailures'), String(providerNum(stats.failures) ?? 0)),
@@ -5298,21 +5632,18 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' } },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: selected.enabled === false ? 'inv-btn inv-chip inv-chip-on' : 'inv-btn inv-chip',
-                style: { ...S.chip, ...(selected.enabled === false ? S.chipOn : {}) },
-                disabled: phase === 'saving',
-                onClick: () => toggleEnabled(selected),
-              },
-              selected.enabled === false ? t('providerEnable') : t('providerDisable'),
-            ),
-            h(RowButton, { label: t('providerRefreshOne'), disabled: busy, onClick: () => refresh([selected.id]) }),
+            { style: S.actionRow },
+            // A provider's enabled state is a two-state toggle, so it is the Chip
+            // primitive (`active` = "this row is currently off, press to enable").
+            h(Chip, {
+              id: 'providerToggle',
+              label: selected.enabled === false ? t('providerEnable') : t('providerDisable'),
+              active: selected.enabled === false,
+              onClick: () => toggleEnabled(selected),
+            }),
+            h(Button, { label: t('providerRefreshOne'), disabled: busy, onClick: () => refresh([selected.id]) }),
             cooldown.active === true
-              ? h(RowButton, { label: t('providerClearCooldown'), disabled: busy, onClick: () => clearCooldown(selected) })
+              ? h(Button, { label: t('providerClearCooldown'), disabled: busy, onClick: () => clearCooldown(selected) })
               : null,
           ),
         )
@@ -5320,39 +5651,24 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { style: S.viewStack },
+        // The ordering rule is the list's own caption: it explains the rows right
+        // under it, and the page header's subtitle carries the balance note
+        // instead of repeating these two sentences a second time.
+        h(Hint, null, t('providerPriorityHint')),
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
-          h('span', { style: { ...T.caption, color: C.secondary, flex: '1 1 auto', minWidth: 0 } },
-            `${t('providerPriorityHint')} ${t('providerHint')}`),
-          status,
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, ...(busy ? { opacity: 0.5, cursor: 'default' } : {}) },
-              disabled: busy,
-              onClick: () => refresh(),
-            },
-            phase === 'refreshing' ? t('providerRefreshing') : t('providerRefresh'),
-          ),
+          { style: S.actionRow },
+          h(Button, {
+            label: phase === 'refreshing' ? t('providerRefreshing') : t('providerRefresh'),
+            disabled: busy,
+            onClick: () => refresh(),
+          }),
           phase === 'error' && snapshot === null
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'inv-btn inv-chip',
-                  style: S.chip,
-                  onClick: () => {
-                    reload()
-                  },
-                },
-                t('retry'),
-              )
+            ? h(Button, { kind: 'primary', label: t('retry'), onClick: () => reload() })
             : null,
         ),
+        status,
         card,
         detail,
       )
@@ -5363,7 +5679,7 @@ window.__ModuleLoader__.load({
       id: 'providers',
       header(ctx) {
         const { t, ui } = ctx
-        return { title: t('providerSection'), subtitle: h('p', { style: ui.S.subtitle }, `${t('providerPriorityHint')} ${t('providerHint')}`) }
+        return { title: t('providerSection'), subtitle: h('p', { style: ui.S.subtitle }, t('providerHint')) }
       },
       toolbar() {
         return { actions: [] }
@@ -5376,31 +5692,35 @@ window.__ModuleLoader__.load({
 
     /** Prompt injection: the text every agent system prompt carries, edited live. */
     function PromptInjector(props) {
-      const { S, C, T, FONT_MONO } = props.ui ?? UI
+      const { S } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const [text, setText] = React.useState('')
       const [status, setStatus] = React.useState('loading')
       const [detail, setDetail] = React.useState('')
 
-      React.useEffect(() => {
-        let cancelled = false
+      // C3 (#531 t9): one read function, callable again. This component is a
+      // persistent host, so it mounts once per session; a mount-only read meant
+      // a single failure left the editor empty for the rest of the session.
+      const reload = React.useCallback(() => {
+        setStatus('loading')
+        setDetail('')
         fetch(PROMPT_ROUTE, { method: 'GET', headers: { accept: 'application/json' }, cache: 'no-store' })
           .then((response) => {
             if (!response.ok) throw new Error(`http-${response.status}`)
             return response.json()
           })
           .then((data) => {
-            if (cancelled) return
             setText(data && typeof data.text === 'string' ? data.text : '')
             setStatus('idle')
           })
           .catch(() => {
-            if (!cancelled) setStatus('load-error')
+            setStatus('load-error')
           })
-        return () => {
-          cancelled = true
-        }
       }, [])
+
+      React.useEffect(() => {
+        reload()
+      }, [reload])
 
       const disabled = status === 'loading' || status === 'saving'
 
@@ -5430,52 +5750,43 @@ window.__ModuleLoader__.load({
           })
       }
 
-      let hint = null
-      if (status === 'loading') hint = h('span', { style: S.noticeInline }, t('promptLoading'))
-      else if (status === 'saving') hint = h('span', { style: S.noticeInline }, t('promptSaving'))
-      else if (status === 'saved')
-        // The saved hint stays until the user types again; give it a dismiss
-        // control so it can be cleared without touching the textarea (#519).
-        hint = [
-          h('span', { style: { ...S.noticeInline, color: C.success } }, t('promptSaved')),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn',
-              style: S.toastBtn,
-              'aria-label': t('wsDismiss'),
-              onClick: () => setStatus('idle'),
-            },
-            t('wsDismiss'),
-          ),
-        ]
-      else if (status === 'empty') hint = h('span', { style: { ...S.noticeInline, color: C.danger } }, t('promptErrorEmpty'))
-      else if (status === 'load-error') hint = h('span', { style: { ...S.noticeInline, color: C.danger } }, t('promptErrorLoad'))
-      else if (status === 'error') hint = h('span', { style: { ...S.noticeInline, color: C.danger } }, `${t('promptErrorSave')}${detail ? ` (${detail})` : ''}`)
+      // One Notice per status, the same primitive the rest of the panel uses. The
+      // saved hint stays until the user types again, so it carries the dismiss
+      // control (#519); the failures are `danger` (role=alert) and are closable
+      // for the same reason — a fixed error line the user cannot clear is a
+      // message they have to ignore.
+      const dismiss = { label: t('wsDismiss'), onClick: () => setStatus('idle') }
+      const hint =
+        status === 'loading'
+          ? h(Notice, { t, tone: 'info', icon: false, text: t('promptLoading') })
+          : status === 'saving'
+            ? h(Notice, { t, tone: 'info', icon: false, text: t('promptSaving') })
+            : status === 'saved'
+              ? h(Notice, { t, tone: 'success', icon: false, text: t('promptSaved'), dismiss })
+              : status === 'empty'
+                ? h(Notice, { t, tone: 'danger', text: t('promptErrorEmpty'), dismiss })
+                : status === 'load-error'
+                  ? h(Notice, {
+                      t,
+                      tone: 'danger',
+                      text: t('promptErrorLoad'),
+                      // The copy says "try again", so the control must try
+                      // again — a plain close left the editor empty forever.
+                      dismiss: { label: t('retry'), kind: 'primary', onClick: reload },
+                    })
+                  : status === 'error'
+                    ? h(Notice, { t, tone: 'danger', text: `${t('promptErrorSave')}${detail ? ` (${detail})` : ''}`, dismiss })
+                    : null
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-        h('span', { style: { ...T.caption, color: C.secondary } }, t('promptDescription')),
+        { style: S.viewStack },
         h(
           'div',
-          { className: 'inv-inset', style: { ...S.insetCard, padding: '10px 12px' } },
-          h('textarea', {
-            className: 'inv-field inv-textarea',
-            style: {
-              // S.field owns the box; a multi-line editor only names what is
-              // genuinely different (mono, taller, resizable).
-              ...S.field,
-              height: 'auto',
-              minHeight: '180px',
-              resize: 'vertical',
-              margin: 0,
-              padding: `${space(SPACE.sm)} ${space(SPACE.md)}`,
-              fontFamily: FONT_MONO,
-              fontSize: '12.5px',
-              lineHeight: 1.6,
-            },
+          { className: 'inv-inset', style: S.insetCard },
+          h(TextArea, {
+            mono: true,
+            minHeight: '180px',
             value: text,
             placeholder: t('promptPlaceholder'),
             disabled,
@@ -5492,20 +5803,15 @@ window.__ModuleLoader__.load({
         ),
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-primary',
-              style: { ...S.primary, ...(disabled ? { opacity: 0.5, cursor: 'default' } : {}) },
-              disabled,
-              onClick: onSave,
-            },
-            status === 'saving' ? t('promptSaving') : t('promptConfirm'),
-          ),
-          hint,
+          { style: S.actionRow },
+          h(Button, {
+            kind: 'primary',
+            label: status === 'saving' ? t('promptSaving') : t('promptConfirm'),
+            disabled,
+            onClick: onSave,
+          }),
         ),
+        hint,
       )
     }
 
@@ -5605,13 +5911,12 @@ window.__ModuleLoader__.load({
       return h(Badge, { label: `${t('updateBadge')} ${row.version} → ${row.nextVersion}`, tone: 'info' })
     }
 
-    function PluginUpdateAction({ subject, t, ui }) {
+    function PluginUpdateAction({ subject, t }) {
       if (mayBeOurs(subject) !== true) return null
-      return h(ActionBody, { subject, t, ui })
+      return h(ActionBody, { subject, t })
     }
 
-    function ActionBody({ subject, t, ui }) {
-      const { S, C, T } = ui ?? UI
+    function ActionBody({ subject, t }) {
       const state = useUpdateState()
       const [busy, setBusy] = React.useState(false)
       const [note, setNote] = React.useState(null)
@@ -5671,25 +5976,28 @@ window.__ModuleLoader__.load({
             : `${t('updateDone')} · ${restart.restartReason ?? restart.application}`
 
       if (row.updatable !== true) {
-        return h('span', { style: { ...T.caption, color: C.secondary } }, verdict ?? t('updateCurrent'))
+        return h('div', { 'data-inv-slot': 'plugin-update' }, h(Hint, null, verdict ?? t('updateCurrent')))
       }
 
+      // The progress line and the failure line are the same Notice: `info` while
+      // the update runs, `danger` with the host's own reason when it did not. The
+      // verdict (what the restart actually did) is a success line.
+      //
+      // `data-inv-slot` is the design layer's token scope OUTSIDE the panel: this
+      // slot lives on the Plugins page, where `.inv-page` (the token block) is not
+      // an ancestor, so without it the button would have no accent fill at all. An
+      // attribute rather than a class: it marks a mount point, not a styled thing.
       return h(
         'div',
-        { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'inv-seg-btn inv-primary',
-            style: { ...S.primary, ...(busy ? { opacity: 0.5, cursor: 'default' } : {}) },
-            disabled: busy,
-            onClick: busy ? undefined : onClick,
-          },
-          t('updateTo').replace('{version}', String(row.nextVersion ?? '')),
-        ),
-        note === null ? null : h('span', { style: { ...T.caption, color: C.secondary } }, note),
-        verdict === null ? null : h('span', { style: { ...T.caption, color: C.secondary } }, verdict),
+        { 'data-inv-slot': 'plugin-update', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: space(SPACE.sm), minWidth: 0 } },
+        h(Button, {
+          kind: 'primary',
+          label: t('updateTo').replace('{version}', String(row.nextVersion ?? '')),
+          disabled: busy,
+          onClick: busy ? undefined : onClick,
+        }),
+        note === null ? null : h(Notice, { t, tone: busy ? 'info' : 'danger', icon: false, text: note }),
+        verdict === null ? null : h(Notice, { t, tone: 'success', icon: false, text: verdict }),
       )
     }
     // ---- locale: zh/en -------------------------------------------------------
@@ -5701,7 +6009,6 @@ window.__ModuleLoader__.load({
     // itself must not spell the declarations out — naming them here would move
     // the anchor a locator looks for.
     const zh = {
-      tab: '工具管理',
       panel: '工具管理',
       back: '返回对话',
       title: '工具管理',
@@ -5717,7 +6024,7 @@ window.__ModuleLoader__.load({
       packages: '插件包',
       packagesHint: 'profile 声明的依赖与 bundle 清单',
       mcp: 'MCP 服务器',
-      mcpHint: '由 @deepseek-ai/dsh-mcp-client 条目提供',
+      mcpHint: '由 @deepseek-ai/dsh-mcp-client 或 @deepseek-ai/dsh-mcp-manager/server 条目提供',
       skills: '技能',
       skillsHint: '磁盘扫描（含被屏蔽的桩）+ 运行时注册',
       warnings: '注意事项',
@@ -5729,23 +6036,18 @@ window.__ModuleLoader__.load({
       inactive: '未激活',
       noRow: '无自身加载行',
       declaresDeps: '依赖',
-      declaresBundle: 'bundle',
-      enabled: '已启用',
       disabled: '已停用',
       shadowed: '已屏蔽',
-      runtimeSnap: '运行时注册',
       statusConnected: '已连接',
       statusNoTools: '无工具',
+      noTools: '这个 MCP 服务器还没有暴露工具。',
       statusFailed: '失败',
       toolsCount: '个工具',
-      config: '配置',
-      noConfig: '无配置字段',
       edges: '指向的工具',
       noEdges: '未识别到工具引用',
       skillAssets: '资产',
       skillAssetRefs: '文件引用',
       skillRefMissing: '引用缺失',
-      noSkillRefs: '没有文件引用。',
       skillAssetsHint: '含 refs/ 下的附属资源',
       edgeKindTool: '注册工具',
       edgeKindMcp: 'MCP 服务',
@@ -5756,10 +6058,8 @@ window.__ModuleLoader__.load({
       confidenceLow: '低可信',
       confidenceObserved: '会话实证',
       edgeCount: '会话命中 {count} 次',
-      clickExpand: '展开',
-      clickCollapse: '收起',
       noSkills: '没有发现技能。',
-      hiddenSkillsEmpty: '技能都隐藏了。工具栏的「显示已隐藏」可以把它们放出来。',
+      hiddenSkillsEmpty: '技能都隐藏了。技能段的「显示已隐藏」可以把它们放出来。',
       noMcp: '没有配置 MCP 服务器。',
       noPackages: 'profile 没有声明插件。',
       showOfficial: '显示官方',
@@ -5790,15 +6090,12 @@ window.__ModuleLoader__.load({
       wsSourceProjectDsh: '项目 .dsh/skills',
       wsSourceProjectAgents: '项目 .agents/skills',
       wsSourceBundled: '随包提供',
-      wsCount: '个工作区',
       wsOpen: '打开',
       wsBackToList: '工作区列表',
       wsMcpSection: 'MCP 服务器',
       wsSkillsSection: '技能',
       wsSwitchOn: '已开启',
       wsSwitchOff: '已关闭',
-      wsDeclaredCount: '已声明',
-      wsEnabledCount: '已开',
       wsGlobalMounted: '全局已挂载',
       wsGlobalDuplicate: '重复挂载',
       wsSameNameConflict: '与全局同名',
@@ -5824,12 +6121,24 @@ window.__ModuleLoader__.load({
       toggleOn: '启用',
       toggleOff: '停用',
       globalToggleFailed: '全局开关失败',
-      globalToggling: '处理中…',
       toggleUnavailableProject: '项目级技能',
       toggleUnavailableMcp: '该条目无法持久化开关',
+      // C5 (#531 t9): the badge quotes the host's own disabledReason instead of
+      // guessing one. Unknown reasons fall back to the two generic sentences above.
+      toggleReasonNoPatch: '本机没有可写的 patch',
+      toggleReasonVaulted: '在保险库中',
+      toggleReasonRuntime: '运行时注册，无磁盘文件',
+      toggleReasonUnreadable: '技能文件不可读',
+      toggleReasonProjectScope: '项目级技能',
+      // C6: why a whole section's switches are off.
+      globalToggleLocked: '本机无法持久化全局开关，本段开关已禁用',
+      globalToggleLockedNoPatch: '本机没有可写的 patch，全局开关不可用',
+      // C1: a refresh that failed while data was already on screen used to be silent.
+      refreshFailed: '刷新失败，显示的还是上一次的数据',
+      // Design review ruling 3: the diff card is the manifest DIFF, not the page.
+      syncDiffTitle: '清单差异',
       restartNeeded: '下次启动生效',
       globalHint: '已启用的排在前面',
-      toggleSuccess: '已更新',
       'source_home-patch': 'home patch',
       'source_profile-patch': 'profile patch',
       registryOnly: '仅注册',
@@ -5870,19 +6179,12 @@ window.__ModuleLoader__.load({
       syncTokenHint: '只用来写清单仓库，存在 $DSH_HOME/plugin-sync.json，不会被发布。',
       syncSave: '保存配置',
       syncSaved: '配置已保存',
-      syncSaveFailed: '保存配置失败',
       syncRefresh: '读取清单',
-      syncLoading: '正在读取清单…',
       syncCanPublish: '可发布',
       syncCanPull: '可拉取',
       syncNo: '不可用',
-      syncManifestMeta: '清单',
-      syncGeneratedAt: '清单生成于',
       syncFleet: '舰队清单：{count} 台机器 · 本机 {machine}',
       syncFleetSelf: '本机清单（舰队格式升级将在下次发布时完成）',
-      syncViaRaw: 'raw.githubusercontent',
-      syncViaApi: 'GitHub API',
-      syncViaGit: 'git clone',
       syncStatusMissing: '缺失',
       syncStatusOutdated: '版本不同',
       syncStatusBlocked: '本机不适用',
@@ -5890,18 +6192,15 @@ window.__ModuleLoader__.load({
       syncStatusCurrent: '已一致',
       syncStatusLocalOnly: '本机独有',
       syncStatusSkip: '跳过',
-      syncSelectable: '可装',
       syncSelectAll: '全选可装项',
       syncClearAll: '清空',
       syncInstall: '安装选中',
       syncInstalling: '正在安装…',
       syncInstalled: '已安装 {count} 项',
-      syncInstallFailed: '安装失败',
       syncPublish: '发布本机清单（合并入舰队）',
       syncPublishing: '正在发布…',
       syncPublished: '已发布',
       syncPublishUnchanged: '内容没变，未产生提交',
-      syncPublishFailed: '发布失败',
       syncPreview: '预览清单',
       syncPreviewTitle: '将发布的内容',
       syncPreviewRedacted: '脱敏报告',
@@ -6039,7 +6338,6 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      tab: 'Tools',
       panel: 'Tools',
       back: 'Back to chat',
       title: 'Tools',
@@ -6055,7 +6353,7 @@ window.__ModuleLoader__.load({
       packages: 'Plugin packages',
       packagesHint: 'Dependencies and bundles declared by the profile',
       mcp: 'MCP servers',
-      mcpHint: 'Rows served by @deepseek-ai/dsh-mcp-client',
+      mcpHint: 'Rows served by @deepseek-ai/dsh-mcp-client or @deepseek-ai/dsh-mcp-manager/server',
       skills: 'Skills',
       skillsHint: 'Disk scan (including shadowed stubs) plus runtime registrations',
       warnings: 'Notes',
@@ -6066,23 +6364,18 @@ window.__ModuleLoader__.load({
       inactive: 'not active',
       noRow: 'no own row',
       declaresDeps: 'dependency',
-      declaresBundle: 'bundle',
-      enabled: 'enabled',
       disabled: 'disabled',
       shadowed: 'shadowed',
-      runtimeSnap: 'runtime',
       statusConnected: 'connected',
       statusNoTools: 'no tools',
+      noTools: 'This MCP server exposes no tools yet.',
       statusFailed: 'failed',
       toolsCount: 'tools',
-      config: 'Config',
-      noConfig: 'no config fields',
       edges: 'Tools it points at',
       noEdges: 'No tool reference detected',
       skillAssets: 'assets',
       skillAssetRefs: 'file refs',
       skillRefMissing: 'missing ref',
-      noSkillRefs: 'No file reference detected.',
       skillAssetsHint: 'includes files under refs/',
       edgeKindTool: 'registered tool',
       edgeKindMcp: 'MCP server',
@@ -6093,10 +6386,8 @@ window.__ModuleLoader__.load({
       confidenceLow: 'low',
       confidenceObserved: 'session evidence',
       edgeCount: '{count} calls seen',
-      clickExpand: 'Expand',
-      clickCollapse: 'Collapse',
       noSkills: 'No skills found.',
-      hiddenSkillsEmpty: 'Every skill is hidden. "Show hidden" in the toolbar brings them back.',
+      hiddenSkillsEmpty: 'Every skill is hidden. "Show hidden" in the skills section brings them back.',
       noMcp: 'No MCP server configured.',
       noPackages: 'The profile declares no plugins.',
       showOfficial: 'Show official',
@@ -6123,15 +6414,12 @@ window.__ModuleLoader__.load({
       wsSourceProjectDsh: 'project .dsh/skills',
       wsSourceProjectAgents: 'project .agents/skills',
       wsSourceBundled: 'bundled',
-      wsCount: 'workspaces',
       wsOpen: 'Open',
       wsBackToList: 'Workspace list',
       wsMcpSection: 'MCP servers',
       wsSkillsSection: 'Skills',
       wsSwitchOn: 'on',
       wsSwitchOff: 'off',
-      wsDeclaredCount: 'declared',
-      wsEnabledCount: 'on',
       wsGlobalMounted: 'mounted globally',
       wsGlobalDuplicate: 'mounted twice',
       wsSameNameConflict: 'same name as global',
@@ -6157,12 +6445,19 @@ window.__ModuleLoader__.load({
       toggleOn: 'On',
       toggleOff: 'Off',
       globalToggleFailed: 'Global toggle failed',
-      globalToggling: 'Working…',
       toggleUnavailableProject: 'Project skill',
       toggleUnavailableMcp: 'Not switchable',
+      toggleReasonNoPatch: 'No writable patch on this machine',
+      toggleReasonVaulted: 'In the vault',
+      toggleReasonRuntime: 'Registered at runtime (no file)',
+      toggleReasonUnreadable: 'Skill file is unreadable',
+      toggleReasonProjectScope: 'Project skill',
+      globalToggleLocked: 'This machine cannot persist global switches — they are disabled here',
+      globalToggleLockedNoPatch: 'No writable patch on this machine, so global switches are unavailable',
+      refreshFailed: 'Refresh failed — showing the previous snapshot',
+      syncDiffTitle: 'Manifest diff',
       restartNeeded: 'Takes effect next start',
       globalHint: 'Enabled first',
-      toggleSuccess: 'Updated',
       'source_home-patch': 'home patch',
       'source_profile-patch': 'profile patch',
       registryOnly: 'Registry only',
@@ -6207,19 +6502,12 @@ window.__ModuleLoader__.load({
       syncTokenHint: 'Used only to write the manifest repository, stored in $DSH_HOME/plugin-sync.json, never published.',
       syncSave: 'Save configuration',
       syncSaved: 'Configuration saved',
-      syncSaveFailed: 'Could not save configuration',
       syncRefresh: 'Read manifest',
-      syncLoading: 'Reading the manifest…',
       syncCanPublish: 'Can publish',
       syncCanPull: 'Can pull',
       syncNo: 'unavailable',
-      syncManifestMeta: 'Manifest',
-      syncGeneratedAt: 'Manifest generated',
       syncFleet: 'Fleet manifest: {count} machines · this machine {machine}',
       syncFleetSelf: 'Local manifest (fleet format migrates on next publish)',
-      syncViaRaw: 'raw.githubusercontent',
-      syncViaApi: 'GitHub API',
-      syncViaGit: 'git clone',
       syncStatusMissing: 'Missing',
       syncStatusOutdated: 'Version differs',
       syncStatusBlocked: 'Not usable here',
@@ -6227,18 +6515,15 @@ window.__ModuleLoader__.load({
       syncStatusCurrent: 'Up to date',
       syncStatusLocalOnly: 'Local only',
       syncStatusSkip: 'Skipped',
-      syncSelectable: 'installable',
       syncSelectAll: 'Select all installable',
       syncClearAll: 'Clear',
       syncInstall: 'Install selected',
       syncInstalling: 'Installing…',
       syncInstalled: 'Installed {count}',
-      syncInstallFailed: 'Install failed',
       syncPublish: 'Publish (merge into fleet)',
       syncPublishing: 'Publishing…',
       syncPublished: 'Published',
       syncPublishUnchanged: 'No change, no commit created',
-      syncPublishFailed: 'Publish failed',
       syncPreview: 'Preview manifest',
       syncPreviewTitle: 'What would be published',
       syncPreviewRedacted: 'Redaction report',

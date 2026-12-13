@@ -50,7 +50,11 @@ test('#290 写入中途抛错时目标文件保持原内容,且不留临时文�
   }
 })
 
-test('#290 atomicWrite 把已存在文件的权限位纠正为指定 mode', () => {
+// Windows 不落实 POSIX mode 位:chmod 一个文件后 statSync().mode 仍是 0666,
+// 所以这两条只能在真正有权限位的平台上断言。仅 win32 跳过,其余平台照常断言 (#531)。
+const WINDOWS_MODE_SKIP = process.platform === 'win32' ? 'Windows 不落实 POSIX mode 位 (#531)' : false
+
+test('#290 atomicWrite 把已存在文件的权限位纠正为指定 mode', { skip: WINDOWS_MODE_SKIP }, () => {
   const dir = tempDir()
   try {
     const target = join(dir, 'state.json')
@@ -64,7 +68,7 @@ test('#290 atomicWrite 把已存在文件的权限位纠正为指定 mode', () =
   }
 })
 
-test('#290 writeState 覆盖已存在的状态文件时把权限收紧到 0600', async () => {
+test('#290 writeState 覆盖已存在的状态文件时把权限收紧到 0600', { skip: WINDOWS_MODE_SKIP }, async () => {
   const home = tempDir()
   const env = { ...process.env, DSH_HOME: home }
   try {

@@ -68,19 +68,20 @@ test('#509 挂载点由常驻宿主承载，按视图切显隐而非增删', () 
 
 test('#509 总览里的 live 入口改成导航，不再原地展开同一组件', () => {
   // 总览里允许出现的是「跳转行」，不是组件本身。
-  // #531：这个构造器属于总览视图（30-views/10-overview.js），不再是壳的一部分。
-  assert.match(OVERVIEW, /const liveSectionRow = \(key, title, hint, target\) =>/, '总览 live 行构造器缺失')
-  assert.match(OVERVIEW, /onClick: \(\) => state\.setView\(target\)/, '总览 live 行必须跳转到目标视图')
+  // #531 t5：跳转行改用 Section 的 link 变体（与段头同一个外壳，D3），所以这里
+  // 断言「三条 link 段各自跳转」，而不是某个本地构造器的名字。
+  const liveBlock = OVERVIEW.slice(OVERVIEW.indexOf('const liveSections = ['))
+  assert.match(liveBlock, /variant: 'link'/, '总览 live 行必须声明 link 变体')
+  for (const target of ['providers', 'credentials', 'prompt']) {
+    assert.match(liveBlock, new RegExp(`state\\.setView\\('${target}'\\)`), `总览 live 行必须跳到 ${target} 视图`)
+  }
 
-  const liveSectionRowBlock = OVERVIEW.slice(
-    OVERVIEW.indexOf('const liveSectionRow'),
-    OVERVIEW.indexOf('const liveSections'),
-  )
+  // 组件本身绝不能出现在总览视图里：那会造出第二个挂载点。
   for (const component of ['WebSearchProviders', 'CredentialVault', 'PromptInjector']) {
     assert.doesNotMatch(
-      liveSectionRowBlock,
+      OVERVIEW,
       new RegExp(component),
-      `总览跳转行里不得内嵌 ${component}：那会造出第二个挂载点`,
+      `总览里不得内嵌 ${component}：那会造出第二个挂载点`,
     )
   }
 })

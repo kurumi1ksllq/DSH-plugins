@@ -12,11 +12,11 @@
  * Both refuse rather than write somewhere that would not take effect: a 400
  * with a reason is honest, a 200 over a dead write is not.
  */
-import { scanSkillRoots } from './scan-skills.js'
-import { setSkillEnabled } from './skill-toggle.js'
-import { patchLayerOf, writePatchEnabled } from './global-patch.js'
-import { invalidateSnapshot, MCP_CLIENT_MODULE, patchIdOf } from './snapshot-service.js'
-import { globalSkillRoots, skillRootsFor } from './skill-roots.js'
+import { isMcpServerModule } from './shared/mcp-client.js'
+import { invalidateSnapshot } from './shared/snapshot-cache.js'
+import { patchLayerOf, patchIdOf, writePatchEnabled } from './global-patch.js'
+// The skill roots and the skill switch live in another domain: entry only.
+import { globalSkillRoots, scanSkillRoots, setSkillEnabled, skillRootsFor } from './domains/skills.js'
 import {
   homePatchPath,
   pluginManager,
@@ -33,7 +33,7 @@ function findMcpEntry(ctx, name) {
   if (loader === undefined || typeof loader.entries !== 'function') return undefined
   for (const entry of loader.entries()) {
     const options = entry.options ?? {}
-    if (options.name !== MCP_CLIENT_MODULE) continue
+    if (!isMcpServerModule(options.name)) continue
     if (options.config?.serverName === name) return entry
   }
   return undefined
@@ -209,6 +209,4 @@ export async function toggleGlobal(ctx, req) {
   if (name === '') return { status: 400, payload: { ok: false, error: 'name 不能为空' } }
   return kind === 'mcp' ? toggleGlobalMcp(ctx, name, body.enabled) : toggleGlobalSkill(ctx, name, body.enabled)
 }
-
-
 

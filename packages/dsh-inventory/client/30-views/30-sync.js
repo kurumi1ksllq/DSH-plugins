@@ -36,11 +36,24 @@
      */
     function SyncPanel({ t, onReloadSnapshot, ui }) {
       // Design layer through props (#531); the ambient tokens are shell-only.
-      const { S, C, T } = ui ?? UI
+      const { S, C } = ui ?? UI
       const [payload, setPayload] = React.useState(null)
       const [error, setError] = React.useState('')
       const [notice, setNotice] = React.useState('')
-      const [busy, setBusy] = React.useState('')
+      // Tags in flight, with a count per tag: `load` can nest inside `save`,
+      // and two loads can overlap, so a single string (or a Set that forgets
+      // duplicates) lets an older completion clear a newer request's state.
+      const [inflight, setInflight] = React.useState({})
+      const begin = (tag) => setInflight((prev) => ({ ...prev, [tag]: (prev[tag] ?? 0) + 1 }))
+      const end = (tag) =>
+        setInflight((prev) => {
+          const next = { ...prev }
+          const count = (next[tag] ?? 0) - 1
+          if (count > 0) next[tag] = count
+          else delete next[tag]
+          return next
+        })
+
       const [selection, setSelection] = React.useState([])
       const [preview, setPreview] = React.useState(null)
       const [repo, setRepo] = React.useState('')
@@ -53,7 +66,7 @@
       const seeded = React.useRef(false)
 
       const load = React.useCallback(async () => {
-        setBusy('load')
+        begin('load')
         setError('')
         try {
           const response = await fetch(SYNC_ROUTE, { headers: { accept: 'application/json' } })
@@ -71,7 +84,7 @@
         } catch (e) {
           setError(e !== null && e !== undefined && e.message ? e.message : String(e))
         } finally {
-          setBusy('')
+          end('load')
         }
       }, [])
 
@@ -102,7 +115,7 @@
       }
 
       const save = React.useCallback(async () => {
-        setBusy('save')
+        begin('save')
         setError('')
         setNotice('')
         try {
@@ -123,14 +136,14 @@
         } catch (e) {
           setError(e !== null && e !== undefined && e.message ? e.message : String(e))
         } finally {
-          setBusy('')
+          end('save')
         }
       }, [repo, repoUrl, mode, ref, path, token, load, t])
 
       /** POST a body to the apply route and re-read both views afterwards. */
       const runApply = React.useCallback(
         async (body, tag) => {
-          setBusy(tag)
+          begin(tag)
           setError('')
           setNotice('')
           try {
@@ -163,7 +176,7 @@
           } catch (e) {
             setError(e !== null && e !== undefined && e.message ? e.message : String(e))
           } finally {
-            setBusy('')
+            end(tag)
           }
         },
         [load, t, onReloadSnapshot],
@@ -182,7 +195,7 @@
       }, [runApply])
 
       const showPreview = React.useCallback(async () => {
-        setBusy('preview')
+        begin('preview')
         setError('')
         try {
           const response = await fetch(SYNC_PREVIEW_ROUTE, { headers: { accept: 'application/json' } })
@@ -191,7 +204,7 @@
         } catch (e) {
           setError(e !== null && e !== undefined && e.message ? e.message : String(e))
         } finally {
-          setBusy('')
+          end('preview')
         }
       }, [t])
 
@@ -217,227 +230,233 @@
           ? t('syncFleetSelf')
           : ''
 
-      const field = (label, value, onChange, placeholder, isSecret) =>
-        h(
-          'label',
-          { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
-          h('span', { style: S.rowSub }, label),
-          h('input', {
-            className: 'inv-field',
-            style: S.field,
-            value,
-            placeholder,
-            type: isSecret === true ? 'password' : 'text',
-            onChange: (event) => onChange(event.target.value),
-          }),
-        )
+      // One request at a time per kind: `inflight` counts the tags in flight, so
+      // a nested reload finishing first no longer clears the outer POST's busy
+      // state (C8). `pending` disables every control that could start another
+      // write; `tagBusy` names the one button whose label changes.
+      const pending = Object.keys(inflight).length > 0
+      const tagBusy = (tag) => (inflight[tag] ?? 0) > 0
 
       const configCard = h(
-        'div',
-        { className: 'inv-card inv-glass', style: { ...S.card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px' } },
-        configured
-          ? null
-          : h('div', { style: S.rowSub }, t('syncNotConfigured')),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+        Card,
+        { style: S.cardBody },
+        configured ? null : h(Hint, { tone: 'warning' }, t('syncNotConfigured')),
+        h(
+          'div',
+          { style: S.formRow },
           h(
-            'label',
-            { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
-            h('span', { style: S.rowSub }, t('syncMode')),
+            Field,
+            { label: t('syncMode') },
             h(
-              'select',
-              {
-                className: 'inv-field',
-                style: S.field,
-                value: mode,
-                onChange: (event) => setMode(event.target.value),
-              },
+              Select,
+              { value: mode, onChange: (event) => setMode(event.target.value) },
               h('option', { value: 'github' }, t('syncModeGithub')),
               h('option', { value: 'gitee' }, t('syncModeGitee')),
               h('option', { value: 'http' }, t('syncModeHttp')),
             ),
           ),
         ),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-          field(t('syncRepo'), repo, setRepo, mode === 'http' ? t('syncRepoPlaceholderHttp') : t('syncRepoPlaceholder')),
-          mode === 'http'
-            ? h('span', { style: { flex: '1 1 auto', minWidth: 0 } })
-            : field(t('syncRef'), ref, setRef, 'main'),
-        ),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-          field(t('syncRepoUrl'), repoUrl, setRepoUrl, t('syncRepoUrlPlaceholder')),
-        ),
-        mode === 'http' ? h('div', { style: S.rowSub }, t('syncModeHttpHint')) : null,
-        mode === 'http'
-          ? null
-          : h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-              field(t('syncPath'), path, setPath, 'dsh-manifest.json'),
-              field(
-                t('syncToken'),
-                token,
-                setToken,
-                state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
-                true,
-              ),
-            ),
-        h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-          mode === 'http'
-            ? field(
-                t('syncToken'),
-                token,
-                setToken,
-                state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
-                true,
-              )
-            : h('span', { style: { display: 'none' } }),
-        ),
-        h('div', { style: S.rowSub }, t('syncTokenHint')),
-        h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip inv-chip-on',
-              style: { ...S.chip, ...S.chipOn, opacity: busy === 'save' ? 0.5 : 1 },
-              disabled: busy === 'save',
-              onClick: save,
-            },
-            t('syncSave'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, opacity: busy === 'load' ? 0.5 : 1 },
-              disabled: busy === 'load',
-              onClick: load,
-            },
-            t('syncRefresh'),
-          ),
-          h('span', { style: S.rowSub },
-            `${t('syncCanPull')}: ${capabilities.canPull === true ? '✓' : t('syncNo')} · ${t('syncCanPublish')}: ${capabilities.canPublish === true ? '✓' : t('syncNo')}`),
-        ),
-        h('span', { style: S.rowSub }, fleetLine),
-        typeof state.lastFetchError === 'string' && state.lastFetchError.length > 0
-          ? h('div', { style: { ...S.rowSub, color: C.danger }, role: 'alert' },
-              `${t('syncFetchError')}: ${state.lastFetchError}`)
-          : null,
-        error.length > 0 ? h('div', { style: S.rowSub, role: 'alert' }, `${t('syncErrorTitle')}: ${error}`) : null,
-        notice.length > 0 ? h('div', { style: S.rowSub, role: 'status' }, notice) : null,
-      )
-
-      const diffCard = h(
-        'div',
-        { className: 'inv-card inv-glass', style: S.card },
         h(
           'div',
-          { style: S.row },
-          h('div', { style: S.rowMain },
-            h('span', { style: S.rowTitle }, t('syncTitle')),
-            h('span', { style: S.rowSub },
-              rows.length === 0
-                ? t('syncEmpty')
-                : `${counts.missing ?? 0} ${t('syncStatusMissing')} · ${counts.outdated ?? 0} ${t('syncStatusOutdated')} · ${counts.blocked ?? 0} ${t('syncStatusBlocked')} · ${counts.current ?? 0} ${t('syncStatusCurrent')}`),
-          ),
-        ),
-        ...rows.map((item, index) =>
+          { style: S.formRow },
           h(
-            'div',
-            { key: `${item.key}-${index}`, style: { ...S.row, ...(index === rows.length - 1 ? S.rowLast : {}) } },
-            item.status === 'missing' || item.status === 'outdated'
-              ? h('input', {
-                  type: 'checkbox',
-                  checked: selection.includes(item.key),
-                  onChange: () => toggleRow(item.key),
-                  'aria-label': `${syncKindLabel(t, item.kind)} ${item.name}`,
-                  style: { width: '17px', height: '17px', flexShrink: 0, cursor: 'pointer', accentColor: C.accent },
-                })
-              : h('span', { style: { width: '17px', flexShrink: 0 } }),
-            h('div', { style: S.rowMain },
-              h('span', { style: S.rowTitleMono }, item.name),
-              h('span', { style: S.rowSub },
-                `${syncKindLabel(t, item.kind)}${typeof item.version === 'string' ? ` · ${item.version}` : ''}${Array.isArray(item.requires) && item.requires.length > 0 ? ` · ${t('syncRequires')} ${item.requires.join(', ')}` : ''}`),
-              item.reason !== null && item.reason !== undefined ? h('span', { style: S.rowSub }, item.reason) : null,
-            ),
-            h(Badge, { label: syncStatusLabel(t, item.status), tone: syncTone(item.status), dot: true }),
+            Field,
+            { label: t('syncRepo') },
+            h(Input, {
+              value: repo,
+              placeholder: mode === 'http' ? t('syncRepoPlaceholderHttp') : t('syncRepoPlaceholder'),
+              onChange: (event) => setRepo(event.target.value),
+            }),
+          ),
+          mode === 'http'
+            ? null
+            : h(Field, { label: t('syncRef') }, h(Input, { value: ref, placeholder: 'main', onChange: (event) => setRef(event.target.value) })),
+        ),
+        h(
+          'div',
+          { style: S.formRow },
+          h(
+            Field,
+            { label: t('syncRepoUrl') },
+            h(Input, { value: repoUrl, placeholder: t('syncRepoUrlPlaceholder'), onChange: (event) => setRepoUrl(event.target.value) }),
           ),
         ),
+        mode === 'http' ? h(Hint, null, t('syncModeHttpHint')) : null,
+        mode === 'http'
+          ? null
+          : h(
+              'div',
+              { style: S.formRow },
+              h(Field, { label: t('syncPath') }, h(Input, { value: path, placeholder: 'dsh-manifest.json', onChange: (event) => setPath(event.target.value) })),
+              h(
+                Field,
+                { label: t('syncToken') },
+                h(Input, {
+                  secret: true,
+                  value: token,
+                  placeholder: state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
+                  onChange: (event) => setToken(event.target.value),
+                }),
+              ),
+            ),
+        mode === 'http'
+          ? h(
+              'div',
+              { style: S.formRow },
+              h(
+                Field,
+                { label: t('syncToken') },
+                h(Input, {
+                  secret: true,
+                  value: token,
+                  placeholder: state.hasToken === true ? t('syncTokenSet') : t('syncTokenPlaceholder'),
+                  onChange: (event) => setToken(event.target.value),
+                }),
+              ),
+            )
+          : null,
+        h(Hint, null, t('syncTokenHint')),
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, { kind: 'primary', label: t('syncSave'), disabled: pending, onClick: save }),
+          h(Button, { label: t('syncRefresh'), disabled: pending, onClick: load }),
+        ),
+        h(
+          Hint,
+          null,
+          `${t('syncCanPull')}: ${capabilities.canPull === true ? '✓' : t('syncNo')} · ${t('syncCanPublish')}: ${capabilities.canPublish === true ? '✓' : t('syncNo')}`,
+        ),
+        fleetLine.length > 0 ? h(Hint, null, fleetLine) : null,
       )
 
+      // The selection actions sit ABOVE the list they act on (the order the page
+      // claims to have: form → actions → list). They used to be a third card
+      // after the diff, so "全选" was below the last row it selects.
       const actionsCard = h(
-        'div',
-        { className: 'inv-card inv-glass', style: { ...S.card, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' } },
-        h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip inv-chip-on',
-              style: { ...S.chip, ...S.chipOn, opacity: busy === 'install' || selection.length === 0 ? 0.45 : 1 },
-              disabled: busy === 'install' || selection.length === 0,
-              onClick: install,
-            },
-            busy === 'install' ? t('syncInstalling') : `${t('syncInstall')} (${selection.length})`,
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: S.chip,
-              onClick: () => setSelection(selection.length === installable.length ? [] : installable.map((item) => item.key)),
-            },
-            selection.length === installable.length && installable.length > 0 ? t('syncClearAll') : t('syncSelectAll'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, opacity: busy === 'publish' ? 0.5 : 1 },
-              disabled: busy === 'publish',
-              onClick: publish,
-            },
-            busy === 'publish' ? t('syncPublishing') : t('syncPublish'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, opacity: busy === 'preview' ? 0.5 : 1 },
-              disabled: busy === 'preview',
-              onClick: showPreview,
-            },
-            t('syncPreview'),
-          ),
+        Card,
+        { style: S.cardBody },
+        h(
+          'div',
+          { style: S.actionRow },
+          h(Button, {
+            // Design ruling 2: one primary per card. 保存配置 owns it; installing
+            // is primary only once there is something to install.
+            kind: selection.length > 0 ? 'primary' : 'secondary',
+            label: tagBusy('install') ? t('syncInstalling') : `${t('syncInstall')} (${selection.length})`,
+            disabled: pending || selection.length === 0,
+            onClick: install,
+          }),
+          h(Button, {
+            label: selection.length === installable.length && installable.length > 0 ? t('syncClearAll') : t('syncSelectAll'),
+            // C8: changing the selection mid-request would let the POST that is
+            // already in flight apply a set the user no longer sees.
+            disabled: pending || installable.length === 0,
+            onClick: () => setSelection(selection.length === installable.length ? [] : installable.map((item) => item.key)),
+          }),
+          h(Button, { label: tagBusy('publish') ? t('syncPublishing') : t('syncPublish'), disabled: pending, onClick: publish }),
+          h(Button, { label: t('syncPreview'), disabled: pending, onClick: showPreview }),
         ),
-        preview !== null
-          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+        preview === null
+          ? null
+          : h(
+              'div',
+              { style: S.formStack },
               h('span', { style: S.rowTitle }, t('syncPreviewTitle')),
               // #370 review: the server can explain why the repository could not
               // be resolved; without this line the panel showed an empty-repo
               // manifest with no explanation.
               typeof preview.previewError === 'string' && preview.previewError.length > 0
-                ? h('span', { style: { ...S.rowSub, color: 'var(--dsw-alias-label-error, #b3261e)' } },
-                  `${t('syncPreviewError')}: ${preview.previewError}`)
+                ? h(Hint, { tone: 'danger' }, `${t('syncPreviewError')}: ${preview.previewError}`)
                 : null,
-              h('span', { style: S.rowSub },
-                `${t('syncPreviewRedacted')}: ${t('syncPreviewSecrets').replace('{count}', String(preview.report?.secretCount ?? 0))} · ${t('syncPreviewPaths').replace('{count}', String(preview.report?.pathCount ?? 0))}`),
+              h(
+                Hint,
+                null,
+                `${t('syncPreviewRedacted')}: ${t('syncPreviewSecrets').replace('{count}', String(preview.report?.secretCount ?? 0))} · ${t('syncPreviewPaths').replace('{count}', String(preview.report?.pathCount ?? 0))}`,
+              ),
               h('pre', { style: { ...S.rowMono, maxHeight: '220px', overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' } }, preview.text ?? ''),
-            )
-          : null,
+            ),
       )
 
-      return h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '14px', padding: '0 16px 24px' } },
-        h('h3', { style: S.h1 }, t('syncTitle')),
-        h('p', { style: S.subtitle }, t('syncSubtitle')),
-        configCard,
-        diffCard,
-        actionsCard,
+      const diffCard = h(
+        Card,
+        null,
+        h(
+          'div',
+          { style: S.row },
+          h(
+            'div',
+            { style: S.rowMain },
+            // The page and this card used to share one title; this one is the diff.
+                h('span', { style: S.rowTitle }, t('syncDiffTitle')),
+            h(
+              'span',
+              { style: S.rowSub },
+              rows.length === 0
+                ? t('syncEmpty')
+                : `${counts.missing ?? 0} ${t('syncStatusMissing')} · ${counts.outdated ?? 0} ${t('syncStatusOutdated')} · ${counts.blocked ?? 0} ${t('syncStatusBlocked')} · ${counts.current ?? 0} ${t('syncStatusCurrent')}`,
+            ),
+          ),
+        ),
+        ...rows.map((item, index) =>
+          h(ListRow, {
+            rowKey: `${item.key}-${index}`,
+            last: index === rows.length - 1,
+            leading:
+              item.status === 'missing' || item.status === 'outdated'
+                ? h('input', {
+                    type: 'checkbox',
+                    checked: selection.includes(item.key),
+                    onChange: () => toggleRow(item.key),
+                    'aria-label': `${syncKindLabel(t, item.kind)} ${item.name}`,
+                    style: { width: '17px', height: '17px', flexShrink: 0, cursor: 'pointer', accentColor: C.accent },
+                  })
+                : h('span', { style: { width: '17px', flexShrink: 0 } }),
+            main: [
+              h('span', { key: 'name', style: S.rowTitleMono }, item.name),
+              h(
+                'span',
+                { key: 'meta', style: S.rowSub },
+                `${syncKindLabel(t, item.kind)}${typeof item.version === 'string' ? ` · ${item.version}` : ''}${Array.isArray(item.requires) && item.requires.length > 0 ? ` · ${t('syncRequires')} ${item.requires.join(', ')}` : ''}`,
+              ),
+              item.reason !== null && item.reason !== undefined ? h('span', { key: 'reason', style: S.rowSub }, item.reason) : null,
+            ],
+            trailing: h(Badge, { label: syncStatusLabel(t, item.status), tone: syncTone(item.status), dot: true }),
+          }),
+        ),
       )
+
+      // Status is one region, below the content it describes, and every entry is
+      // the same Notice: a failed request is `danger` (role=alert, closable), a
+      // completed write is `success`, and the host's own last-fetch complaint is
+      // a `warning` that clears when the host state does.
+      const notices = [
+        typeof state.lastFetchError === 'string' && state.lastFetchError.length > 0
+          ? h(Notice, { key: 'fetch-error', t, tone: 'warning', title: t('syncFetchError'), text: state.lastFetchError })
+          : null,
+        error.length > 0
+          ? h(Notice, {
+              key: 'error',
+              t,
+              tone: 'danger',
+              title: t('syncErrorTitle'),
+              text: error,
+              dismiss: { label: t('wsDismiss'), onClick: () => setError('') },
+            })
+          : null,
+        notice.length > 0
+          ? h(Notice, {
+              key: 'notice',
+              t,
+              tone: 'success',
+              icon: false,
+              text: notice,
+              dismiss: { label: t('wsDismiss'), onClick: () => setNotice('') },
+            })
+          : null,
+      ]
+
+      return h('div', { style: S.viewStack }, configCard, actionsCard, diffCard, ...notices)
     }
 
     // ---- view declaration ----------------------------------------------------
@@ -452,17 +471,8 @@
         return { title: t('syncTitle'), subtitle: h('p', { style: ui.S.subtitle }, t('syncSubtitle')) }
       },
       toolbar(ctx) {
-        const { t, actions, state } = ctx
-        return {
-          actions: [
-            { id: 'refresh', kind: 'icon', icon: 'refresh', label: t('refresh'), title: t('refresh'), busy: state.status === 'loading', onClick: () => actions.load(true) },
-            {
-              id: 'stamp',
-              kind: 'stamp',
-              label: `${t('generatedAt')} ${ctx.data?.generatedAt ? new Date(ctx.data.generatedAt).toLocaleTimeString() : '-'}`,
-            },
-          ],
-        }
+        // C13.3: the snapshot chrome is declared once, in the model.
+        return { actions: snapshotChrome(ctx) }
       },
       render() {
         return []

@@ -81,16 +81,21 @@
         width: '100%',
         maxWidth: `${WIDTH.page}px`,
         margin: '0 auto',
-        padding: `${space(SPACE.xs)} ${space(SPACE.xl)} ${space(SPACE.xxl)}`,
+        padding: `${space(SPACE.lg)} ${space(SPACE.xl)} ${space(SPACE.xxl)}`,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
+        // The page column owns the block rhythm: every direct child (hero,
+        // toolbar row, search, stats, the view's own stack) is one 16px step
+        // apart. Before this, only the view's blocks had a gap, so hero→toolbar
+        // and search→stats measured 0 (review M-01).
+        gap: space(SPACE.lg),
         flexShrink: 0,
       },
       // `paddingBottom` is 0 on purpose: the hero's bottom edge and the controls'
       // top padding were both "the gap after the title", and their sum (2 + 16)
       // made the first band 12px instead of the 16px rhythm.
-      hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), padding: `${space(SPACE.lg)} 0 0`, flexShrink: 0 },
+      hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), flexShrink: 0 },
       h1: { ...T.large },
       subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '64ch', lineHeight: 1.5, textWrap: 'pretty' },
       /**
@@ -102,7 +107,6 @@
        * group only.
        */
       toolbar: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), padding: 0, flexShrink: 0, minWidth: 0 },
-      toolbarGroup: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', flexShrink: 1, minWidth: 0 },
       toolbarEnd: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexShrink: 0, marginLeft: 'auto' },
       // Left navigation rail (issue #91): a glass pane floating beside the
       // content column. Groups are caption-styled headers, the active item is
@@ -130,8 +134,7 @@
         // tabs and the rail now read as one family.
         padding: '0 10px',
         border: 'none',
-        color: C.secondary,
-        fontSize: '13.5px',
+        fontSize: T.caption.fontSize,
         fontWeight: 500,
         textAlign: 'left',
         cursor: 'pointer',
@@ -166,8 +169,6 @@
         padding: `0 ${space(SPACE.md)}`,
         boxSizing: 'border-box',
         flexShrink: 0,
-        // One rhythm step above the toolbar row (SPACE.lg == --inv-rhythm).
-        marginTop: space(SPACE.lg),
       },
       search: {
         flex: '1 1 auto',
@@ -298,11 +299,22 @@
       // `auto`, the line-breaking decision uses the column's MAX-CONTENT width, so
       // a long command string (S.rowMono breaks anywhere) would fold the badges to a
       // second line even in a window where the row would otherwise fit (#178).
-      rowMain: { display: 'flex', flexDirection: 'column', gap: '2px', flex: '1 1 0', minWidth: 0 },
+      // H-07: flexBasis 0 let the title column collapse to ~2 characters on a
+      // narrow panel, and a package name then broke between any two letters. A
+      // 12ch floor makes the row wrap its badges instead of crushing the name.
+      rowMain: { display: 'flex', flexDirection: 'column', gap: '2px', flex: '1 1 0', minWidth: '12ch' },
       rowTitle: { ...T.rowTitle, wordBreak: 'break-word', textWrap: 'pretty' },
-      rowTitleMono: { ...T.rowTitle, fontFamily: FONT_MONO, fontSize: '14px', wordBreak: 'break-all' },
+      rowTitleMono: { ...T.rowTitle, fontFamily: FONT_MONO, fontSize: '14px', wordBreak: 'break-word' },
       rowSub: { ...T.caption, color: C.secondary, wordBreak: 'break-word', textWrap: 'pretty' },
       rowMono: { ...T.mono, color: C.secondary, wordBreak: 'break-all' },
+      /**
+       * The pane a row expands into. Its inline start is the chevron column's
+       * width plus the row's own gap, so the pane's first line starts under the
+       * row's title instead of jumping back to the card edge when it opens.
+       */
+      rowDetail: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), paddingInlineStart: space(SPACE.xl), minWidth: 0 },
+      /** A group INSIDE an expanded pane (the asset refs above the tool edges). */
+      rowDetailGroup: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), minWidth: 0 },
       note: {
         ...T.caption,
         color: C.secondary,
@@ -353,23 +365,26 @@
         width: '27px',
         height: '27px',
         background: C.knob,
-        boxShadow: '0 1px 2px rgba(0,0,0,0.2), 0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)',
+        // The shadow lives in `.inv-switch > span` (M-09: it was defined here AND
+        // there, and the CSS needed !important to win over this inline copy).
       },
       chevronMuted: { color: C.secondary },
-      listRow: { cursor: 'pointer' },
-      subRow: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 },
+      subRow: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', minWidth: 0 },
+      // The tool/edge list inside an expanded row. Every value is on the scale:
+      // the pane's own gap supplies the space above it, so the list carries no
+      // margin of its own (an off-scale 4px was the old version's whole point).
       edgeList: {
-        margin: '4px 0 0',
-        padding: '8px 10px',
+        margin: 0,
+        padding: `${space(SPACE.sm)} ${space(SPACE.md)}`,
         listStyle: 'none',
         display: 'flex',
         flexDirection: 'column',
-        gap: '6px',
+        gap: space(SPACE.sm),
         background: C.fill,
         width: '100%',
         boxSizing: 'border-box',
       },
-      edge: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px' },
+      edge: { display: 'flex', gap: space(SPACE.sm), alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px' },
       evidence: { ...T.caption, color: C.secondary, wordBreak: 'break-word' },
       /**
        * One body for every "here is what happened" block — the warning list, a
@@ -406,12 +421,13 @@
         flexShrink: 0,
       },
       primary: {
-        border: '1px solid transparent',
         boxSizing: 'border-box',
         fontSize: '13px',
         fontWeight: 600,
-        padding: `${space(SPACE.sm)} ${space(SPACE.lg)}`,
-        minHeight: '32px',
+        // 32px is the control height (chip, button, primary): a 37px primary
+        // next to a 32px chip was a visible step in every action row (B-01).
+        height: '32px',
+        padding: `0 ${space(SPACE.lg)}`,
         cursor: 'pointer',
         flexShrink: 0,
       },
@@ -435,10 +451,19 @@
       },
       noticeBody: { display: 'flex', flexDirection: 'column', gap: space(SPACE.xs), flex: '1 1 auto', minWidth: 0 },
       noticeTitle: { fontWeight: 600 },
+      // H-06: a list whose every entry carries its own glyph needs the title to
+      // start on the same x, or the block reads as two misaligned columns.
+      noticeTitleIndented: { fontWeight: 600, paddingLeft: `calc(14px + ${space(SPACE.sm)})` },
       noticeList: { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: space(SPACE.xs) },
       noticeItem: { overflowWrap: 'anywhere' },
-      /** The inline one-liner (form status, "saved", "loading"): same type, no box. */
-      noticeInline: { ...T.caption, color: C.secondary },
+      // One notice entry: its own glyph in a fixed column, then the text. A row
+      // reads as "icon + text" whether the text is one short line or wraps at a
+      // narrow width, because the glyph column never moves.
+      noticeRow: { display: 'flex', alignItems: 'flex-start', gap: space(SPACE.sm), minWidth: 0 },
+      noticeText: { overflowWrap: 'anywhere', flex: '1 1 auto', minWidth: 0 },
+      // There is no `noticeInline`: the quiet one-liner (form status, "saved",
+      // "loading") is a Notice with `icon: false`, so it wears the same type and
+      // the same box as the loud ones instead of a third, half-styled variant.
       empty: { ...T.caption, color: C.secondary, padding: space(SPACE.lg) },
       // Small text button for row-level actions (vault moves); no fill, so it
       // reads as a link next to the row title instead of a second control.
@@ -455,7 +480,6 @@
         whiteSpace: 'nowrap',
       },
       linkBtnDisabled: { opacity: 0.4, cursor: 'default' },
-      rowActions: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '6px 16px 2px', flexShrink: 0 },
       // Header that folds a block of rows away: a divider, not a box.
       foldHeader: {
         display: 'flex',
@@ -513,6 +537,74 @@
     }
 
     /**
+     * ---- the form kit's geometry -------------------------------------------
+     *
+     * Every configuration view is the same column: a hint, a card of fields, a
+     * card of rows, and status. These four objects are the whole of it, so five
+     * views cannot invent five rhythms again (D13: sync stacked its blocks at
+     * 14/10/12/8px, the vault at 10/8/6, the providers at 10 only).
+     *
+     *   viewStack  the view's own root: one 16px step above the first block —
+     *              the same step a section takes below the toolbar — then 16px
+     *              between blocks (a form card and the list under it are two
+     *              groups, like two sections).
+     *   cardBody   the padding of a card that is NOT a row list (a form, a
+     *              detail pane): 16px all round, 12px between its parts.
+     *   formStack  the fields of one form: 12px apart, never a fixed height.
+     *   formRow    two or three fields side by side; they wrap on a narrow
+     *              column instead of squeezing.
+     *   actionRow  the buttons under a form or above a list: 8px apart.
+     *   fieldLabel / hint   the two caption lines a field carries.
+     */
+    S.viewStack = {
+      display: 'flex',
+      flexDirection: 'column',
+      // No marginTop: the page column's own gap already separates the block
+      // above from the view's first one (M-01). One gap, one owner.
+      gap: space(SPACE.lg),
+      flexShrink: 0,
+      minWidth: 0,
+    }
+    S.cardBody = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), padding: space(SPACE.lg) }
+    S.formStack = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), minWidth: 0 }
+    // Two or three fields side by side, as a grid: a row of fields reflows to one
+    // column on a narrow panel without any field having to know its own width
+    // (a flex-basis on a column child is a HEIGHT, which is how a form can
+    // collapse to nothing).
+    S.formRow = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: space(SPACE.md), minWidth: 0 }
+    S.actionRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexWrap: 'wrap', minWidth: 0 }
+    S.fieldLabel = { ...T.caption, color: C.secondary }
+    S.hint = { ...T.caption, color: C.secondary }
+
+    /**
+     * The section HEAD ROW (#531 t5, D1).
+     *
+     * A section carries up to two things in its header band: the bar (chevron,
+     * title, count, hint) and the section's OWN tools — the chips that filter
+     * exactly this list. The tools therefore live here, next to the bar, and not
+     * in the page toolbar: a chip in the page toolbar belongs to every block below
+     * it, which is how "显示已隐藏" ended up on the sync page.
+     *
+     * Geometry, all from SPACE:
+     *   · the row owns the group separator (marginTop = SPACE.lg = 16px), so the
+     *     bar and its tools share one vertical origin and the whole head band is
+     *     exactly one step from the block above it — the same step as every card;
+     *   · the bar shrinks (flex 1, minWidth 0) so a long hint truncates instead of
+     *     pushing the section's tools off the card;
+     *   · the tools never shrink and may wrap on a narrow column.
+     */
+    S.sectionHeadRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), marginTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
+    /** The bar inside the row: S.sectionHead without its own separator, allowed to shrink. */
+    S.sectionBar = { ...S.sectionHead, marginTop: undefined, flex: '1 1 auto' }
+    S.sectionTools = { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: space(SPACE.sm), flexShrink: 0, flexWrap: 'wrap', minWidth: 0 }
+    /**
+     * The slot a section's warning list occupies, between its head band and its
+     * pane. The padding is the group step (SPACE.lg) so the block sequence reads
+     * band → 16 → notice → 16 → pane, exactly like band → 16 → pane.
+     */
+    S.sectionNotice = { display: 'flex', flexDirection: 'column', paddingTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
+
+    /**
      * The one stylesheet. Inline styles cannot express :hover, :focus-visible,
      * pseudo-elements or a media query, so the entire liquid-glass surface —
      * tint, backdrop blur, the six shadow layers, the inner ring, the 45° sheen
@@ -545,7 +637,7 @@
     const STYLES = `/* dsh-inventory — liquid glass controls on a plain DSH surface
    (issue 528; flattened again after review: the page carries NO decoration —
    no grid, no gradient, no aurora — and the glass lives on the controls). */
-.inv-page {
+.inv-page, [data-inv-slot] {
   /* ---- DSH dark ramp, pinned ---------------------------------------------
      The panel is a dark surface on purpose: DSH's desktop chrome is dark, and a
      glass pane only reads against a dark field (a light page washes the rim
@@ -649,6 +741,10 @@
   --inv-text: #f2f4f7;
   --inv-text-muted: #9aa3ad;
   --inv-focus: var(--dsw-alias-button-info-fill, #4176e6);
+  /* White on the raw accent is 4.23:1 — under AA for 13px text. The filled
+     controls (primary button, selected chip) deepen the same hue until white
+     clears 4.5:1; the focus ring keeps the undiluted accent. */
+  --inv-accent-deep: color-mix(in srgb, var(--inv-focus) 82%, #000);
   --inv-fill: rgba(255, 255, 255, 0.07);
   --inv-fill-strong: rgba(255, 255, 255, 0.13);
   --inv-hairline: rgba(255, 255, 255, 0.10);
@@ -800,7 +896,7 @@
    shadows here, four there, none elsewhere), so every control ended up with
    a slightly different body.
 
-   There is now ONE body recipe (.inv-body, applied by the shared selector
+   There is now ONE body recipe (applied by the shared selector
    list below) and every control — 32px chip, icon button, rail tab, search
    field, full-width section header, toast — wears it with its own radius.
    Sizes differ; the material does not. A hover raises the same body; it does
@@ -814,12 +910,6 @@
    cost a compositing layer. */
 .inv-btn, .inv-seg-btn, .inv-chip, .inv-primary, .inv-link, .inv-ctrl,
 .inv-switch, .inv-rail-item, .inv-row, .inv-search, .inv-textarea { outline: none; }
-/* The shared body. Applied by class, so anything that adds .inv-body is the
-   same material — see the note above. */
-.inv-body {
-  background: var(--inv-body-bg);
-  box-shadow: var(--inv-body-shadow);
-}
 .inv-badge {
   background: var(--inv-body-bg);
   box-shadow: var(--inv-body-shadow);
@@ -834,22 +924,31 @@
 }
 /* One radius for the whole family (see --inv-radius-control). A chip, a button,
    an icon button, a rail tab and a section header are now the same corner. */
-.inv-btn, .inv-seg-btn, .inv-chip, .inv-ctrl, .inv-search-wrap,
+.inv-btn, .inv-seg-btn, .inv-chip, .inv-primary, .inv-ctrl, .inv-search-wrap,
 .inv-rail-item, .inv-section-head, .inv-fold-header, .inv-toast, .inv-notice,
 .inv-field, .inv-badge {
   border-radius: var(--inv-radius-control);
 }
 /* A rail tab is a compact control too, but 36px tall inside a 22px rail: it takes
    the tab token (see --inv-radius-tab) so the arc stays proportional. */
-.inv-rail-item { border-radius: var(--inv-radius-tab); }
+/* The rail's resting ink lives HERE, not inline: the selected tab sets its own
+   colour and an inline colour on every item outranked that rule, so the active
+   tab was dimmer than the idle ones (H-04). */
+.inv-rail-item { border-radius: var(--inv-radius-tab); color: var(--inv-text-muted); }
 .inv-chip {
   /* Trim + colour only: the body is the shared recipe above. */
   border: 1px solid var(--inv-glass-edge);
   color: var(--dsw-alias-label-primary, #1f2328);
 }
+/* Destructive controls (delete a credential, rotate the vault key) ----------
+   The tone rides in the data-tone attribute, never in an inline colour: a
+   control class is CSS-owned, so an inline colour would outrank the hover rule
+   underneath it and the button would stop reacting at all. One rule, both
+   button shapes. */
+.inv-link[data-tone='danger'], .inv-chip[data-tone='danger'] { color: var(--inv-danger); }
 .inv-chip-on {
-  background: var(--inv-focus);
-  border-color: var(--inv-focus);
+  background: var(--inv-accent-deep);
+  border-color: var(--inv-accent-deep);
   color: #ffffff;
   font-weight: 600;
   box-shadow:
@@ -859,8 +958,12 @@
     0 2px 8px -1px color-mix(in srgb, var(--inv-focus) 60%, transparent);
 }
 .inv-primary {
-  background: var(--inv-focus);
+  background: var(--inv-accent-deep);
   color: #ffffff;
+  /* The chip's 1px rim, kept transparent: a filled button and a chip are the
+     same box, so they line up when they sit in one row. It lives here rather
+     than inline because every control's box is the stylesheet's business. */
+  border: 1px solid transparent;
   box-shadow:
     inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.5),
     inset -1.5px 1.5px 1px -1px rgba(255, 255, 255, 0.28),
@@ -917,6 +1020,16 @@
 }
 .inv-chip:active:enabled, .inv-primary:active:enabled,
 .inv-link:active:enabled, .inv-ctrl:active:enabled { transform: scale(0.96); }
+.inv-primary:disabled {
+  /* A disabled primary used to stay brand blue at 50% opacity: it read as
+     "still pressable" and it was the only blue block on the page. Neutral
+     fill, muted ink, flat. */
+  background: var(--inv-fill-strong);
+  color: var(--inv-text-muted);
+  box-shadow: var(--inv-body-shadow);
+  cursor: default;
+  filter: none;
+}
 .inv-btn:disabled, .inv-chip:disabled, .inv-primary:disabled,
 .inv-link:disabled, .inv-ctrl:disabled,
 .inv-switch:disabled { transform: none; cursor: default; opacity: 0.5; }
@@ -937,10 +1050,12 @@
     0 2px 6px -1px color-mix(in srgb, var(--inv-focus) 55%, transparent);
 }
 .inv-switch > span {
+  /* No !important: the knob's shadow has one owner (the old inline copy in
+     S.switchKnob is gone — M-09). */
   box-shadow:
     inset 0 1px 0 var(--inv-knob-rim),
     0 1px 2px var(--inv-knob-shadow),
-    0 3px 8px -2px var(--inv-knob-shadow) !important;
+    0 3px 8px -2px var(--inv-knob-shadow);
 }
 .inv-switch > span { transform: translateX(var(--inv-x, 0px)); transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
 .inv-switch:active:enabled > span { transform: translateX(var(--inv-x, 0px)) scale(0.94); }
@@ -951,7 +1066,8 @@
    (WCAG 2.2 SC 2.4.13 Focus Appearance). */
 .inv-btn:focus-visible, .inv-seg-btn:focus-visible, .inv-chip:focus-visible,
 .inv-primary:focus-visible, .inv-link:focus-visible, .inv-ctrl:focus-visible,
-.inv-rail-item:focus-visible, .inv-switch:focus-visible,
+.inv-rail-item:focus-visible, .inv-section-head:focus-visible, .inv-fold-header:focus-visible,
+.inv-switch:focus-visible,
 .inv-search:focus-visible, .inv-textarea:focus-visible {
   outline: 2px solid var(--inv-focus);
   outline-offset: 2px;
@@ -1026,7 +1142,11 @@
 
 /* Section entrance + fold chevron --------------------------------------- */
 .inv-section-body { animation: inv-section-in ${MOTION.slow} ${EASE}; }
-@keyframes inv-section-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* Opacity ONLY on purpose (D3, #531 t5): the entrance used to slide the pane
+   down from translateY(-4px), so the first row of a freshly opened section
+   moved under the cursor while the header stood still — the "首行跳位" the
+   rhythm pass was asked to fix. A section now fades in place. */
+@keyframes inv-section-in { from { opacity: 0; } to { opacity: 1; } }
 .inv-chev { display: inline-flex; }
 /* A fold header is a row inside a card, so it wears the shared body at the
    card's own radius instead of a rounded-10px button shape. */
@@ -1035,27 +1155,32 @@
   .inv-fold-header:hover { background: var(--inv-body-bg-hover); box-shadow: var(--inv-body-shadow-hover); }
 }
 
-/* A section is ONE group: a bar and its pane, SPACE.sm apart. The wrapper adds
-   NO spacing of its own — the bar carries the group separator (S.sectionHead's
-   marginTop = SPACE.lg), so "between groups" is defined exactly once.
+/* A section is ONE group: a head band and its pane. The wrapper adds NO spacing
+   of its own — S.sectionHeadRow carries the group separator (SPACE.lg = 16px),
+   and the pane sits one rhythm step under the band (--inv-rhythm, also 16px),
+   so "between blocks" and "inside a group" are the same number, defined once.
 
-   History: the wrapper used to add --inv-rhythm (16px) *and* the bar carried an
-   inline marginTop of 16px. The two do not collapse (a flex container's child
-   margins never do), so sections were 32px apart while the bar-to-pane gap was
-   forced to 8px by an !important override — two definitions of the same gap,
-   and the visible symptom was a bar floating away from its own panel. */
+   History: the wrapper used to add --inv-rhythm *and* the bar carried an inline
+   marginTop of 16px. The two do not collapse (a flex container's child margins
+   never do), so sections were 32px apart while the bar-to-pane gap was forced
+   to 8px by an !important override — two definitions of the same gap, and the
+   visible symptom was a bar floating away from its own panel. */
 .inv-section {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
 }
-.inv-section-body { margin-block-start: var(--inv-space-sm); }
+/* One rhythm step under the head band, the same step every block uses above it
+   (D3: 段头 → 面板 = 16px, 与其它卡片间距一致). */
+.inv-section-body { margin-block-start: var(--inv-rhythm); }
 
 /* Section header ---------------------------------------------------------
    The complaint this pass started from: on the page it read as a "glass bar"
    but not as liquid glass, because it carried a hand-made third recipe. It now
    wears the SAME body as every chip and button — one diagonal catchlight, one
-   inner edge, one drop — at full width. Nothing is special-cased any more. */
+   inner edge, one drop. It fills its head row unless the section declares its
+   own tools (a chip on the right), in which case the bar shrinks instead of
+   pushing that chip off the card. */
 .inv-section-head {
   transition: background-color 160ms ease, box-shadow 160ms ease;
   /* 18px: the intermediate step between the 12px chips and the 22px cards. A
@@ -1074,10 +1199,12 @@
 
 /* Toast / notice: solid enough to read over the aurora, so no glass here. */
 .inv-toast {
-  /* Same body, tinted: the danger colour rides in the fill, the rims and the
-     shadow are the shared ones (only the drop grows, because it floats). */
-  background: color-mix(in srgb, var(--inv-danger) 22%, rgba(20, 22, 28, 0.86));
-  border: 1px solid color-mix(in srgb, var(--inv-danger) 26%, transparent);
+  /* Same body as every other pane (the shadow is shared, only the drop grows
+     because it floats). The FILL is neutral here and comes from the tone rule
+     below: it used to be the danger tint unconditionally, so an info or success
+     toast was painted red (L-07). */
+  background: rgba(20, 22, 28, 0.9);
+  border: 1px solid color-mix(in srgb, var(--inv-text-muted) 24%, transparent);
   box-shadow:
     var(--inv-body-shadow),
     0 18px 40px -12px var(--inv-glass-outer);

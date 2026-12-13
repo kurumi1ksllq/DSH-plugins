@@ -21,7 +21,7 @@
 
 - 包名 `dsh-inventory`、`cordis.patch.yml` 里的 `- id:`、HTTP 路由名、`index.js` 的导出名。
 - 所有路由的 method、返回 payload 形状、状态码、错误文案。
-- 「更新两条路由不做 origin 校验、其余八条校验」的既有差异必须原样保留（这是历史行为，不是缺陷）。
+- origin 校验的既有差异必须原样保留（这是历史行为，不是缺陷）。实际分三档，以 `test/issue-529-index-structure.test.mjs` 的行为为准：① 两条 update 路由在包装层、**早于**方法检查（跨站直接 403）；② `workspace` / `global` / `vault` / `sync config` / `sync apply` 在处理器内、**晚于**方法检查（跨站 GET 先得 405）；③ `sync` 状态与 `sync/preview` **完全不校验**（只读、跨站可读）。注意 `index.js` 里 `SYNC_ROUTE`/`SYNC_PREVIEW_ROUTE` 写作 `guard: true`，但 `guard` 只在 `guardedFirst` 时由包装层执行，这两条实际靠处理器自觉 —— 取值与生效点都不得改动。
 - 15s 快照缓存与 `refresh=1` 语义、会话事件缓存、`update` 的 `performUpdate` 时序。
 - `.flow` 的行 id / 任务板文件格式（枚举见 `packages/dev-flow/FLOW.md`）。
 
@@ -88,9 +88,10 @@ t1 基线收尾 (flow-steward)
 **A. 非单测验收（t10，硬性）**
 
 1. 构建一致性：`node scripts/build-inventory-client.mjs --check` 绿。
-2. host 真实运行路径（不重启 DSH）：`curl http://127.0.0.1:38996/inventory/snapshot` → `.tmp/live.json`；`node packages/dsh-inventory/scripts/smoke.mjs --snapshot=.tmp/live.json`（真实 apply + 真实路由）；`node packages/dsh-inventory/scripts/preview.mjs` 并校验快照关键结构（`packages` / `mcp` / `skills` / `workspaces` / `warnings` 存在且类型正确）。
-3. client 真实渲染与操作（headless，禁止前台）：真实 `client.js` + fixture，逐项操作并断言 DOM 事实、每步截图到 `.tmp/shots/verify/`——导航 7 个视图、三段展开/折叠、MCP 与技能开关、隐藏/显示技能（并确认「显示已隐藏」只出现在技能相关面）、搜索过滤与空态三种成因、工作区列表 → 详情 → 返回、同步视图表单与按钮态、凭据列表与导出/导入表单、提供方排序与冷却显示、提示词保存按钮 disabled 逻辑。
-4. 真实 DSH 面板：抓取运行中实例的 bundle 与磁盘 `client.js` 做 sha256 比对；一致则用 headless Chromium 打开真实 GUI 做同样的点击与截图；不一致则记录「需重启 DSH 才生效；按用户铁律不重启」并列入未覆盖项，不得伪报通过。
+2. host 真实运行路径（不重启 DSH）：**live 路由取不到**——宿主给 HTTP 面加了会话门，`GET /inventory/snapshot` 无会话凭证即 401（body `unauthorized`，无 `WWW-Authenticate`），且端口由宿主启动时分配、不是常量（本轮实测 38996 失效 / 33852 在跑）。故用「同一采集器产出的完整 payload」作 fixture：调 `buildSnapshot(...)`（`lib/inventory.js`）dump 到 `.tmp/live.json`；现成的是 `.tmp/fixtures/inventory-full.json`（由 `.tmp/capture-live.mjs` 生成，点时快照 2026-12-14T04:04:15+08:00，79,898 B，sha256 `b452d980…82d`；**host 采集器若有改动必须重新生成**）。再 `node packages/dsh-inventory/scripts/smoke.mjs --snapshot=.tmp/fixtures/inventory-full.json`（真实 apply + 真实路由），**只认等号形式**：`--snapshot <path>` 会 `usage:` + exit 2。再 `node packages/dsh-inventory/scripts/preview.mjs` 并校验快照关键结构（`packages` / `mcp` / `skills` / `workspaces` / `warnings` 存在且类型正确）。
+   **禁止**拿 `preview.mjs` 的 stdout 当 fixture：它只打印摘要（`counts/mcp/packages:string[]/skills:string[]/skillDeps/edgesSample/warnings`，无 `rows`），`scripts/smoke.mjs:29,48` 会 `undefined.map` 直接崩。`/` 与未注册路径的行为（401 / 404）要写进验证报告，用来证明「注册在、鉴权在外」，不是路由回归。
+3. client 真实渲染与操作（headless，禁止前台）：真实 `client.js` + fixture，逐项操作并断言 DOM 事实、每步截图到 `.tmp/shots/verify/`——导航 7 个视图、三段展开/折叠、MCP 与技能开关、隐藏/显示技能（并确认「显示已隐藏」只出现在技能相关面）、搜索过滤与空态三种成因、工作区列表 → 详情 → 返回、同步视图表单与按钮态、凭据列表与导出/导入表单、提供方排序与冷却显示、提示词保存按钮 disabled 逻辑。`scripts/ui-harness.mjs --view <label>` 按 rail 按钮的 `aria-label` **精确匹配**，只能传中文标签（`--view 总览` 可、`--view overview` 报 `no rail entry labelled` 并 exit 1）。
+4. 真实 DSH 面板：**被同一道会话门挡住**（静态资源与 `/` 同样 401），bundle 取不到、headless 也进不去真实 GUI。作为**一个**未覆盖项记录：「无宿主会话凭证，无法抓 bundle 做 sha256、无法进入真实 GUI」，理由与 A2 同源，不拆成两个问题、不得伪报通过；「需重启 DSH 才生效」的判定随之无法执行，一并写明。headless 侧的等价证据由 t4 的 harness（真实 `client.js` + 路由形状 fixture）提供。
 5. 全量：`node --test packages/dsh-inventory/test/*.test.mjs` 与 `pnpm verify`。
 
 **B. UI 统一（t7 判定，t9 收口）**
@@ -131,6 +132,44 @@ t1 基线收尾 (flow-steward)
 
 结论：基线**构建绿**，测试有 11 条**既有环境红**，与本 issue 的改动无关。t3 的「全量测试绿」验收按「除这 11 条既有环境红外全绿」执行，且每轮都要在验证报告里复核这 11 条没有新增。
 
+环境事实（2026-12-14 复测）：DSH Web GUI 端口随宿主启动变化（本轮 38996 → 33852）；`/inventory/snapshot` 在运行实例上返回 401（宿主会话门，无 `WWW-Authenticate`），未注册路径 404、`/` 401 —— 路由注册正常，鉴权在路由之外。任何写死端口的验收命令都不可靠，一律从 `/` 的 401 与未注册路径的 404 反推「服务在跑、鉴权在外」。
+
 ## 7. 并入声明
 
 **#528 的未合并 UI 改动已并入本 issue**：`issue-528-inventory-liquid-glass-ui` 分支相对 `main` 无任何提交，其玻璃层改动（`client.js`、`client/` 分片、`README.md`、`test/` 与 528 的 spec/.flow）已作为基线提交 `3fd6a58` 落在本分支上；`docs/specs/issue-528-inventory-liquid-glass-ui.md` 与 `docs/specs/.flow/528.json` 保持当时内容原样，不改写其状态。
+
+## 8. t12：MCP 段恒为空 —— 识别 `@deepseek-ai/dsh-mcp-manager/server` 行
+
+**缺陷（实测，非推测）**：本机 profile 已把 6 个 MCP 服务器迁到 `@deepseek-ai/dsh-mcp-manager/server` 行（`~/.dsh/profiles/desktop/cordis.patch.yml` 的 `insert:` 块：codegraph / rea / forma / qwen-image / davinci-resolve / blender），而 host 只把 `@deepseek-ai/dsh-mcp-client` 当 MCP 行，于是 `/inventory/snapshot` 的 `mcp` 恒为 `[]`，面板「MCP 服务器」段永远空。修复前 `.tmp/live.json`：`rows 25 / mcp 0`；修复后同一采集器：`rows 25 / mcp 6`。
+
+**实现（最小改动）**
+
+| 位置 | 改动 |
+| --- | --- |
+| `lib/shared/mcp-client.js` | 新增 `MCP_SERVER_MODULES`（两种行模块 id 的冻结数组）与 `isMcpServerModule(name)` 谓词；保留 `MCP_CLIENT_MODULE` 导出（未废弃：grep 证明仓内已无直接引用，但按 t12 要求保留为历史名） |
+| `lib/inventory.js:165` | `mcp` 段的过滤器改用 `isMcpServerModule` |
+| `lib/snapshot-service.js:285` | `globalMcp`（哪些服务器已全局存在）改用同一谓词 |
+| `lib/mcp-declaration.js:58` | `installedMcp` 查已安装声明改用同一谓词（因此 manager 行也能按工作区声明） |
+| `lib/global-toggle.js:36` | 全局开关定位 loader 行改用同一谓词 |
+| `scripts/preview.mjs` | 同一处字面量改为谓词；`readPatchRows` 改为按 `- id:` 切分（原先按 `- insert:` 切分把一个 6 服务器块压成 1 行） |
+
+**payload 不变**：字段（`entryId/server/transport/command/url/enabled/fiberPhase/status/toolCount/toolNames`）、顺序、状态取值（`connected|disabled|failed|no-tools`）与错误文案均未改；`serverName` 推导仍是 `config.serverName ?? row.id`。本机 `mcp` 由 0 变 6 是唯一可见差异（即修复目标）。
+
+**manager 行的额外语义（读 asar 内 `@deepseek-ai/dsh-mcp-manager`，非猜）**
+
+1. 行 schema（`lib/types/server-row.js`）：`serverName` + `ServerEntrySchema` 字段；行的 `config.enabled` 是 `z.never()` —— **开关只能写行的 `disabled`**。现有的全局开关写的是顶层 patch 覆盖（`- id: <row id>` + `disabled: true`），与该约束不冲突。
+2. 两种声明形态：**每行一台**（本机用这种，1:1），或 manager 行自身的 `servers:` 字典（`README.md:36-64`，每键一台，**没有独立 loader 行**）。后者在本机未使用，本次也未实现——若将来出现用 `servers:` 字典的安装，MCP 段仍会漏报；记为已知未覆盖。
+3. 同名冲突（`server-row.js` 注释）：`serverName` 已被 `servers` 条目或另一次注册占用时，**后来的声明注册失败、先前的继续服务** —— 只影响挂载，不影响读取。
+4. `README.md:32`：manager 只管**全局平面**；按工作区的声明仍由 gate + mcp-client 挂载（本 issue 不改这条链路）。
+5. 因此 `installedMcp` 对 manager 行开放后，把「已全局启用的服务器」再按工作区声明会撞上同名冲突（与 `index.js` prompt 段里的既有警示一致；旧 client 行同样存在这一行为，非本次新增风险）。
+
+**回归测试**：`test/issue-531-mcp-manager-rows.test.mjs`
+
+- `#531 a manager row and a client row produce the same-shaped mcp entry`：两种行各一，断言 `Object.keys` 与除 `entryId/server` 外的全部字段逐一相等；
+- `#531 an unrelated module row is still not an MCP server`：`@deepseek-ai/dsh-tool-search` 与 `dsh-inventory` 行的 `config.serverName` 不得产出 `mcp` 条目。
+
+反向验证：把谓词临时改回 `name === MCP_CLIENT_MODULE`，第一条测试变红（`manager row missing from the mcp segment`），还原后两条皆绿。
+
+**未改（刻意）**：`client/90-locale/10-locale.js` 的 `mcpHint` 仍写「由 @deepseek-ai/dsh-mcp-client 条目提供」（client 归 t4/t6）；`index.js` 的 prompt 段措辞未动（属对外提示文本，改动需单独评估）；`gate.js` 的 per-workspace 挂载链路未动。
+
+**运行期证据**：`scripts/preview.mjs` → `counts.mcp = 6`、`rows = 25`；真实采集器快照 + `scripts/smoke.mjs` → `assign round-trip writes then removes` PASS（`add=200 declared=["codegraph"] remove=200 left=0`），即 manager 行现在也能按工作区声明；smoke 其余红项仍为「离线捕获没有活工具注册表 / 最新 12 个会话没有 skill 加载事件」，与本次修复无关。

@@ -80,13 +80,12 @@
       return h(Badge, { label: `${t('updateBadge')} ${row.version} → ${row.nextVersion}`, tone: 'info' })
     }
 
-    function PluginUpdateAction({ subject, t, ui }) {
+    function PluginUpdateAction({ subject, t }) {
       if (mayBeOurs(subject) !== true) return null
-      return h(ActionBody, { subject, t, ui })
+      return h(ActionBody, { subject, t })
     }
 
-    function ActionBody({ subject, t, ui }) {
-      const { S, C, T } = ui ?? UI
+    function ActionBody({ subject, t }) {
       const state = useUpdateState()
       const [busy, setBusy] = React.useState(false)
       const [note, setNote] = React.useState(null)
@@ -146,24 +145,27 @@
             : `${t('updateDone')} · ${restart.restartReason ?? restart.application}`
 
       if (row.updatable !== true) {
-        return h('span', { style: { ...T.caption, color: C.secondary } }, verdict ?? t('updateCurrent'))
+        return h('div', { 'data-inv-slot': 'plugin-update' }, h(Hint, null, verdict ?? t('updateCurrent')))
       }
 
+      // The progress line and the failure line are the same Notice: `info` while
+      // the update runs, `danger` with the host's own reason when it did not. The
+      // verdict (what the restart actually did) is a success line.
+      //
+      // `data-inv-slot` is the design layer's token scope OUTSIDE the panel: this
+      // slot lives on the Plugins page, where `.inv-page` (the token block) is not
+      // an ancestor, so without it the button would have no accent fill at all. An
+      // attribute rather than a class: it marks a mount point, not a styled thing.
       return h(
         'div',
-        { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'inv-seg-btn inv-primary',
-            style: { ...S.primary, ...(busy ? { opacity: 0.5, cursor: 'default' } : {}) },
-            disabled: busy,
-            onClick: busy ? undefined : onClick,
-          },
-          t('updateTo').replace('{version}', String(row.nextVersion ?? '')),
-        ),
-        note === null ? null : h('span', { style: { ...T.caption, color: C.secondary } }, note),
-        verdict === null ? null : h('span', { style: { ...T.caption, color: C.secondary } }, verdict),
+        { 'data-inv-slot': 'plugin-update', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: space(SPACE.sm), minWidth: 0 } },
+        h(Button, {
+          kind: 'primary',
+          label: t('updateTo').replace('{version}', String(row.nextVersion ?? '')),
+          disabled: busy,
+          onClick: busy ? undefined : onClick,
+        }),
+        note === null ? null : h(Notice, { t, tone: busy ? 'info' : 'danger', icon: false, text: note }),
+        verdict === null ? null : h(Notice, { t, tone: 'success', icon: false, text: verdict }),
       )
     }

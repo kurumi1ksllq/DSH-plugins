@@ -4,10 +4,13 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { isSkillDisabled } from '../lib/skill-toggle.js'
 
-const BIN = new URL('../bin/skill-catalog.mjs', import.meta.url).pathname
+// `new URL(...).pathname` yields "/E:/..." on Windows, which no process can open:
+// fileURLToPath is the only conversion that is correct on both platforms (#531).
+const BIN = fileURLToPath(new URL('../bin/skill-catalog.mjs', import.meta.url))
 const scratch = []
 after(() => {
   for (const dir of scratch) {
