@@ -23,7 +23,6 @@ import {
 } from './plugin-update.js'
 import { invalidateSnapshot } from './snapshot-service.js'
 import { methodNotAllowed, methodOf, sendJson } from './http-routes.js'
-import { isForbiddenOrigin } from './http-guard.js'
 
 /** The remote-tracking ref the update follows. */
 const UPDATE_TARGET = 'origin/main'
@@ -66,16 +65,9 @@ function updateStateDir() {
   return join(dshHome(), 'plugin-update')
 }
 
-/** `logger?.warn` without requiring a ctx in module scope. */
-let warnSink = null
-export function ctxLoggerWarn(message) {
-  if (typeof warnSink === 'function') warnSink(message)
-}
-
 /** `GET /inventory/plugin-update` — checkout state, remote versions, last outcome. */
 export async function handlePluginUpdate(ctx, req) {
   if (methodOf(req) !== 'GET') return methodNotAllowed()
-  if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
 
   const repo = await pluginCheckoutRoot()
   if (repo === null) {
@@ -131,8 +123,6 @@ export async function handlePluginUpdate(ctx, req) {
  */
 export async function handlePluginUpdateApply(ctx, req, res) {
   if (methodOf(req) !== 'POST') return methodNotAllowed()
-  if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
-  warnSink = typeof ctx.logger?.warn === 'function' ? ctx.logger.warn.bind(ctx.logger) : null
 
   const repo = await pluginCheckoutRoot()
   if (repo === null) {
@@ -160,6 +150,7 @@ export async function handlePluginUpdateApply(ctx, req, res) {
   invalidateSnapshot()
   return { status: result?.ok === true ? 200 : 400, payload: result, answered: res.writableEnded === true }
 }
+
 
 
 

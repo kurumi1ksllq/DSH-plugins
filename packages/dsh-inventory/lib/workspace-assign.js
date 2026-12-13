@@ -22,7 +22,7 @@ import { readDefaultWorkspace } from './workspaces.js'
 import { normalizeDir, pathKey } from './workspace-gate.js'
 import { installedMcp, installedSkillPath, registeredWorkspaces } from './mcp-declaration.js'
 import { invalidateSnapshot } from './snapshot-service.js'
-import { methodNotAllowed, methodOf, readJsonBody } from './http-routes.js'
+import { methodNotAllowed, methodOf, readObjectBody } from './http-routes.js'
 import { isForbiddenOrigin } from './http-guard.js'
 
 /**
@@ -138,7 +138,7 @@ export function relinkWorkspaces(ctx, moved) {
 export async function assignForWorkspace(ctx, req) {
   if (methodOf(req) !== 'POST') return methodNotAllowed()
   if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
-  const body = await readJsonBody(req, { empty: null, message: '请求体无法解析：' })
+  const body = await readObjectBody(req, '请求体无法解析：', null, '写入失败：')
   const kind = body.kind
   const action = body.action
   const name = typeof body.name === 'string' ? body.name.trim() : ''
@@ -207,6 +207,8 @@ export async function assignForWorkspace(ctx, req) {
     payload: { ok: true, workspace: normalizeDir(dir), kind, action, name, path: result.path },
   }
 }
+
+
 
 
 

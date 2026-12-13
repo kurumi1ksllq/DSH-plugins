@@ -12,7 +12,7 @@ test-only changes are exempt.
 ## Unreleased
 
 > 本段现有 109 个条目
-### dsh-inventory 0.16.1 — index.js 拆成职责单一的模块(#529)
+### dsh-inventory 0.16.2 — index.js 拆成职责单一的模块(#529)
 
 **问题**：`index.js` 1665 行、约 60 个顶层函数平铺在一起——快照聚合、路径与 patch 工具、
 全局开关、工作区分配、仓库迁移、同步、插件更新全挤在一个文件里，改一处要在 1600 行里找定位；

@@ -24,7 +24,7 @@ import {
   readPatchText,
   writablePatchTarget,
 } from './host-env.js'
-import { methodNotAllowed, methodOf, readJsonBody } from './http-routes.js'
+import { methodNotAllowed, methodOf, readObjectBody } from './http-routes.js'
 import { isForbiddenOrigin } from './http-guard.js'
 
 /** The live loader entry of one globally configured MCP server. */
@@ -197,7 +197,7 @@ async function toggleGlobalSkill(ctx, name, enabled) {
 export async function toggleGlobal(ctx, req) {
   if (methodOf(req) !== 'POST') return methodNotAllowed()
   if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
-  const body = await readJsonBody(req, { empty: null, message: '请求体无法解析：' })
+  const body = await readObjectBody(req, '请求体无法解析：', null, '开关失败：')
   const kind = body.kind
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   if (kind !== 'mcp' && kind !== 'skill') {
@@ -209,4 +209,6 @@ export async function toggleGlobal(ctx, req) {
   if (name === '') return { status: 400, payload: { ok: false, error: 'name 不能为空' } }
   return kind === 'mcp' ? toggleGlobalMcp(ctx, name, body.enabled) : toggleGlobalSkill(ctx, name, body.enabled)
 }
+
+
 

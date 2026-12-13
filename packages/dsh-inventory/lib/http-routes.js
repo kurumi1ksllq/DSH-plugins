@@ -77,8 +77,12 @@ export function readBody(req, limit = MAX_BODY_BYTES) {
     req.on('data', (chunk) => {
       size += chunk.length
       if (size > limit) {
+        // A plain Error, NOT an HttpError, on purpose: the routes that wrapped
+        // this call in their own try (assign/global/vault) turned it into a 400,
+        // while the two sync routes let it reach the route wrapper as a 500.
+        // That split is the shipped behaviour, so the caller decides, not here.
         req.destroy()
-        reject(new HttpError(400, { ok: false, error: `请求体超过 ${limit} 字节` }))
+        reject(new Error(`请求体超过 ${limit} 字节`))
         return
       }
       chunks.push(chunk)
@@ -100,12 +104,24 @@ export function readBody(req, limit = MAX_BODY_BYTES) {
  * @param {{empty?: object|null, message?: string}} [options]
  * @returns {Promise<object>}
  */
-export async function readJsonBody(req, { empty = null, message = '请求体不是合法 JSON' } = {}) {
+export async function readJsonBody(req, { empty = null, message = '请求体不是合法 JSON：' } = {}) {
   const text = await readBody(req)
+  // An absent body is its own decision, taken BEFORE parsing: a route that
+  // accepts "no fields" gets its default, and one that needs fields reaches the
+  // same 400 an unparsable body does — never a silent `null` through JSON.parse.
+  if (text.length === 0) {
+    if (empty === null) throw new HttpError(400, { ok: false, error: `${message}Unexpected end of JSON input` })
+    return { ...empty }
+  }
   let parsed
   try {
-    parsed = JSON.parse(text.length === 0 && empty !== null ? JSON.stringify(empty) : text)
+    parsed = JSON.parse(text)
   } catch (error) {
+    if (message === '') {
+      // A route that answered a parse failure with its own literal text, before
+      // the body reader had to explain itself.
+      throw new HttpError(400, { ok: false, error: '请求体不是合法 JSON' })
+    }
     throw new HttpError(400, { ok: false, error: `${message}${error?.message ?? error}` })
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -115,20 +131,29 @@ export async function readJsonBody(req, { empty = null, message = '请求体不�
 }
 
 /**
- * Wrap a handler into a `ctx.webServer.register` handler.
+ * Read a JSON object body the way the three write routes always did.
  *
- * Order matters and is pinned by tests: `guard` (origin) runs before the method
- * check on the routes that have it, so a cross-site request is refused even
- * when it carries the wrong method. Routes without `guard` answer the method
- * check first, which is why none of them attach a body reader before it.
+ * `readBody` runs INSIDE this route's own try, so an oversized body answers
+ * `oversizedLabel` as a 400 — the shipped behaviour for assign/global/vault —
+ * while a parse failure answers `message` + the parser's complaint. The sync
+ * routes deliberately do not use this: their oversized body has always
+ * surfaced as a 500 from the route wrapper.
  *
- * @param {{
- *   handler: (ctx: object, req: object, res: object) => Promise<RouteResult>,
- *   guard?: boolean,
- *   guardedFirst?: boolean,
- *   label: string,
- * }} spec
+ * @param {import('node:http').IncomingMessage} req
+ * @param {string} message prefix for a parse failure (`请求体无法解析：`)
+ * @param {object|null} empty value for an absent body; `null` rejects it
+ * @param {string} oversizedLabel prefix for an oversized body (`写入失败：`)
+ * @returns {Promise<object>}
  */
+export async function readObjectBody(req, message, empty, oversizedLabel) {
+  try {
+    return await readJsonBody(req, { empty, message })
+  } catch (error) {
+    if (error instanceof HttpError) throw error
+    throw new HttpError(400, { ok: false, error: `${oversizedLabel}${error?.message ?? error}` })
+  }
+}
+
 /**
  * Wrap a handler into a `ctx.webServer.register` handler.
  *
@@ -190,3 +215,4 @@ export function registerRoutes(ctx, { isForbiddenOrigin }, routes) {
     )
   }
 }
+

@@ -50,8 +50,8 @@ const SESSION_WINDOW = 8
 
 const FIBER_PHASE = ['pending', 'loading', 'active', 'failed', null, 'unloading']
 
-/** @type {{at: number, payload: object|null}} */
-const cache = { at: 0, payload: null }
+/** @type {{at: number, payload: object|null, builds: number}} */
+const cache = { at: 0, payload: null, builds: 0 }
 
 // Shared in-flight rebuild: concurrent refresh=1 requests cost one rebuild,
 // not one per caller.
@@ -514,6 +514,11 @@ export async function getSnapshot(ctx, { refresh = false } = {}) {
     const payload = await build(ctx)
     cache.at = Date.now()
     cache.payload = payload
+    // Observability only: how many times this process actually rebuilt. The
+    // cache is otherwise invisible from outside, so a test cannot tell a reused
+    // entry from a rebuilt one without a clock it does not control.
+    cache.builds += 1
+    payload.buildCount = cache.builds
     return payload
   })()
   if (refresh) {
@@ -526,3 +531,4 @@ export async function getSnapshot(ctx, { refresh = false } = {}) {
   }
   return rebuild
 }
+

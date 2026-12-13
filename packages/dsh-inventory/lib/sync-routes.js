@@ -42,7 +42,6 @@ function installContext(ctx) {
 /** `GET /inventory/sync` — the current sync state, plus the diff when configured. */
 export async function handleSync(ctx, req) {
   if (methodOf(req) !== 'GET') return methodNotAllowed()
-  if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
   // The panel polls this route; a rebuild per poll is the cost the cache exists
   // to avoid. `?refresh=1` is the escape hatch when the user knows the disk
   // changed behind this plugin's back.
@@ -64,7 +63,7 @@ export async function handleSyncConfig(ctx, req) {
   }
   if (method !== 'POST') return methodNotAllowed()
   if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
-  const patch = await readJsonBody(req, { empty: {}, message: '请求体不是合法 JSON' })
+  const patch = await readJsonBody(req, { empty: {}, message: '' })
   try {
     // #376: the save is async now — without the await the panel got a Promise
     // and a failed disk write was reported as success.
@@ -76,7 +75,6 @@ export async function handleSyncConfig(ctx, req) {
 
 /** `GET /inventory/sync/preview` — what a publish WOULD write, from the live disk. */
 export async function handleSyncPreview(ctx, req) {
-  if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
   // A preview is what a publish WOULD write, so it must describe the disk as it
   // is now, not as the cache remembers it.
   const snapshot = await getSnapshot(ctx, { refresh: true })
@@ -90,7 +88,7 @@ export async function handleSyncPreview(ctx, req) {
 export async function handleSyncApply(ctx, req) {
   if (methodOf(req) !== 'POST') return methodNotAllowed()
   if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
-  const parsed = await readJsonBody(req, { empty: {}, message: '请求体不是合法 JSON' })
+  const parsed = await readJsonBody(req, { empty: {}, message: '' })
   // `publish` and `apply` share this route: the body says which.
   if (parsed?.action === 'publish') {
     // Publishing states a durable fact about this machine in a shared
@@ -116,5 +114,7 @@ export async function handleSyncApply(ctx, req) {
   }
   return { status: result.ok === true ? 200 : 400, payload: result }
 }
+
+
 
 

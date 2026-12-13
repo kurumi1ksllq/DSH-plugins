@@ -11,7 +11,7 @@ import { sharedSkillRoots } from './workspaces.js'
 import { moveIntoVault, moveOutOfVault } from './vault.js'
 import { invalidateSnapshot } from './snapshot-service.js'
 import { relinkWorkspaces } from './workspace-assign.js'
-import { methodNotAllowed, methodOf, readJsonBody } from './http-routes.js'
+import { methodNotAllowed, methodOf, readObjectBody } from './http-routes.js'
 import { isForbiddenOrigin } from './http-guard.js'
 
 /**
@@ -22,7 +22,7 @@ import { isForbiddenOrigin } from './http-guard.js'
 export async function changeVault(ctx, req) {
   if (methodOf(req) !== 'POST') return methodNotAllowed()
   if (isForbiddenOrigin(req)) return { status: 403, payload: { ok: false, error: 'forbidden-origin' } }
-  const body = await readJsonBody(req, { empty: null, message: '请求体无法解析：' })
+  const body = await readObjectBody(req, '请求体无法解析：', null, '仓库操作失败：')
   const action = body.action
   if (action !== 'in' && action !== 'out' && action !== 'in-all') {
     return { status: 400, payload: { ok: false, error: 'action 必须是 in、out 或 in-all' } }
@@ -71,4 +71,6 @@ export async function changeVault(ctx, req) {
   invalidateSnapshot()
   return { status: 200, payload: { ok: true, moved: moved.map((item) => item.name), skipped } }
 }
+
+
 
