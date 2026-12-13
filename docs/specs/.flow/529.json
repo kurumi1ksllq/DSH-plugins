@@ -1,0 +1,50 @@
+{
+  "issue": 529,
+  "grade": "standard",
+  "stage": "merge",
+  "updatedAt": "2026-12-14T03:05:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "行为护栏测试（红）",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "拆 http-routes + skill-roots + host-env",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "拆 snapshot-service",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "拆 global-toggle + workspace-assign + mcp-declaration",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "拆 sync-routes + plugin-update-routes",
+      "state": "done"
+    },
+    {
+      "id": 6,
+      "title": "index.js 收尾为装配层 + 升版",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "green"
+  },
+  "review": {
+    "state": "done",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
