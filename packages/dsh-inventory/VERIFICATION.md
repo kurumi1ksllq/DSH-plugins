@@ -305,5 +305,154 @@ DSH-INJECT-7F3A-2026
 - 复验：`node --check client.js` OK；`node --test prompt-inject/test/plugin.test.mjs` 24/24 通过。
 - 生效条件：clientModules 在安装时缓存了“该包没有 dsh.client”的负结果，combo bundle 当前仍 404；需**重启 DSH（并刷新页面）**后 Client 半区才会注册，本次未重启。
 
+## 15. #532 实机渲染验收（headless Chromium + 真实窗口）
 
+#532（段间距 / 告警归位 / 统一表面 / 左栏重排）在**构建产物**上验收，而不是只跑契约测试。
+
+### 15.1 方法
+
+- 构建产物：`packages/dsh-inventory/client.js`（327750 bytes；`node scripts/build-inventory-client.mjs --check` → `up to date with 18 parts`）。
+- 渲染：`node scripts/ui-harness.mjs --fixture .tmp/fixtures/inventory-532.json --width {954,1280} --height 1160 --out .tmp/verify/after-*.png --measure`。headless Chromium + GUI 自带的 React chunk + 真实 `client.js`，不触碰可见窗口。
+- 量距探针：`.tmp/verify/probe-532.mjs`（同一 mount 路径，读真实 DOM 的 `getBoundingClientRect` / `getComputedStyle`，同时订阅 `Runtime.consoleAPICalled`、`Runtime.exceptionThrown`、`Log.entryAdded`）。
+- 对照数据：`.tmp/verify/make-532-fixture.mjs` → `.tmp/fixtures/inventory-532.json`，把设计样张的数字做出来：30 包（17 可见 + 13 官方）/ 6 MCP（6 条无工具告警）/ 39 技能 / 12 工作区，告警合计 7（插件包 1 + MCP 6）。
+- before：`git show main:packages/dsh-inventory/client.js` → `.tmp/verify/before-client.js`（311600 bytes，main = 54a0dbe），用同一探针渲染 `.tmp/verify/before-{954,1280}.png`。
+
+### 15.2 量距（after，954 与 1280 两档结果一致）
+
+| 项 | 目标 | 实测 |
+| --- | --- | --- |
+| 页面列块组间距 | 16 | 16 × 7 段（hero→controls→搜索→统计→实时设置→三段 section），`getComputedStyle(column).gap = 16px` |
+| 段头 → `.inv-section-body` | 8 | 8（两段展开态）；`margin-block-start: 8px`，唯一 `--inv-section-gap` |
+| 折叠段残留 | 0 | 技能（默认折叠）与收起后的插件包：section 高度 − bar 高度 = 0 |
+| 折叠段告警 | ⚠ N | 插件包 bar 上 `.inv-warn-chip`：SVG alert 图标 + `1`，`data-warn-count="1"`（t2 契约允许「SVG 告警标记或 ⚠」，实现取 SVG） |
+| notice 归位 | body 首子节点 | MCP 的 `.inv-notice` `parentElement === .inv-section-body` 且 `firstElementChild === notice`，`data-tone="warning"`，3 条 + 「还有 3 条」 |
+| 横向溢出 | false | `scrollWidth = 954 / 1280`，两档均 false |
+| 左栏 | 200 / 8 / 36 / icon 16 | nav 宽 200、padding 8px、六项高 36、六个 svg 均 16×16 |
+| 选中态 | 10% + 2px 蓝轨 | `background: rgba(255,255,255,0.1)`；box-shadow 首层 `rgb(65,118,230) 2px 0 0 0 inset`（即 inset 2px 0 0 var(--inv-focus)） |
+| 组间分隔线 | 恰好 1 条 | `.inv-rail-divider` = 1（概览组之后、配置组之前），高 1px |
+| 组标题 | 11 / 600 / 0.08em | `font-size: 11px`、`font-weight: 600`、`letter-spacing: 0.88px`（= 0.08em × 11px） |
+| 统计 | `repeat(4, minmax(0,1fr))` + 细线 | 内联串即该值（CSSOM 序列化为 `minmax(0px, 1fr)`）；第 2–4 格 `border-left: 1px solid rgba(255,255,255,0.1)`，首格 `none` |
+| 行骨架 | min-height 56 | MCP `.inv-row` 实测 56；包行 58.1（名字 + 版本两行内容撑高，min-height 未被突破） |
+
+### 15.3 before / after 差异（main 54a0dbe → 本分支）
+
+| 观察点 | before | after |
+| --- | --- | --- |
+| 段头高度 | 43 | 44 |
+| 段头 → 列表 | 98.4 / 209.3（告警块夹在中间，`margin 16px`） | 8（告警条已是列表首行，`margin-block-start 8px`） |
+| 告警块位置 | `.inv-notice` 独立块，`noticeInBody = false` | `.inv-section-body` 首子节点，`true` |
+| 折叠段残留 | 16（wrapper 的 `--inv-rhythm`） | 0 |
+| 折叠段告警 | 无 | `.inv-warn-chip` = 1 |
+| 实时设置 | 三个 `variant:'link'` 段（43 高 + 16 残留 × 3） | 一个 LinkGroup：标题 + 一张卡 3 行 |
+| 统计 | `repeat(auto-fit, minmax(104px,1fr))`（6 轨道、末尾 2 个 0px、无分隔线） | `repeat(4, minmax(0,1fr))` + 2–4 格 hairline |
+| 左栏 | 204 / padding 10 / caption 13（letter-spacing normal）/ 无图标 / 无分隔线 | 200 / 8 / 11-600-0.08em / 6×16 图标 / 1 条 `.inv-rail-divider` / 10% + 2px 蓝轨 |
+| 页面列块间距 | 16（但多出 3 个链接段 = 9 个块） | 16 × 7 个块 |
+
+### 15.4 console / 异常
+
+after 共 9 次加载（954/1280 × 初始/折叠 + 6 个视图：总览、工作区、同步、Web 搜索提供方、提示词注入、凭据保险库）：
+
+- `console.error` = **0**
+- 未处理异常（`Runtime.exceptionThrown`）= **0**
+- `Log.entryAdded(level=error)` = **0**
+- 每档 `horizontalOverflow = false`；工作区视图 12 行、总览 3 段 + 6 MCP 行 + 1 个 `[data-live-links]` 容器，均正常绘制（截图 `.tmp/verify/after-view-*.png`）。
+
+### 15.5 与设计样张对照
+
+生成三张并列图：`.tmp/verify/compare-full.png`（左=`.tmp/preview/full-crop.png` 1080×1160，右=实机 1280×1160）、`.tmp/verify/compare-rail.png`（左=样张「方案」栏，右=实机左栏）、`.tmp/verify/compare-before-after-954.png`。
+
+一致（几何/材质）：左栏 200 / 项 36 / 16px 图标 / 2px 蓝轨 / 一条组间线 / 11-600 组标题；hero 标题 + 右对齐时间戳；搜索 42 高；统计四等分 + 细线；「实时设置」标题 + 一张卡 3 行；三段 bar 44 + 段头→卡 8；告警条在列表卡内首位；折叠段 ⚠ N；行 56、行间 hairline、行内边距 9/16。
+
+差异（均为画框或数据差异，不是几何差异）：
+
+1. 实机有导航条（「返回对话」+ 刷新），样张只画内容列。
+2. 内容列随窗口伸缩（954 → 584，1280 → 1184），样张固定 820；因此窄档下 MCP 段 hint 被省略号截断（样张不截断）。
+3. 样张告警标题是「注意事项 6 条」，实机 strip 标题只写「注意事项」，条数落在「还有 3 条」与折叠段 chip 上（t3 的 strip 形态，t2 契约未要求标题带计数）。
+4. 行尾徽标由数据决定：实机 fixture 为「已连接 / 0 个工具 / stdio」，样张为「无工具 / 0 个工具 / stdio / profile patch」。
+5. 包行 58.1 而非 56：两行文本撑高；样张没有展开的包行可对照（样张里插件包是折叠的）。
+
+### 15.6 真实 DSH 窗口（后台取图，不抢焦点）
+
+- 只调用 `cua` 的 `getWindows` / `getScreenshot` / `getAccessibilityTree`；**没有** `activate` / `show` / 点击 / 按键 / 重载 / 重启。
+- 截图：`.tmp/verify/live-dsh-window.png`（2560×1392，整窗）。窗口停在对话页（右侧是文件面板与任务板），没有「工具管理」页签；AX 树里出现的「实时设置 / 插件包 / inv-page」字样全部来自**对话正文**，没有面板节点。
+- 结论：**live 面板截图 pending-user**（需要用户自己点开「工具管理」页）。本次以 harness 的真实 Chromium 渲染为主证据，没有为了截图改动她的窗口状态。
+
+### 15.7 回归
+
+- `node --test packages/dsh-inventory/test/*.test.mjs` → **776 tests / 774 pass / 0 fail / 2 skipped**（30.8s，含 12 条 #532 契约）。
+- `node scripts/build-inventory-client.mjs --check` → up to date（18 parts / 327750 bytes）。
+- `pnpm verify` → 仅 1 个打包问题：`dsh-inventory: shipped files changed since dsh-inventory@0.17.0 but the version is still 0.17.0`（升版属 t6）；其余 8 个 bundle 与 profile 9 条链接全 ok。
+
+### 15.8 限制
+
+- 真机面板未打开，真实窗口里的面板像素未验收；harness 用的是同一份 `client.js` 与 GUI 的 React chunk，但宿主主题变量在 harness 里走 CSS 暗色默认值。
+- 折叠段告警是 SVG 图标 + 数字，不是字符 `⚠`（t2 已把断言放宽为「SVG 告警标记或 ⚠」）。
+- 行高 56 是 `min-height`：单行 MCP 行 56，双行包行 58.1。
+
+## 16. #532 修复后复验（F1 标题计数 + t4 全项回归）
+
+t5 review 的 F1–F5 由 t8 修完后，用**同一套**探针与 harness 重渲染，只看回归，不改实现。
+
+### 16.1 构建产物
+
+- `packages/dsh-inventory/client.js` = **328470 bytes**（修复前 327750，均来自 locale `warningsCount` 与注释；`node scripts/build-inventory-client.mjs --check` → `up to date with 18 parts`）。
+- 对照 fixture 未变：`.tmp/fixtures/inventory-532.json`（30/6/39/12，MCP 6 条无工具告警，插件包 1 条 orphan）。
+
+### 16.2 F1：告警标题带总数（本轮重点）
+
+| 观察点 | 实测 |
+| --- | --- |
+| MCP 段展开态 `.inv-notice` 的 `<strong>` 文本 | **`注意事项 · 6 条`** |
+| 同段「还有 N 条」按钮 | **`还有 3 条`**（列表仍 3 条） |
+| 同页插件包段标题 | `注意事项 · 1 条`（该段只有 1 条 orphan-package 告警） |
+| 折叠插件包 bar 上 chip | 仍为 SVG alert + `1`（`data-warn-count="1"`） |
+
+两段标题数字不同（6 / 1）而同一个渲染器，说明是**按 `items.length` 的 locale 插值**，不是写死：
+`client/90-locale/10-locale.js` 的 `warningsCount: '注意事项 · {count} 条'`（zh，L31）/ `'Notes · {count}'`（en，L362），
+`client/10-design/20-primitives.js` L555 `title: t('warningsCount').replace('{count}', String(items.length))`（仅 strip 分支；页面级块状告警仍用 `t('warnings')`，不带计数）。
+
+§15.5 差异 3（样张带计数、实机不带）由此关闭；剩余差别只是分隔符：样张 `注意事项 6 条`，实机 `注意事项 · 6 条`。
+
+### 16.3 t4 量距回归（954 与 1280，初始化与折叠各一次，共 4 次加载）
+
+| 项 | t4 值 | 本轮实测 |
+| --- | --- | --- |
+| 页面列块间距 | 16 × 7 | 16 × 7（`columnGap = 16px`） |
+| 段头 → `.inv-section-body` | 8（margin 8px） | 8 / 8px |
+| 折叠段残留 | 0 | 0（技能默认折叠、手动收起插件包） |
+| 横向溢出 | false | false（scrollWidth = 954 / 1280） |
+| 左栏 | 200 / 8 / 36 / 12 | 200 / padding 8 / 六项 36 / **border-radius 12px × 6** |
+| 图标 | 16 × 16 × 6 | 16 × 16 × 6 |
+| 组间分隔线 | 1 | 1（高 1px） |
+| 组标题 | 11 / 600 / 0.08em | 11px / 600 / 0.88px |
+| active 选中态 | 10% + 2px 蓝轨 | `rgba(255,255,255,.1)` + box-shadow 首层 `rgb(65,118,230) 2px 0 0 0 inset` |
+| 统计 | `repeat(4, minmax(0,1fr))` + 2–4 格细线 | 一致（inline 串 + 3 格 `1px solid`，首格 none） |
+| 行高 | 56（min-height） | 1280 档 56/56/56；954 档 56/56/69.3（第三行徽标换行，**与 t4 同档完全相同**，非回退） |
+| 折叠 chip | SVG + 1 | 一致 |
+
+无一项回退。
+
+### 16.4 console / 异常 / 溢出
+
+| 加载 | consoleErrors | exceptions | logErrors | horizontalOverflow |
+| --- | --- | --- | --- | --- |
+| 954 初始 | 0 | 0 | 0 | false |
+| 1280 初始 | 0 | 0 | 0 | false |
+| 954 折叠 | 0 | 0 | 0 | false |
+| 1280 折叠 | 0 | 0 | 0 | false |
+
+### 16.5 截图与对照
+
+- harness 重渲染：`.tmp/verify/repair-954.png`、`repair-1280.png`（`scripts/ui-harness.mjs --measure`，`page h 1160 / scroll h 2203`）。
+- 折叠态：`.tmp/verify/repair-954-folded.png`、`repair-1280-folded.png`；探针原图 `repair-probe-{954,1280}.png`。
+- 与样张并列：`.tmp/verify/repair-compare-full.png`（左 `.tmp/preview/full-crop.png` 1080×1160，右 `repair-1280-folded.png` 1280×1160，同为「插件包折叠 / MCP 展开」状态）、`repair-compare-954.png`、`repair-compare-1280-open.png`。
+- 对照结论：F1 后告警标题与样张内容一致；§15.5 的其余 4 条差异（导航条、内容列伸缩与窄档 hint 截断、行尾徽标、包行 58.1）为画框/数据差异，未变化。
+
+### 16.6 测试
+
+- `cd packages/dsh-inventory && node --test test/*.test.mjs` → **778 tests / 776 pass / 0 fail / 2 skipped**（30.8s）。
+
+### 16.7 真机窗口
+
+- 仍 **pending-user**：本轮按要求未 activate / 未点击 / 未重载窗口，也未重新截图；状态与 §15.6 相同（DSH 停在对话页，面板未打开）。
 

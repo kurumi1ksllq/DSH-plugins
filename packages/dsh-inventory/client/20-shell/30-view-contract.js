@@ -2,7 +2,10 @@
     //
     // A view is ONE module in client/30-views/ that declares three things:
     //
-    //   header(ctx)  -> { title, subtitle }               the hero band
+    //   header(ctx)  -> { title, subtitle, stamp? }       the hero band; `stamp`
+    //                                                     is optional text the
+    //                                                     shell places at the row's
+    //                                                     right edge (issue 532)
     //   toolbar(ctx) -> { actions, search?, stats? }      the toolbar model
     //   render(ctx)  -> node[]                            the body blocks
     //

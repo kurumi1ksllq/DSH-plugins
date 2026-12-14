@@ -55,6 +55,36 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 const json = (value) => ({ ok: true, status: 200, json: async () => value })
 
+/**
+ * Minimal document so `installStyles()` has somewhere to put its stylesheet.
+ * Without it the panel skips the CSS half entirely, and a test that needs to
+ * read a token (`--inv-section-gap`) or a rule body has nothing to read.
+ */
+function makeDocument() {
+  const head = {
+    children: [],
+    appendChild(node) {
+      this.children.push(node)
+      node.parentNode = this
+      return node
+    },
+    removeChild(node) {
+      this.children = this.children.filter((child) => child !== node)
+    },
+  }
+  return {
+    head,
+    querySelector: () => null,
+    createElement: () => ({
+      textContent: '',
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = value
+      },
+    }),
+  }
+}
+
 /** Default shapes for the live sections' GET routes, so a test that only cares
  * about the overview does not have to stub them one by one. */
 function defaultRoute(path) {
@@ -75,7 +105,9 @@ function defaultRoute(path) {
  * @param {string} [options.version]   cache-busting query, so repeated boots in one file re-import.
  * @param {Array<[string, string]>} [options.storage]  pre-seeded localStorage entries.
  * @param {object} [options.windowExtras]  extra `window` members (e.g. a `confirm`).
- * @returns {Promise<{calls:Array, storage:Map, tree:Function, render:Function, setPost:Function}>}
+ * @param {object} [options.document]  document stub to install (defaults to a minimal one).
+ * @returns {Promise<{calls:Array, storage:Map, tree:Function, render:Function, setPost:Function,
+ *   module:object, css:Function}>}
  */
 export async function bootPanel(options = {}) {
   const { snapshot, get, post, version = 'boot', storage: seedStorage, windowExtras } = options
@@ -84,6 +116,7 @@ export async function bootPanel(options = {}) {
 
   let loaded = null
   const storage = new Map(seedStorage ?? [])
+  const doc = options.document ?? makeDocument()
   globalThis.window = {
     __ModuleLoader__: { load: (definition) => (loaded = definition) },
     confirm: () => true,
@@ -94,6 +127,9 @@ export async function bootPanel(options = {}) {
     },
     ...(windowExtras ?? {}),
   }
+  // The panel registers its one stylesheet from `apply()`; the stub has to be
+  // in place before the module is imported or the CSS half never runs.
+  globalThis.document = doc
 
   await import(new URL(`../../client.js?v=${version}`, import.meta.url).href)
   const module = loaded.factory(() => React)
@@ -140,9 +176,12 @@ export async function bootPanel(options = {}) {
   const injected = main.spec.inject()
   render(main.component, injected)
   await tick()
+  const css = () => (doc.head.children ?? []).map((node) => node.textContent).join('\n')
   return {
     calls,
     storage,
+    module,
+    css,
     tree: () => resolveTree(render(main.component, injected)),
     render: () => render(main.component, injected),
     setPost: (impl) => (state.post = impl),

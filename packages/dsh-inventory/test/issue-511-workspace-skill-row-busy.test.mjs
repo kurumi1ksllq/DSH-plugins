@@ -87,7 +87,7 @@ test('#511 技能行切换进行中显示 spinner，与 MCP 行一致', async ()
   const row = findNode(
     panel.tree(),
     (node) =>
-      node.props?.style?.minHeight === '44px' &&
+      node.props?.style?.minHeight === '56px' &&
       findNode(node, (child) => child.type === 'span' && textOf(child) === 'proj-skill') !== null,
   )
   assert.ok(row, '找不到 proj-skill 行')

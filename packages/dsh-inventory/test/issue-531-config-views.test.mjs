@@ -25,7 +25,7 @@ import { makeReactRuntime } from './support/react-runtime.mjs'
  *      block, 16px between blocks) and a card that holds a form is the card body
  *      (16px padding).
  *   4. **one row** — a provider row, a credential row and a sync row are ListRow:
- *      the same 44px row, the same slot order, the same hairline separator.
+ *      the same 56px row, the same slot order, the same hairline separator.
  *   5. **the copy** — the MCP hint names both module kinds, in zh and in en.
  *
  * Reverse check: re-add a `style: S.field` input, a `role: 'alert'` div or the
@@ -223,7 +223,7 @@ test('#531 t6 同步：标题/说明之外只有一个节奏列，字段同高�
   assert.equal(findNode(panel.tree(), (node) => node.props?.role === 'alert'), null, 'closing the bar must clear it')
 })
 
-test('#531 t6 依赖方/凭据：行同形（ListRow 的槽位与 44px 行高）', async () => {
+test('#531 t6 依赖方/凭据：行同形（ListRow 的槽位与 56px 行高）', async () => {
   const panel = await bootPanel({ snapshot: SNAPSHOT, version: 't6-rows', get: live })
 
   await navigate(panel, 'Web 搜索提供方')
@@ -232,7 +232,7 @@ test('#531 t6 依赖方/凭据：行同形（ListRow 的槽位与 44px 行高）
   // The ordering rule is the list's own caption (the header carries the balance note).
   assert.match(textOf(providersHost), /顺序即调用优先级/, 'the ordering rule must caption the list')
 
-  const providerRows = all(providersHost, (node) => classesOf(node).includes('inv-row') && node.props?.style?.minHeight === '44px')
+  const providerRows = all(providersHost, (node) => classesOf(node).includes('inv-row') && node.props?.style?.minHeight === '56px')
   assert.equal(providerRows.length, PROVIDER_STATE.providers.length, 'one ListRow per provider')
   for (const row of providerRows) {
     // Slot order is fixed by ListRow: leading, main, trailing.
@@ -245,7 +245,7 @@ test('#531 t6 依赖方/凭据：行同形（ListRow 的槽位与 44px 行高）
   await navigate(panel, '凭据保险库')
   const vaultHost = findNode(panel.tree(), (node) => node.props?.['data-host'] === 'credentials')
   assert.ok(vaultHost, 'the credentials host is missing')
-  const credentialRows = all(vaultHost, (node) => classesOf(node).includes('inv-row') && node.props?.style?.minHeight === '44px')
+  const credentialRows = all(vaultHost, (node) => classesOf(node).includes('inv-row') && node.props?.style?.minHeight === '56px')
   assert.equal(credentialRows.length, CREDENTIALS.entries.length, 'one ListRow per credential')
   for (const row of credentialRows) {
     assert.equal(row.children[0].type, 'svg', 'a credential row leads with its lock glyph')

@@ -287,6 +287,12 @@ window.__ModuleLoader__.load({
       // top padding were both "the gap after the title", and their sum (2 + 16)
       // made the first band 12px instead of the 16px rhythm.
       hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), flexShrink: 0 },
+      /**
+       * The hero ROW (issue 532, D5): the title block and the generated-at stamp
+       * on one baseline-aligned row. The shell places the stamp; a view only
+       * returns its text, so no view learns where it sits.
+       */
+      heroRow: { display: 'flex', alignItems: 'flex-end', gap: space(SPACE.lg), flexShrink: 0, minWidth: 0 },
       h1: { ...T.large },
       subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '64ch', lineHeight: 1.5, textWrap: 'pretty' },
       /**
@@ -307,22 +313,32 @@ window.__ModuleLoader__.load({
         display: 'flex',
         flexDirection: 'column',
         gap: '2px',
-        width: '204px',
+        // B 案 (issue 532): 200px track, 8px inner padding.
+        width: '200px',
         flexShrink: 0,
-        padding: '10px',
+        padding: space(SPACE.sm),
         boxSizing: 'border-box',
         overflowY: 'auto',
       },
-      railGroup: { ...T.captionStrong, color: C.secondary, padding: '14px 10px 4px' },
+      /**
+       * Group captions are dividers, not controls: 11px / 600 / .08em, with the
+       * first group pulled up to the rail's own padding and the second one
+       * separated from the list above it (issue 532, B 案).
+       */
+      railGroup: { fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em', color: C.secondary, padding: '12px 10px 4px' },
+      railGroupFirst: { fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em', color: C.secondary, padding: `${space(SPACE.xs)} 10px 4px` },
+      /** The one hairline between the two groups (概览 / 配置). */
+      railDivider: { height: '1px', margin: `${space(SPACE.sm)} 2px 0`, background: 'var(--inv-hairline)', flexShrink: 0 },
       railItem: {
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
         minHeight: '36px',
-        // 36px tall inside a 22px-cornered rail: at 12px the arc filled the whole
-        // left/right edge and read as a leaf, next to the rail's own 22px corner.
-        // 8px is the same arc-to-height ratio as a chip (12px on 32px), so the
-        // tabs and the rail now read as one family.
+        // The tab's corner is `--inv-radius-tab`, which is
+        // `var(--inv-radius-control)` = 12px (issue 532, B 案): a 36px row inside
+        // the 22px rail takes the control arc, so the rail reads as one pane of
+        // rows rather than a pane full of second panes. Geometry only here — the
+        // radius itself lives in that one token in the stylesheet, not inline.
         padding: '0 10px',
         border: 'none',
         fontSize: T.caption.fontSize,
@@ -351,7 +367,17 @@ window.__ModuleLoader__.load({
         minWidth: 0,
       },
       chipOn: { fontWeight: 600 },
-      stamp: { ...T.caption, color: C.secondary, marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' },
+      // The generated-at stamp: one line, never wraps, 12px, sits on the hero's
+      // bottom edge (paddingBottom 2 keeps it off the subtitle's baseline).
+      stamp: {
+        marginLeft: 'auto',
+        fontSize: '12px',
+        color: C.secondary,
+        paddingBottom: '2px',
+        whiteSpace: 'nowrap',
+        fontVariantNumeric: 'tabular-nums',
+        flexShrink: 0,
+      },
       searchWrap: {
         display: 'flex',
         alignItems: 'center',
@@ -379,11 +405,15 @@ window.__ModuleLoader__.load({
       },
       stats: {
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))',
+        // Four cells, four equal columns (issue 532): auto-fit let the card
+        // reflow to two columns at 820px and read as a different component.
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
         gap: 0,
         flexShrink: 0,
       },
-      statCell: { display: 'flex', flexDirection: 'column', gap: '2px', padding: `${space(SPACE.md)} ${space(SPACE.lg)}`, flexShrink: 0 },
+      statCell: { display: 'flex', flexDirection: 'column', gap: '2px', padding: '11px 16px 10px', minWidth: 0 },
+      /** 1px hairline between stat cells; the first cell never takes one. */
+      statCellDivider: { borderLeft: '1px solid var(--inv-hairline)' },
       statLabel: { ...T.caption, color: C.secondary },
       statValue: { ...T.stat },
       sectionHead: {
@@ -398,10 +428,10 @@ window.__ModuleLoader__.load({
         gap: '8px',
         width: '100%',
         padding: space(SPACE.md),
-        // The group separator. `.inv-section` no longer adds a second, wrapper
-        // margin on top of this one — that stacking (16 + 16) is what read as
-        // 32px between sections while the bar-to-pane gap was 8px.
-        marginTop: space(SPACE.lg),
+        // NO marginTop here (issue 532). The block rhythm has exactly one owner:
+        // the page column's own gap (S.page.gap = 16px). Every extra margin on a
+        // head band was a second definition of the same gap, and two flex
+        // margins never collapse — that is how sections measured 33px apart.
         // Two flex rules, both measured:
         //   minWidth 0 — the row may shrink below its children's summed
         //     min-content, so a long hint truncates instead of overflowing;
@@ -417,7 +447,6 @@ window.__ModuleLoader__.load({
         textAlign: 'left',
         cursor: 'pointer',
         userSelect: 'none',
-        flexShrink: 0,
       },
       sectionTitle: { ...T.captionStrong, color: C.text },
       sectionCount: { ...T.caption, color: C.secondary, fontVariantNumeric: 'tabular-nums' },
@@ -476,8 +505,11 @@ window.__ModuleLoader__.load({
         display: 'flex',
         alignItems: 'center',
         gap: space(SPACE.md),
-        minHeight: '44px',
-        padding: `10px ${space(SPACE.lg)}`,
+        // Row skeleton (issue 532): 56px, not 44. The frozen design gives a row
+        // two text lines plus its meta column room to breathe, and the whole
+        // panel's lists agree on that height.
+        minHeight: '56px',
+        padding: `9px ${space(SPACE.lg)}`,
         boxSizing: 'border-box',
         borderBottom: `1px solid ${C.hairline}`,
         flexShrink: 0,
@@ -756,7 +788,57 @@ window.__ModuleLoader__.load({
       flexShrink: 0,
       minWidth: 0,
     }
+    /**
+     * A no-gap stack: the children of ONE group (a head band and its pane), whose
+     * 8px separation is the pane's own --inv-section-gap. A plain `viewStack`
+     * around the same pair would add its 16px gap ON TOP of that margin and
+     * measure 24 (issue 532) — so the two levels are two tokens.
+     */
+    S.groupStack = { display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0 }
     S.cardBody = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), padding: space(SPACE.lg) }
+    /**
+     * The live-settings LINK GROUP (issue 532, D3).
+     *
+     * Three navigation rows, ONE card: before this each row was a full Section
+     * bar, so the overview stacked three look-alike bars that opened other
+     * pages — it read as three accordions that never opened. A group is a
+     * caption plus one card of rows, exactly like a section is a bar plus one
+     * card of rows; the rows are hairline-separated, the first has no top edge.
+     */
+    S.linkGroup = { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), flexShrink: 0, minWidth: 0 }
+    S.linkGroupCap = { fontSize: '12px', fontWeight: 600, letterSpacing: '.04em', color: C.secondary, paddingLeft: space(SPACE.xs) }
+    /** Geometry only: the surface is `.inv-card` + `.inv-glass`, like every card. */
+    S.linkList = { flexShrink: 0, overflow: 'hidden' }
+    S.linkRow = {
+      display: 'flex',
+      alignItems: 'center',
+      gap: space(SPACE.md),
+      height: '50px',
+      padding: `0 ${space(SPACE.lg)}`,
+      boxSizing: 'border-box',
+      border: 'none',
+      background: 'transparent',
+      color: 'inherit',
+      font: 'inherit',
+      textAlign: 'left',
+      cursor: 'pointer',
+      width: '100%',
+      minWidth: 0,
+    }
+    /** The hairline between two link rows; the first row never takes one. */
+    S.linkRowDivider = { borderTop: '1px solid var(--inv-hairline)' }
+    S.linkName = { fontSize: '14px', fontWeight: 600, flexShrink: 0 }
+    S.linkHint = {
+      ...T.caption,
+      fontSize: '12.5px',
+      color: C.secondary,
+      flex: '1 1 auto',
+      minWidth: 0,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      textAlign: 'right',
+    }
     S.formStack = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), minWidth: 0 }
     // Two or three fields side by side, as a grid: a row of fields reflows to one
     // column on a narrow panel without any field having to know its own width
@@ -777,23 +859,65 @@ window.__ModuleLoader__.load({
      * it, which is how "显示已隐藏" ended up on the sync page.
      *
      * Geometry, all from SPACE:
-     *   · the row owns the group separator (marginTop = SPACE.lg = 16px), so the
-     *     bar and its tools share one vertical origin and the whole head band is
-     *     exactly one step from the block above it — the same step as every card;
+     *   · the row owns NO separator (issue 532): the block rhythm belongs to the
+     *     page column's gap, so the bar and its tools share one vertical origin
+     *     without adding a margin the layout above already adds;
      *   · the bar shrinks (flex 1, minWidth 0) so a long hint truncates instead of
      *     pushing the section's tools off the card;
      *   · the tools never shrink and may wrap on a narrow column.
      */
-    S.sectionHeadRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), marginTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
-    /** The bar inside the row: S.sectionHead without its own separator, allowed to shrink. */
-    S.sectionBar = { ...S.sectionHead, marginTop: undefined, flex: '1 1 auto' }
+    S.sectionHeadRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexShrink: 0, minWidth: 0 }
+    /**
+     * The bar inside the row: 44px tall (one bar, one pane, one group), 18px
+     * arc, and allowed to shrink so the section's own tools keep their width.
+     * The height is the sample's, not a scale step: it is the control height of
+     * a full-width band, the same way a chip is 32 and a row is 56.
+     */
+    S.sectionBar = { ...S.sectionHead, height: '44px', padding: `0 ${space(SPACE.md)}`, flex: '1 1 auto' }
     S.sectionTools = { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: space(SPACE.sm), flexShrink: 0, flexWrap: 'wrap', minWidth: 0 }
     /**
-     * The slot a section's warning list occupies, between its head band and its
-     * pane. The padding is the group step (SPACE.lg) so the block sequence reads
-     * band → 16 → notice → 16 → pane, exactly like band → 16 → pane.
+     * The folded-state warning count (issue 532, D2): a section whose list is
+     * closed still says how many warnings it holds, without rendering them.
+     * Amber is spent here and on the strip inside the pane — nowhere else.
      */
-    S.sectionNotice = { display: 'flex', flexDirection: 'column', paddingTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
+    S.warnChip = {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '5px',
+      height: '24px',
+      padding: '0 9px 0 8px',
+      boxSizing: 'border-box',
+      borderRadius: 'var(--inv-radius-control)',
+      background: 'color-mix(in srgb, var(--inv-warning) 12%, transparent)',
+      border: '1px solid color-mix(in srgb, var(--inv-warning) 28%, transparent)',
+      color: 'var(--inv-warning)',
+      fontSize: '12px',
+      fontWeight: 600,
+      fontVariantNumeric: 'tabular-nums',
+      flexShrink: 0,
+    }
+    /**
+     * The warning strip that is now the FIRST ROW of a section's pane instead of
+     * a block floating between the bar and the list (issue 532, D2). It shares
+     * the pane's top corners (the card clips it) and draws the one amber rail.
+     */
+    S.noticeStrip = {
+      display: 'flex',
+      alignItems: 'flex-start',
+      gap: '10px',
+      padding: '11px 16px 10px 14px',
+      background: 'color-mix(in srgb, var(--inv-warning) 7%, transparent)',
+      boxShadow: 'inset 2px 0 0 var(--inv-warning)',
+      borderBottom: '1px solid color-mix(in srgb, var(--inv-warning) 22%, transparent)',
+      borderRadius: 0,
+      alignSelf: 'stretch',
+      flexShrink: 0,
+      minWidth: 0,
+    }
+    S.noticeStripTitle = { fontSize: '12px', fontWeight: 600, letterSpacing: '.02em', color: 'var(--inv-warning)' }
+    S.noticeStripList = { margin: '5px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '3px' }
+    S.noticeStripItem = { fontSize: '12.5px', lineHeight: 1.35, color: C.text, overflowWrap: 'anywhere' }
+    S.noticeStripMore = { marginTop: '5px', fontSize: '12px', color: 'var(--inv-warning)', alignSelf: 'flex-start' }
 
     /**
      * The one stylesheet. Inline styles cannot express :hover, :focus-visible,
@@ -882,6 +1006,10 @@ window.__ModuleLoader__.load({
   /* The same body, lifted and pressed: a hover or an active state changes the
      fill and the light — never the recipe. */
   --inv-body-bg-hover: rgba(255, 255, 255, 0.11);
+  /* The rail's selected tab (issue 532, B 案): 10% of the label colour, one
+     definition, plus a 2px accent rail. It is NOT --inv-body-bg-hover (11%):
+     the selected navigation row is a state of its own, not a lifted hover. */
+  --inv-rail-active-bg: rgba(255, 255, 255, 0.10);
   --inv-body-shadow-hover:
     inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.7),
     inset -1.5px 1.5px 1px -1px var(--inv-glass-rim),
@@ -903,6 +1031,11 @@ window.__ModuleLoader__.load({
      between blocks. It IS --inv-space-lg; the alias exists so the intent is
      readable in the rules below. */
   --inv-rhythm: var(--inv-space-lg);
+  /* The bar → pane gap (issue 532): deliberately NOT --inv-rhythm. A section is
+     ONE group — the band and its list are 8px apart, while two groups are 16px
+     apart. Giving the 8 the block token is exactly how the two gaps became the
+     same number and the bar floated away from its own list. */
+  --inv-section-gap: ${space(SPACE.sm)};
 
   /* ---- TWO radii, and that is the whole scale ----------------------------
      Fifth review pass: the controls carried seven different radii (9 / 10 / 12 /
@@ -918,12 +1051,10 @@ window.__ModuleLoader__.load({
      the real render, a 12px arc on this 45px-tall bar reads as a hairline next to
      a 22px card, so it shares the card's arc instead of inventing one. */
   --inv-radius-bar: ${RADIUS.bar}px;
-  /* Rail tabs: ONE radius with the rail they sit in. Measured at 1.25× on the
-     real render, an 8px tab inside a 22px rail produced two different arcs in one
-     30px-wide column — the user sees "the left panel is not unified". The tab and
-     the rail now share the container arc, so the rail reads as one pane with
-     rounded contents rather than a pane full of different corners. */
-  --inv-radius-tab: var(--inv-radius-container);
+  /* Rail tabs (issue 532, B 案): the CONTROL radius, not the rail's container
+     arc. Measured on the frozen sample, a 36px tab inside a 22px rail reads as a
+     row of the pane as long as its own arc is the small one — 12px. */
+  --inv-radius-tab: var(--inv-radius-control);
   /* A card that sits directly under a 12px control (a section header) takes the
      control radius: two different arcs stacked 4px apart read as a bug, not as
      hierarchy. */
@@ -1311,9 +1442,13 @@ window.__ModuleLoader__.load({
    The selected tab is that body, lifted — brighter fill, sharper catchlight —
    rather than a different material. */
 .inv-rail-active {
-  background: var(--inv-body-bg-hover);
+  /* The selected navigation row (issue 532, B 案): its own 10% fill plus a 2px
+     accent rail on the leading edge. The rail is the direction indicator — a
+     filled block alone made "selected" and "hovered" look identical. */
+  background: var(--inv-rail-active-bg);
   color: var(--inv-text);
   box-shadow:
+    inset 2px 0 0 var(--inv-focus),
     var(--inv-body-shadow-hover),
     inset 0 0 2px var(--inv-glass-inner),
     0 2px 8px -3px var(--inv-glass-outer);
@@ -1347,9 +1482,10 @@ window.__ModuleLoader__.load({
 }
 
 /* A section is ONE group: a head band and its pane. The wrapper adds NO spacing
-   of its own — S.sectionHeadRow carries the group separator (SPACE.lg = 16px),
-   and the pane sits one rhythm step under the band (--inv-rhythm, also 16px),
-   so "between blocks" and "inside a group" are the same number, defined once.
+   of its own, and the head row carries none either (issue 532): two groups are
+   16px apart because the page column's gap says so, and the pane sits 8px under
+   its own band because --inv-section-gap says so. One gap, one owner — the two
+   numbers are allowed to differ now that each has exactly one definition.
 
    History: the wrapper used to add --inv-rhythm *and* the bar carried an inline
    marginTop of 16px. The two do not collapse (a flex container's child margins
@@ -1361,9 +1497,9 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   flex-shrink: 0;
 }
-/* One rhythm step under the head band, the same step every block uses above it
-   (D3: 段头 → 面板 = 16px, 与其它卡片间距一致). */
-.inv-section-body { margin-block-start: var(--inv-rhythm); }
+/* The pane sits ONE control-gap under its band (8px), not one block-gap: the bar
+   and its list are one group (issue 532, D3). */
+.inv-section-body { margin-block-start: var(--inv-section-gap); }
 
 /* Section header ---------------------------------------------------------
    The complaint this pass started from: on the page it read as a "glass bar"
@@ -1531,6 +1667,37 @@ window.__ModuleLoader__.load({
         chevronRight: [h('path', { key: 'p', d: 'M9 5l7 7-7 7', ...stroke })],
         chevronDown: [h('path', { key: 'p', d: 'M5 9l7 7 7-7', ...stroke })],
         chevronUp: [h('path', { key: 'p', d: 'M5 15l7-7 7 7', ...stroke })],
+        // The rail's four new glyphs (issue 532, B 案): 24 viewBox, 1.8 stroke,
+        // round caps and joins, no fill — the same recipe as every other icon,
+        // copied from the frozen sample rather than pulled from a library.
+        grid: [
+          h('rect', { key: 'a', x: 4, y: 4, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+          h('rect', { key: 'b', x: 13.5, y: 4, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+          h('rect', { key: 'c', x: 4, y: 13.5, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+          h('rect', { key: 'd', x: 13.5, y: 13.5, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+        ],
+        folder: [
+          h('path', {
+            key: 'p',
+            d: 'M3.5 8a2 2 0 0 1 2-2h3.2l1.8 2h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8Z',
+            ...stroke,
+          }),
+        ],
+        globe: [
+          h('circle', { key: 'c', cx: 12, cy: 12, r: 8, ...stroke }),
+          h('path', { key: 'e', d: 'M4 12h16', ...stroke }),
+          // The meridian: two mirrored arcs, so the glyph reads as a sphere.
+          h('path', {
+            key: 'm',
+            d: 'M12 4a13 13 0 0 1 3.2 8A13 13 0 0 1 12 20a13 13 0 0 1-3.2-8A13 13 0 0 1 12 4Z',
+            ...stroke,
+          }),
+        ],
+        message: [
+          // A speech bubble: the tail is part of the same outline, so the 1.8
+          // stroke never doubles up at the join.
+          h('path', { key: 'p', d: 'M4.5 6.5h15v9.5h-8.2L7 19.5v-3.5H4.5z', ...stroke }),
+        ],
         refresh: [
           h('path', { key: 'a', d: 'M20 11a8 8 0 1 0-2.3 5.6', ...stroke }),
           h('path', { key: 'b', d: 'M20 4.5V11h-6.5', ...stroke }),
@@ -1584,68 +1751,136 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * A section: a head band and (for `variant: 'fold'`) its pane.
+     * A section: a head band and its pane.
      *
      *   tools    the section's OWN controls — chips that filter exactly this list
      *            (D1: 显示官方条目 lives in the packages section, 显示已隐藏 in the
      *            skills section). They are rendered next to the bar, so they exist
      *            whether the body is open or folded: a filter you cannot reach
      *            while the list is collapsed is a filter that does not exist.
-     *   variant  'fold' (default) a collapsible group; 'link' the same band as a
-     *            navigation row (the overview's three live-settings entries, D3),
-     *            so the panel no longer has a third, hand-built header shape.
+     *   notice   the section's warning block, rendered as the pane's FIRST ROW
+     *            (issue 532, D2). A warning is about the list under it, so it
+     *            shares that list's card instead of floating between the bar and
+     *            the list and splitting the group in two.
+     *   warnCount the number of warnings, for the folded state only: a closed
+     *            section cannot show its notice, so the bar says `⚠ N` instead.
+     *            The primitive takes a NUMBER — it does not know what a warning
+     *            is, the view folds the host's warning list into that count.
+     *
+     * There is no `variant`: the three live-settings entries used to borrow this
+     * band as `variant: 'link'`, which made three navigation rows look like three
+     * accordions that never opened. They are a LinkGroup now (one card of rows),
+     * so a Section is always the same thing: a band and a list.
      */
-    function Section({ t, title, hint, count, open, onToggle, showCount = true, tools, notice, variant = 'fold', children }) {
+    function Section({ t, title, hint, count, open, onToggle, showCount = true, tools, notice, warnCount = 0, children }) {
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
       // Nulls are dropped so a view can declare "this tool only when it applies"
       // without leaving an empty tools row behind.
       const items = (tools === undefined || tools === null ? [] : Array.isArray(tools) ? tools : [tools]).filter(
         (item) => item !== null && item !== undefined && item !== false,
       )
-      const isLink = variant === 'link'
+      const warn = typeof warnCount === 'number' && warnCount > 0 ? warnCount : 0
       const bar = h(
         'button',
         {
           type: 'button',
-          // The bar itself carries no separator: S.sectionHeadRow does (see
-          // 10-styles.js), so the bar and its tools share one vertical origin.
+          // The bar carries no separator and neither does its row (issue 532):
+          // the page column's gap owns the block rhythm, so the bar and its
+          // tools share one vertical origin without a second 16px definition.
           style: S.sectionBar,
           // H-05: a control is named by what it is, not by the explanatory
           // sentence beside it (that sentence repeated the target view's own
           // description, so a screen reader read it twice).
           'aria-label': title,
-          'aria-expanded': isLink ? undefined : open ? 'true' : 'false',
+          'aria-expanded': open ? 'true' : 'false',
           // `inv-btn` would give it the small-button fill; the full-width bar
           // carries its own glass in `.inv-section-head`.
           className: 'inv-section-head',
           onClick: onToggle,
         },
-        isLink ? null : h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
+        h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
         h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
         showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
         hint ? h('span', { style: S.sectionHint, title: hint, 'aria-hidden': 'true' }, hint) : null,
-        // A link row's chevron points at the page it opens, and sits last so the
-        // hint keeps the right edge it has in a fold bar.
-        isLink ? h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }) : null,
+        // The folded-state warning count. A closed list must still be able to
+        // say "there are problems in here" — otherwise the notice it cannot
+        // render is information the user only gets by opening the section.
+        warn > 0 && open !== true
+          ? h(
+              'span',
+              {
+                className: 'inv-warn-chip',
+                style: S.warnChip,
+                'data-warn-count': String(warn),
+                title: `${t('warnings')} ${warn}`,
+              },
+              h(Icon, { name: 'alert', size: 12 }),
+              String(warn),
+            )
+          : null,
       )
       return h(
         'div',
-        // `inv-section` owns the vertical rhythm: one 16px step above the head
-        // band, one between the band and its body pane.
+        // `inv-section` owns NO vertical rhythm (issue 532): two groups are
+        // separated by the page column's gap, and the pane is 8px under its bar
+        // through --inv-section-gap, so this wrapper adds nothing.
         // `flexShrink: 0` inline: the content column's children must never shrink
         // (the "expanded everything, cannot scroll" regression, issue #33).
         { className: 'inv-section', style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
         h('div', { style: S.sectionHeadRow }, bar, items.length === 0 ? null : h('div', { style: S.sectionTools }, ...items)),
-        // The section's status block sits on the HEAD band, not inside the pane:
-        // a warning about this section must not disappear because the list
-        // happens to be folded (D4 — a skill reference can be missing while the
-        // skills section is closed). One rhythm step above, the same 16px the
-        // pane uses, so the band, the notice and the pane are one column.
-        notice === undefined || notice === null ? null : h('div', { style: S.sectionNotice }, notice),
         // `inv-panel`: this pane is pinned to the section header's own radius.
-        // It is a card, but it sits directly under a 12px header, so a 22px
-        // corner on both ends read as a different arc from the bar above it.
-        open === true && isLink !== true ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
+        // It is a card, but it sits directly under an 18px bar, so the pane
+        // takes the bar's arc (--inv-radius-panel).
+        //
+        // The notice is the pane's FIRST CHILD: same card, same clip, its own
+        // amber rail and hairline close the top rows off from the data below.
+        open === true
+          ? h(
+              'div',
+              { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' },
+              notice === undefined || notice === null ? null : notice,
+              ...body,
+            )
+          : null,
+      )
+    }
+    /**
+     * A group of navigation rows (issue 532, D3): a caption and ONE card of
+     * rows, hairline-separated. The overview's three live-settings entries are
+     * a navigation group, not three accordions, so they wear a card of rows
+     * instead of three Section bands.
+     *
+     * rows: [{ key, view, label, hint, onSelect }] — `view` is the destination
+     * id, carried as `data-view` so a test can address a row without matching
+     * translated text.
+     */
+    function LinkGroup({ title, rows }) {
+      const list = (rows ?? []).filter((row) => row !== null && row !== undefined)
+      if (list.length === 0) return null
+      return h(
+        'div',
+        { style: S.linkGroup },
+        title ? h('div', { style: S.linkGroupCap }, title) : null,
+        h(
+          'div',
+          { className: 'inv-card inv-glass', 'data-live-links': 'overview', style: S.linkList },
+          ...list.map((row, index) =>
+            h(
+              'button',
+              {
+                key: row.key ?? row.view,
+                type: 'button',
+                'data-view': row.view,
+                'aria-label': row.label,
+                style: { ...S.linkRow, ...(index === 0 ? null : S.linkRowDivider) },
+                onClick: row.onSelect,
+              },
+              h('span', { style: S.linkName }, row.label),
+              h('span', { style: S.linkHint, title: row.hint, 'aria-hidden': 'true' }, row.hint),
+              h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
+            ),
+          ),
+        ),
       )
     }
     /**
@@ -1855,6 +2090,10 @@ window.__ModuleLoader__.load({
      *  · `itemIcon` puts a glyph in front of EVERY entry (one line = icon + text);
      *  · `variant: 'toast'` is the floating bar (role alert), otherwise it is an
      *    inline notice (role status);
+     *  · `variant: 'strip'` is the IN-LIST shape (issue 532): a flush row at the
+     *    top of a section's pane — amber 7% fill, one 2px rail on the left, one
+     *    hairline under it. Same data and same fold as any other Notice; it is
+     *    shaped for the card it lives in, not a second notice block.
      *  · `dismiss` is `{ label, onClick }`; without it there is no close button.
      *
      * Same material and same padding as every other block (S.notice /
@@ -1867,6 +2106,7 @@ window.__ModuleLoader__.load({
       const shown = overflowing && expanded !== true ? list.slice(0, limit) : list
       const hiddenCount = list.length - shown.length
       const isToast = variant === 'toast'
+      const isStrip = variant === 'strip'
       const isDanger = tone === 'danger'
       const toneColor = tone === 'danger' ? C.danger : tone === 'warning' ? C.warning : tone === 'success' ? C.success : C.secondary
       return h(
@@ -1878,23 +2118,27 @@ window.__ModuleLoader__.load({
           role: role !== undefined ? role : isDanger ? 'alert' : 'status',
           'data-tone': tone,
           'data-variant': variant,
-          style: isToast ? { ...S.toast, ...(dismiss ? {} : { alignItems: 'flex-start' }) } : { ...S.notice, alignSelf: 'stretch' },
+          style: isToast
+            ? { ...S.toast, ...(dismiss ? {} : { alignItems: 'flex-start' }) }
+            : isStrip
+              ? { ...S.noticeStrip }
+              : { ...S.notice, alignSelf: 'stretch' },
         },
-        icon ? h(Icon, { name: iconName, size: 18, style: { color: toneColor, marginTop: '1px' } }) : null,
+        icon ? h(Icon, { name: iconName, size: isStrip ? 15 : 18, style: { color: toneColor, marginTop: '1px' } }) : null,
         h(
           'div',
           { style: S.noticeBody },
-          title ? h('strong', { style: itemIcon ? S.noticeTitleIndented : S.noticeTitle }, title) : null,
-          text ? h('span', { style: S.noticeItem }, text) : null,
+          title ? h('strong', { style: isStrip ? S.noticeStripTitle : itemIcon ? S.noticeTitleIndented : S.noticeTitle }, title) : null,
+          text ? h('span', { style: isStrip ? S.noticeStripItem : S.noticeItem }, text) : null,
           shown.length === 0
             ? children ?? null
             : h(
                 'ul',
-                { style: S.noticeList },
+                { style: isStrip ? S.noticeStripList : S.noticeList },
                 ...shown.map((item, index) =>
                   h(
                     'li',
-                    { key: `n-${index}`, style: itemIcon ? S.noticeRow : S.noticeItem },
+                    { key: `n-${index}`, style: itemIcon ? S.noticeRow : isStrip ? S.noticeStripItem : S.noticeItem },
                     itemIcon ? h(Icon, { name: iconName, size: 14, style: { color: toneColor, marginTop: '1px' } }) : null,
                     itemIcon ? h('span', { style: S.noticeText }, String(item)) : String(item),
                   ),
@@ -1906,7 +2150,7 @@ window.__ModuleLoader__.load({
                 {
                   type: 'button',
                   className: 'inv-btn inv-link',
-                  style: S.linkBtn,
+                  style: isStrip ? { ...S.linkBtn, ...S.noticeStripMore } : S.linkBtn,
                   'aria-expanded': expanded ? 'true' : 'false',
                   onClick: () => setExpanded((prev) => !prev),
                 },
@@ -1935,15 +2179,33 @@ window.__ModuleLoader__.load({
     /**
      * Warnings — the host's warning list as one Notice (D4), or nothing.
      *
-     * `limit: 8` folds the rest behind "还有 N 条" instead of silently dropping
-     * them (the old block stopped at eight and said nothing), and `itemIcon`
-     * gives every entry its own glyph so one long message reads as icon + text
-     * and wraps at any width. The material, the radius and the type ramp are the
-     * Notice's own: this is a call site, not a second implementation.
+     * `limit` folds the rest behind "还有 N 条" instead of silently dropping them
+     * (the old block stopped at eight and said nothing). The in-section shape is
+     * `strip`: issue 532 moves the warning block into the list's own card and
+     * keeps three entries plus the count, because a section's warning is a
+     * footnote to its list — the page-level block keeps the roomier ten.
+     *
+     * The material, the radius and the type ramp are the Notice's own: this is a
+     * call site, not a second implementation.
      */
-    function Warnings({ t, warnings, limit = 8 }) {
+    function Warnings({ t, warnings, limit = 8, strip = false }) {
       const items = (warnings ?? []).map((warning) => warning?.message ?? warning?.code).filter(Boolean)
       if (items.length === 0) return null
+      if (strip === true) {
+        // The strip's caption carries the TOTAL (`注意事项 · 6 条`), so a folded
+        // list still tells the reader how many warnings the section holds; the
+        // "还有 N 条" control continues to count only what is folded away.
+        return h(Notice, {
+          t,
+          tone: 'warning',
+          variant: 'strip',
+          title: t('warningsCount').replace('{count}', String(items.length)),
+          icon: true,
+          iconName: 'alert',
+          items,
+          limit,
+        })
+      }
       return h(Notice, { t, tone: 'warning', title: t('warnings'), icon: false, itemIcon: true, items, limit })
     }
 
@@ -2340,13 +2602,20 @@ window.__ModuleLoader__.load({
     }
     // ---- shell: the navigation rail ------------------------------------------
     /**
-     * Left navigation rail (issue #91): the six views in two labelled groups.
-     * `groups` is `[{ title, items: [{ key, label, count? }] }]` in render
+     * Left navigation rail (issue #91, reshaped in #532): the six views in two
+     * labelled groups, one hairline between them.
+     *
+     * `groups` is `[{ title, items: [{ key, label, count?, icon? }] }]` in render
      * order, `title`/`label` already translated; `active` is the current view
      * key and `onSelect(key)` routes it. Pure shell — the keys are the panel's
      * existing view ids, so no routing state lives here. Each item button
      * carries `aria-label: item.label` (name without the count) so callers and
      * tests can target rows by view name, independent of the count text.
+     *
+     * `icon` is DATA (issue 532, §2.4): the shell passes a glyph name per item
+     * and this file renders it — there is no key→icon table here, so a new view
+     * is one more line in the shell's data and this file does not change. With
+     * no icon the row starts at its label; nothing reserves an empty column.
      */
     function NavRail({ label, groups, active, onSelect }) {
       const items = groups.flatMap((group) =>
@@ -2362,10 +2631,23 @@ window.__ModuleLoader__.load({
         'nav',
         { style: S.rail, className: 'inv-glass inv-glass-rail', 'aria-label': label },
         items.map((item) => {
-          const head =
-            item.groupTitle === lastGroup
-              ? null
-              : h('div', { key: `g-${item.groupTitle}`, className: 'inv-rail-group', style: S.railGroup }, item.groupTitle)
+          const startsGroup = item.groupTitle !== lastGroup
+          const firstGroup = lastGroup === null
+          // A group starts with one hairline (never above the first group) and
+          // its caption. The divider is the only separator: it sits between the
+          // last row of the group above and the caption of the one below.
+          const head = startsGroup
+            ? [
+                firstGroup
+                  ? null
+                  : h('div', { key: `sep-${item.groupTitle}`, className: 'inv-rail-divider', style: S.railDivider }),
+                h(
+                  'div',
+                  { key: `g-${item.groupTitle}`, className: 'inv-rail-group', style: firstGroup ? S.railGroupFirst : S.railGroup },
+                  item.groupTitle,
+                ),
+              ]
+            : null
           lastGroup = item.groupTitle
           return [
             head,
@@ -2380,6 +2662,7 @@ window.__ModuleLoader__.load({
                 'aria-current': item.active ? 'page' : 'false',
                 onClick: item.onSelect,
               },
+              item.icon ? h(Icon, { name: item.icon, size: 16 }) : null,
               h('span', { style: S.railItemLabel }, item.label),
               typeof item.count === 'number'
                 ? h('span', { style: S.railItemCount }, String(item.count))
@@ -2644,17 +2927,19 @@ window.__ModuleLoader__.load({
             {
               title: t('navGroupOverview'),
               items: [
-                { key: 'global', label: t('wsOverview'), count: rails?.overview },
-                { key: 'workspaces', label: t('wsWorkspaces'), count: rails?.workspaces },
+                // The glyph each view wears (issue 532, §2.4): data, not a
+                // mapping inside NavRail — a new view is one more line here.
+                { key: 'global', label: t('wsOverview'), count: rails?.overview, icon: 'grid' },
+                { key: 'workspaces', label: t('wsWorkspaces'), count: rails?.workspaces, icon: 'folder' },
               ],
             },
             {
               title: t('navGroupConfig'),
               items: [
-                { key: 'sync', label: t('syncView') },
-                { key: 'providers', label: t('providerSection') },
-                { key: 'prompt', label: t('promptSection') },
-                { key: 'credentials', label: t('credentialSection') },
+                { key: 'sync', label: t('syncView'), icon: 'refresh' },
+                { key: 'providers', label: t('providerSection'), icon: 'globe' },
+                { key: 'prompt', label: t('promptSection'), icon: 'message' },
+                { key: 'credentials', label: t('credentialSection'), icon: 'lock' },
               ],
             },
           ],
@@ -2930,8 +3215,19 @@ window.__ModuleLoader__.load({
           : null,
       ]
 
+      // The hero ROW (issue 532, D5): the view hands over `{ title, subtitle,
+      // stamp }` and the shell decides where the stamp goes — a view never
+      // positions page chrome. A view that declares no stamp (every view but the
+      // overview) renders exactly the column it rendered before.
       const pageChildren = [
-        h('div', { key: 'hero', style: S.hero }, h('h3', { style: S.h1 }, head.title), head.subtitle),
+        h(
+          'div',
+          { key: 'hero', style: S.heroRow },
+          h('div', { style: { ...S.hero, flex: '1 1 auto' } }, h('h3', { style: S.h1 }, head.title), head.subtitle),
+          typeof head.stamp === 'string' && head.stamp.length > 0
+            ? h('span', { key: 'stamp', style: S.stamp, 'data-stamp': 'generated' }, head.stamp)
+            : null,
+        ),
         // Toolbar returns the toolbar's nodes (a fragment, no hooks): spreading
         // it keeps the page column flat, so every block keeps its own flex rules.
         ...Toolbar({ model: toolbarModel }),
@@ -2951,7 +3247,10 @@ window.__ModuleLoader__.load({
     //
     // A view is ONE module in client/30-views/ that declares three things:
     //
-    //   header(ctx)  -> { title, subtitle }               the hero band
+    //   header(ctx)  -> { title, subtitle, stamp? }       the hero band; `stamp`
+    //                                                     is optional text the
+    //                                                     shell places at the row's
+    //                                                     right edge (issue 532)
     //   toolbar(ctx) -> { actions, search?, stats? }      the toolbar model
     //   render(ctx)  -> node[]                            the body blocks
     //
@@ -3049,12 +3348,18 @@ window.__ModuleLoader__.load({
     const globalView = defineView({
       id: 'global',
 
-      /** Hero band: the panel title and its one-line description. */
+      /**
+       * Hero band: the panel title, its one-line description and the generated-at
+       * stamp. The stamp is DATA here (issue 532, D5) — the shell places it at
+       * the hero row's right edge, so this view does not position page chrome.
+       */
       header(ctx) {
         const { t, ui } = ctx
+        const stamp = snapshotChrome(ctx).find((action) => action.kind === 'stamp')
         return {
           title: t('title'),
           subtitle: h('p', { style: ui.S.subtitle }, t('subtitle')),
+          stamp: stamp === undefined ? '' : stamp.label,
         }
       },
 
@@ -3069,7 +3374,9 @@ window.__ModuleLoader__.load({
         // each and rebuild the object four times per render.
         const totals = snapshotTotals(ctx.data)
         return {
-          actions: snapshotChrome(ctx),
+          // Only the icon actions: the generated-at stamp moved into the hero row
+          // (issue 532), so the controls row no longer carries a stamp at all.
+          actions: snapshotChrome(ctx).filter((action) => action.kind !== 'stamp'),
           search: {
             value: state.query,
             placeholder: t('search'),
@@ -3084,10 +3391,12 @@ window.__ModuleLoader__.load({
               [t('mcp'), totals.mcp],
               [t('skills'), totals.skills],
               [t('wsWorkspaces'), Array.isArray(ctx.data?.workspaces) ? ctx.data.workspaces.length : 0],
-            ].map(([label, value]) =>
+            ].map(([label, value], index) =>
               h(
                 'div',
-                { key: String(label), style: S.statCell },
+                // Four equal cells with one hairline between them (issue 532):
+                // the first cell never takes a left edge.
+                { key: String(label), style: { ...S.statCell, ...(index === 0 ? null : S.statCellDivider) } },
                 h('span', { style: S.statValue }, String(value)),
                 h('span', { style: S.statLabel }, label),
               ),
@@ -3127,10 +3436,14 @@ window.__ModuleLoader__.load({
         // One notice per owner, built only when it has entries: a component that
         // resolves to null would leave an empty element (and its padding) in the
         // page column, which is not the same thing as "there is nothing to say".
+        // In-section notices are the STRIP shape (issue 532, D2): the pane's own
+        // first row, three entries plus a count, no separate block.
         const noticeFor = (section) => {
           const list = warningsFor(warnings, section)
-          return list.length === 0 ? null : h(Warnings, { t, warnings: list })
+          return list.length === 0 ? null : h(Warnings, { t, warnings: list, limit: 3, strip: true })
         }
+        /** The folded-state count the section bar shows instead of its notice. */
+        const warnCountFor = (section) => warningsFor(warnings, section).length
         const pageWarnings = warningsElsewhere(warnings)
         // Capability bits: a false means the host cannot persist that kind at
         // all, so the whole section renders its switches disabled.
@@ -3156,11 +3469,16 @@ window.__ModuleLoader__.load({
         // its parent chain plus its key: rendering it under a Section here and
         // under a wrapper div on the dedicated view made two instances, and
         // navigating between them remounted and discarded local state.
-        const liveSections = [
-          h(Section, { key: 'link-providers', t, variant: 'link', showCount: false, title: t('providerSection'), hint: t('providerHint'), onToggle: () => state.setView('providers') }),
-          h(Section, { key: 'link-credentials', t, variant: 'link', showCount: false, title: t('credentialSection'), hint: t('credentialToolHint'), onToggle: () => state.setView('credentials') }),
-          h(Section, { key: 'link-prompt', t, variant: 'link', showCount: false, title: t('promptSection'), hint: t('promptDescription'), onToggle: () => state.setView('prompt') }),
-        ]
+        // Three destinations, ONE card of rows (issue 532, D3): they navigate,
+        // they do not fold, so they are a LinkGroup and not three section bars.
+        const liveLinks = h(LinkGroup, {
+          title: t('liveSettings'),
+          rows: [
+            { key: 'providers', view: 'providers', label: t('providerSection'), hint: t('providerHint'), onSelect: () => state.setView('providers') },
+            { key: 'credentials', view: 'credentials', label: t('credentialSection'), hint: t('credentialToolHint'), onSelect: () => state.setView('credentials') },
+            { key: 'prompt', view: 'prompt', label: t('promptSection'), hint: t('promptDescription'), onSelect: () => state.setView('prompt') },
+          ],
+        })
 
         // The two section-scoped filters (see the header comment).
         const officialChip = h(Chip, {
@@ -3417,6 +3735,7 @@ window.__ModuleLoader__.load({
               onToggle: () => state.toggle('packages'),
               tools: [officialChip],
               notice: noticeFor('packages'),
+              warnCount: warnCountFor('packages'),
             },
             [
               packages.length === 0
@@ -3440,6 +3759,7 @@ window.__ModuleLoader__.load({
               open: state.open.mcp,
               onToggle: () => state.toggle('mcp'),
               notice: noticeFor('mcp'),
+              warnCount: warnCountFor('mcp'),
             },
             [
               mcp.length === 0 ? h(EmptyState, { key: 'mcp-empty', t, reason: q.length > 0 ? 'search' : 'none', none: 'noMcp' }) : mcpRows,
@@ -3464,6 +3784,7 @@ window.__ModuleLoader__.load({
                 hiddenChip,
               ],
               notice: noticeFor('skills'),
+              warnCount: warnCountFor('skills'),
             },
             [
               skills.length === 0
@@ -3481,7 +3802,7 @@ window.__ModuleLoader__.load({
         // Anything the host reported that no section on this page owns stays on
         // the page — it is still a status line, not a section's business.
         const pageNotice = pageWarnings.length === 0 ? null : h(Warnings, { key: 'page-warnings', t, warnings: pageWarnings })
-        return [pageNotice, ...liveSections, ...sections].filter((block) => block !== null && block !== undefined)
+        return [pageNotice, liveLinks, ...sections].filter((block) => block !== null && block !== undefined)
       },
     })
     // ---- view: workspaces (list + per-workspace detail) ----------------------
@@ -3547,7 +3868,14 @@ window.__ModuleLoader__.load({
       // The registry's own warnings belong to the page that renders the registry
       // (D4: a warning sits with the list it is about).
       const registryWarnings = warningsFor(data?.warnings, 'workspaces')
-      const column = (...blocks) => h('div', { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } }, ...blocks.filter((block) => block !== null && block !== undefined))
+      // The block rhythm comes from S.viewStack (gap = one SPACE.lg step), not
+      // from a margin on the head band: since issue 532 the section head row
+      // carries no separator, so the column owns its own gap like every other
+      // block stack in the panel.
+      const column = (...blocks) => h('div', { style: S.viewStack }, ...blocks.filter((block) => block !== null && block !== undefined))
+      // The head band and its pane are ONE group: the pane's own
+      // --inv-section-gap is the whole gap, so the wrapper adds no second one.
+      const group = (...blocks) => h('div', { style: S.groupStack }, ...blocks.filter((block) => block !== null && block !== undefined))
       const pageNotice = registryWarnings.length === 0 ? null : h(Warnings, { t, warnings: registryWarnings })
       if (data?.workspaceRegistryAvailable === false) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsUnavailable'))]))
       if (all.length === 0) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsNoWorkspaces'))]))
@@ -3579,7 +3907,7 @@ window.__ModuleLoader__.load({
           trailing: h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
         })
       })
-      return column(pageNotice, head(workspaces.length), pane(rows))
+      return column(pageNotice, group(head(workspaces.length), pane(rows)))
     }
 
     /**
@@ -3878,7 +4206,10 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
+        // Two Sections, one block rhythm: the page column's block gap is not
+        // available inside this view, so the local stack declares it once
+        // (S.viewStack), exactly like the page column does (issue 532).
+        { style: S.viewStack },
         h(
           Section,
           {
@@ -6028,6 +6359,9 @@ window.__ModuleLoader__.load({
       skills: '技能',
       skillsHint: '磁盘扫描（含被屏蔽的桩）+ 运行时注册',
       warnings: '注意事项',
+      // The in-section strip's caption: the TOTAL, not the folded remainder
+      // (issue 532 F1). `warningsMore` below still counts what is left over.
+      warningsCount: '注意事项 · {count} 条',
       // Notice (D4): the fold above the eighth entry says how many are left.
       warningsMore: '还有 {count} 条',
       warningsCollapse: '收起',
@@ -6216,6 +6550,7 @@ window.__ModuleLoader__.load({
       syncErrorTitle: '同步出错',
       syncFetchError: '上次拉取失败',
       // Live sections: web-search providers and the injected prompt text.
+      liveSettings: '实时设置',
       providerHint: '余额按各家接口返回的单位显示，接口没有余额字段时给出中性提示。',
       providerPriorityHint: '顺序即调用优先级：排在最上面的提供方最先被调用，额度耗尽或报错时自动切到下一家。',
       providerSection: 'Web 搜索提供方',
@@ -6357,6 +6692,7 @@ window.__ModuleLoader__.load({
       skills: 'Skills',
       skillsHint: 'Disk scan (including shadowed stubs) plus runtime registrations',
       warnings: 'Notes',
+      warningsCount: 'Notes · {count}',
       warningsMore: '{count} more',
       warningsCollapse: 'Show less',
       orphan: 'missing',
@@ -6539,6 +6875,7 @@ window.__ModuleLoader__.load({
       syncFetchError: 'Last pull failed',
       syncErrorTitle: 'Sync error',
       // Live sections: web-search providers and the injected prompt text.
+      liveSettings: 'Live settings',
       providerHint: 'Balances use the unit each provider API reports; APIs without a balance field get a neutral hint.',
       providerPriorityHint: 'Order is call priority: the top provider is called first, and exhausted quota or errors fail over to the next one.',
       providerSection: 'Web search providers',
@@ -6746,6 +7083,10 @@ window.__ModuleLoader__.load({
       apply,
       // Named so the browser-half tests can mount one live section on its own
       // without re-expanding the whole panel and remounting it.
+      // `__navRail` is the rail itself (issue 532): the "no icon, no empty
+      // column" contract can only be rendered directly, because every production
+      // group carries an icon.
+      __navRail: NavRail,
       __webSearchProviders: WebSearchProviders,
       __promptInjector: PromptInjector,
       __credentialVault: CredentialVault,

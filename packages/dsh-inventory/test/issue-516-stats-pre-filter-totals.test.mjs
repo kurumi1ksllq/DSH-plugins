@@ -41,7 +41,8 @@ function statValue(tree, label) {
   let cell = null
   eachNode(tree, (node) => {
     const style = node.props?.style
-    if (!style || style.padding !== '12px 16px') return
+    // #532: statistic cells carry the card's own vertical padding (11 / 10).
+    if (!style || style.padding !== '11px 16px 10px') return
     if ((node.children ?? []).some((child) => child.type === 'span' && textOf(child) === label)) cell = node
   })
   if (!cell) return null

@@ -28,12 +28,18 @@
     const globalView = defineView({
       id: 'global',
 
-      /** Hero band: the panel title and its one-line description. */
+      /**
+       * Hero band: the panel title, its one-line description and the generated-at
+       * stamp. The stamp is DATA here (issue 532, D5) — the shell places it at
+       * the hero row's right edge, so this view does not position page chrome.
+       */
       header(ctx) {
         const { t, ui } = ctx
+        const stamp = snapshotChrome(ctx).find((action) => action.kind === 'stamp')
         return {
           title: t('title'),
           subtitle: h('p', { style: ui.S.subtitle }, t('subtitle')),
+          stamp: stamp === undefined ? '' : stamp.label,
         }
       },
 
@@ -48,7 +54,9 @@
         // each and rebuild the object four times per render.
         const totals = snapshotTotals(ctx.data)
         return {
-          actions: snapshotChrome(ctx),
+          // Only the icon actions: the generated-at stamp moved into the hero row
+          // (issue 532), so the controls row no longer carries a stamp at all.
+          actions: snapshotChrome(ctx).filter((action) => action.kind !== 'stamp'),
           search: {
             value: state.query,
             placeholder: t('search'),
@@ -63,10 +71,12 @@
               [t('mcp'), totals.mcp],
               [t('skills'), totals.skills],
               [t('wsWorkspaces'), Array.isArray(ctx.data?.workspaces) ? ctx.data.workspaces.length : 0],
-            ].map(([label, value]) =>
+            ].map(([label, value], index) =>
               h(
                 'div',
-                { key: String(label), style: S.statCell },
+                // Four equal cells with one hairline between them (issue 532):
+                // the first cell never takes a left edge.
+                { key: String(label), style: { ...S.statCell, ...(index === 0 ? null : S.statCellDivider) } },
                 h('span', { style: S.statValue }, String(value)),
                 h('span', { style: S.statLabel }, label),
               ),
@@ -106,10 +116,14 @@
         // One notice per owner, built only when it has entries: a component that
         // resolves to null would leave an empty element (and its padding) in the
         // page column, which is not the same thing as "there is nothing to say".
+        // In-section notices are the STRIP shape (issue 532, D2): the pane's own
+        // first row, three entries plus a count, no separate block.
         const noticeFor = (section) => {
           const list = warningsFor(warnings, section)
-          return list.length === 0 ? null : h(Warnings, { t, warnings: list })
+          return list.length === 0 ? null : h(Warnings, { t, warnings: list, limit: 3, strip: true })
         }
+        /** The folded-state count the section bar shows instead of its notice. */
+        const warnCountFor = (section) => warningsFor(warnings, section).length
         const pageWarnings = warningsElsewhere(warnings)
         // Capability bits: a false means the host cannot persist that kind at
         // all, so the whole section renders its switches disabled.
@@ -135,11 +149,16 @@
         // its parent chain plus its key: rendering it under a Section here and
         // under a wrapper div on the dedicated view made two instances, and
         // navigating between them remounted and discarded local state.
-        const liveSections = [
-          h(Section, { key: 'link-providers', t, variant: 'link', showCount: false, title: t('providerSection'), hint: t('providerHint'), onToggle: () => state.setView('providers') }),
-          h(Section, { key: 'link-credentials', t, variant: 'link', showCount: false, title: t('credentialSection'), hint: t('credentialToolHint'), onToggle: () => state.setView('credentials') }),
-          h(Section, { key: 'link-prompt', t, variant: 'link', showCount: false, title: t('promptSection'), hint: t('promptDescription'), onToggle: () => state.setView('prompt') }),
-        ]
+        // Three destinations, ONE card of rows (issue 532, D3): they navigate,
+        // they do not fold, so they are a LinkGroup and not three section bars.
+        const liveLinks = h(LinkGroup, {
+          title: t('liveSettings'),
+          rows: [
+            { key: 'providers', view: 'providers', label: t('providerSection'), hint: t('providerHint'), onSelect: () => state.setView('providers') },
+            { key: 'credentials', view: 'credentials', label: t('credentialSection'), hint: t('credentialToolHint'), onSelect: () => state.setView('credentials') },
+            { key: 'prompt', view: 'prompt', label: t('promptSection'), hint: t('promptDescription'), onSelect: () => state.setView('prompt') },
+          ],
+        })
 
         // The two section-scoped filters (see the header comment).
         const officialChip = h(Chip, {
@@ -396,6 +415,7 @@
               onToggle: () => state.toggle('packages'),
               tools: [officialChip],
               notice: noticeFor('packages'),
+              warnCount: warnCountFor('packages'),
             },
             [
               packages.length === 0
@@ -419,6 +439,7 @@
               open: state.open.mcp,
               onToggle: () => state.toggle('mcp'),
               notice: noticeFor('mcp'),
+              warnCount: warnCountFor('mcp'),
             },
             [
               mcp.length === 0 ? h(EmptyState, { key: 'mcp-empty', t, reason: q.length > 0 ? 'search' : 'none', none: 'noMcp' }) : mcpRows,
@@ -443,6 +464,7 @@
                 hiddenChip,
               ],
               notice: noticeFor('skills'),
+              warnCount: warnCountFor('skills'),
             },
             [
               skills.length === 0
@@ -460,6 +482,6 @@
         // Anything the host reported that no section on this page owns stays on
         // the page — it is still a status line, not a section's business.
         const pageNotice = pageWarnings.length === 0 ? null : h(Warnings, { key: 'page-warnings', t, warnings: pageWarnings })
-        return [pageNotice, ...liveSections, ...sections].filter((block) => block !== null && block !== undefined)
+        return [pageNotice, liveLinks, ...sections].filter((block) => block !== null && block !== undefined)
       },
     })

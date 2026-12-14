@@ -20,6 +20,37 @@
         chevronRight: [h('path', { key: 'p', d: 'M9 5l7 7-7 7', ...stroke })],
         chevronDown: [h('path', { key: 'p', d: 'M5 9l7 7 7-7', ...stroke })],
         chevronUp: [h('path', { key: 'p', d: 'M5 15l7-7 7 7', ...stroke })],
+        // The rail's four new glyphs (issue 532, B 案): 24 viewBox, 1.8 stroke,
+        // round caps and joins, no fill — the same recipe as every other icon,
+        // copied from the frozen sample rather than pulled from a library.
+        grid: [
+          h('rect', { key: 'a', x: 4, y: 4, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+          h('rect', { key: 'b', x: 13.5, y: 4, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+          h('rect', { key: 'c', x: 4, y: 13.5, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+          h('rect', { key: 'd', x: 13.5, y: 13.5, width: 6.5, height: 6.5, rx: 1.6, ...stroke }),
+        ],
+        folder: [
+          h('path', {
+            key: 'p',
+            d: 'M3.5 8a2 2 0 0 1 2-2h3.2l1.8 2h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8Z',
+            ...stroke,
+          }),
+        ],
+        globe: [
+          h('circle', { key: 'c', cx: 12, cy: 12, r: 8, ...stroke }),
+          h('path', { key: 'e', d: 'M4 12h16', ...stroke }),
+          // The meridian: two mirrored arcs, so the glyph reads as a sphere.
+          h('path', {
+            key: 'm',
+            d: 'M12 4a13 13 0 0 1 3.2 8A13 13 0 0 1 12 20a13 13 0 0 1-3.2-8A13 13 0 0 1 12 4Z',
+            ...stroke,
+          }),
+        ],
+        message: [
+          // A speech bubble: the tail is part of the same outline, so the 1.8
+          // stroke never doubles up at the join.
+          h('path', { key: 'p', d: 'M4.5 6.5h15v9.5h-8.2L7 19.5v-3.5H4.5z', ...stroke }),
+        ],
         refresh: [
           h('path', { key: 'a', d: 'M20 11a8 8 0 1 0-2.3 5.6', ...stroke }),
           h('path', { key: 'b', d: 'M20 4.5V11h-6.5', ...stroke }),
@@ -73,68 +104,136 @@
     }
 
     /**
-     * A section: a head band and (for `variant: 'fold'`) its pane.
+     * A section: a head band and its pane.
      *
      *   tools    the section's OWN controls — chips that filter exactly this list
      *            (D1: 显示官方条目 lives in the packages section, 显示已隐藏 in the
      *            skills section). They are rendered next to the bar, so they exist
      *            whether the body is open or folded: a filter you cannot reach
      *            while the list is collapsed is a filter that does not exist.
-     *   variant  'fold' (default) a collapsible group; 'link' the same band as a
-     *            navigation row (the overview's three live-settings entries, D3),
-     *            so the panel no longer has a third, hand-built header shape.
+     *   notice   the section's warning block, rendered as the pane's FIRST ROW
+     *            (issue 532, D2). A warning is about the list under it, so it
+     *            shares that list's card instead of floating between the bar and
+     *            the list and splitting the group in two.
+     *   warnCount the number of warnings, for the folded state only: a closed
+     *            section cannot show its notice, so the bar says `⚠ N` instead.
+     *            The primitive takes a NUMBER — it does not know what a warning
+     *            is, the view folds the host's warning list into that count.
+     *
+     * There is no `variant`: the three live-settings entries used to borrow this
+     * band as `variant: 'link'`, which made three navigation rows look like three
+     * accordions that never opened. They are a LinkGroup now (one card of rows),
+     * so a Section is always the same thing: a band and a list.
      */
-    function Section({ t, title, hint, count, open, onToggle, showCount = true, tools, notice, variant = 'fold', children }) {
+    function Section({ t, title, hint, count, open, onToggle, showCount = true, tools, notice, warnCount = 0, children }) {
       const body = children === undefined || children === null ? [] : Array.isArray(children) ? children : [children]
       // Nulls are dropped so a view can declare "this tool only when it applies"
       // without leaving an empty tools row behind.
       const items = (tools === undefined || tools === null ? [] : Array.isArray(tools) ? tools : [tools]).filter(
         (item) => item !== null && item !== undefined && item !== false,
       )
-      const isLink = variant === 'link'
+      const warn = typeof warnCount === 'number' && warnCount > 0 ? warnCount : 0
       const bar = h(
         'button',
         {
           type: 'button',
-          // The bar itself carries no separator: S.sectionHeadRow does (see
-          // 10-styles.js), so the bar and its tools share one vertical origin.
+          // The bar carries no separator and neither does its row (issue 532):
+          // the page column's gap owns the block rhythm, so the bar and its
+          // tools share one vertical origin without a second 16px definition.
           style: S.sectionBar,
           // H-05: a control is named by what it is, not by the explanatory
           // sentence beside it (that sentence repeated the target view's own
           // description, so a screen reader read it twice).
           'aria-label': title,
-          'aria-expanded': isLink ? undefined : open ? 'true' : 'false',
+          'aria-expanded': open ? 'true' : 'false',
           // `inv-btn` would give it the small-button fill; the full-width bar
           // carries its own glass in `.inv-section-head`.
           className: 'inv-section-head',
           onClick: onToggle,
         },
-        isLink ? null : h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
+        h('span', { className: 'inv-chev', style: { ...S.chev, transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' } }, h(Icon, { name: 'chevronDown', size: 16 })),
         h('span', { style: { ...S.sectionTitle, flexShrink: 0 } }, title),
         showCount === false ? null : h('span', { style: { ...S.sectionCount, flexShrink: 0 } }, `${count} ${t('wsItemCount')}`),
         hint ? h('span', { style: S.sectionHint, title: hint, 'aria-hidden': 'true' }, hint) : null,
-        // A link row's chevron points at the page it opens, and sits last so the
-        // hint keeps the right edge it has in a fold bar.
-        isLink ? h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }) : null,
+        // The folded-state warning count. A closed list must still be able to
+        // say "there are problems in here" — otherwise the notice it cannot
+        // render is information the user only gets by opening the section.
+        warn > 0 && open !== true
+          ? h(
+              'span',
+              {
+                className: 'inv-warn-chip',
+                style: S.warnChip,
+                'data-warn-count': String(warn),
+                title: `${t('warnings')} ${warn}`,
+              },
+              h(Icon, { name: 'alert', size: 12 }),
+              String(warn),
+            )
+          : null,
       )
       return h(
         'div',
-        // `inv-section` owns the vertical rhythm: one 16px step above the head
-        // band, one between the band and its body pane.
+        // `inv-section` owns NO vertical rhythm (issue 532): two groups are
+        // separated by the page column's gap, and the pane is 8px under its bar
+        // through --inv-section-gap, so this wrapper adds nothing.
         // `flexShrink: 0` inline: the content column's children must never shrink
         // (the "expanded everything, cannot scroll" regression, issue #33).
         { className: 'inv-section', style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
         h('div', { style: S.sectionHeadRow }, bar, items.length === 0 ? null : h('div', { style: S.sectionTools }, ...items)),
-        // The section's status block sits on the HEAD band, not inside the pane:
-        // a warning about this section must not disappear because the list
-        // happens to be folded (D4 — a skill reference can be missing while the
-        // skills section is closed). One rhythm step above, the same 16px the
-        // pane uses, so the band, the notice and the pane are one column.
-        notice === undefined || notice === null ? null : h('div', { style: S.sectionNotice }, notice),
         // `inv-panel`: this pane is pinned to the section header's own radius.
-        // It is a card, but it sits directly under a 12px header, so a 22px
-        // corner on both ends read as a different arc from the bar above it.
-        open === true && isLink !== true ? h('div', { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' }, ...body) : null,
+        // It is a card, but it sits directly under an 18px bar, so the pane
+        // takes the bar's arc (--inv-radius-panel).
+        //
+        // The notice is the pane's FIRST CHILD: same card, same clip, its own
+        // amber rail and hairline close the top rows off from the data below.
+        open === true
+          ? h(
+              'div',
+              { style: S.card, className: 'inv-section-body inv-card inv-glass inv-panel' },
+              notice === undefined || notice === null ? null : notice,
+              ...body,
+            )
+          : null,
+      )
+    }
+    /**
+     * A group of navigation rows (issue 532, D3): a caption and ONE card of
+     * rows, hairline-separated. The overview's three live-settings entries are
+     * a navigation group, not three accordions, so they wear a card of rows
+     * instead of three Section bands.
+     *
+     * rows: [{ key, view, label, hint, onSelect }] — `view` is the destination
+     * id, carried as `data-view` so a test can address a row without matching
+     * translated text.
+     */
+    function LinkGroup({ title, rows }) {
+      const list = (rows ?? []).filter((row) => row !== null && row !== undefined)
+      if (list.length === 0) return null
+      return h(
+        'div',
+        { style: S.linkGroup },
+        title ? h('div', { style: S.linkGroupCap }, title) : null,
+        h(
+          'div',
+          { className: 'inv-card inv-glass', 'data-live-links': 'overview', style: S.linkList },
+          ...list.map((row, index) =>
+            h(
+              'button',
+              {
+                key: row.key ?? row.view,
+                type: 'button',
+                'data-view': row.view,
+                'aria-label': row.label,
+                style: { ...S.linkRow, ...(index === 0 ? null : S.linkRowDivider) },
+                onClick: row.onSelect,
+              },
+              h('span', { style: S.linkName }, row.label),
+              h('span', { style: S.linkHint, title: row.hint, 'aria-hidden': 'true' }, row.hint),
+              h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
+            ),
+          ),
+        ),
       )
     }
     /**
@@ -344,6 +443,10 @@
      *  · `itemIcon` puts a glyph in front of EVERY entry (one line = icon + text);
      *  · `variant: 'toast'` is the floating bar (role alert), otherwise it is an
      *    inline notice (role status);
+     *  · `variant: 'strip'` is the IN-LIST shape (issue 532): a flush row at the
+     *    top of a section's pane — amber 7% fill, one 2px rail on the left, one
+     *    hairline under it. Same data and same fold as any other Notice; it is
+     *    shaped for the card it lives in, not a second notice block.
      *  · `dismiss` is `{ label, onClick }`; without it there is no close button.
      *
      * Same material and same padding as every other block (S.notice /
@@ -356,6 +459,7 @@
       const shown = overflowing && expanded !== true ? list.slice(0, limit) : list
       const hiddenCount = list.length - shown.length
       const isToast = variant === 'toast'
+      const isStrip = variant === 'strip'
       const isDanger = tone === 'danger'
       const toneColor = tone === 'danger' ? C.danger : tone === 'warning' ? C.warning : tone === 'success' ? C.success : C.secondary
       return h(
@@ -367,23 +471,27 @@
           role: role !== undefined ? role : isDanger ? 'alert' : 'status',
           'data-tone': tone,
           'data-variant': variant,
-          style: isToast ? { ...S.toast, ...(dismiss ? {} : { alignItems: 'flex-start' }) } : { ...S.notice, alignSelf: 'stretch' },
+          style: isToast
+            ? { ...S.toast, ...(dismiss ? {} : { alignItems: 'flex-start' }) }
+            : isStrip
+              ? { ...S.noticeStrip }
+              : { ...S.notice, alignSelf: 'stretch' },
         },
-        icon ? h(Icon, { name: iconName, size: 18, style: { color: toneColor, marginTop: '1px' } }) : null,
+        icon ? h(Icon, { name: iconName, size: isStrip ? 15 : 18, style: { color: toneColor, marginTop: '1px' } }) : null,
         h(
           'div',
           { style: S.noticeBody },
-          title ? h('strong', { style: itemIcon ? S.noticeTitleIndented : S.noticeTitle }, title) : null,
-          text ? h('span', { style: S.noticeItem }, text) : null,
+          title ? h('strong', { style: isStrip ? S.noticeStripTitle : itemIcon ? S.noticeTitleIndented : S.noticeTitle }, title) : null,
+          text ? h('span', { style: isStrip ? S.noticeStripItem : S.noticeItem }, text) : null,
           shown.length === 0
             ? children ?? null
             : h(
                 'ul',
-                { style: S.noticeList },
+                { style: isStrip ? S.noticeStripList : S.noticeList },
                 ...shown.map((item, index) =>
                   h(
                     'li',
-                    { key: `n-${index}`, style: itemIcon ? S.noticeRow : S.noticeItem },
+                    { key: `n-${index}`, style: itemIcon ? S.noticeRow : isStrip ? S.noticeStripItem : S.noticeItem },
                     itemIcon ? h(Icon, { name: iconName, size: 14, style: { color: toneColor, marginTop: '1px' } }) : null,
                     itemIcon ? h('span', { style: S.noticeText }, String(item)) : String(item),
                   ),
@@ -395,7 +503,7 @@
                 {
                   type: 'button',
                   className: 'inv-btn inv-link',
-                  style: S.linkBtn,
+                  style: isStrip ? { ...S.linkBtn, ...S.noticeStripMore } : S.linkBtn,
                   'aria-expanded': expanded ? 'true' : 'false',
                   onClick: () => setExpanded((prev) => !prev),
                 },
@@ -424,15 +532,33 @@
     /**
      * Warnings — the host's warning list as one Notice (D4), or nothing.
      *
-     * `limit: 8` folds the rest behind "还有 N 条" instead of silently dropping
-     * them (the old block stopped at eight and said nothing), and `itemIcon`
-     * gives every entry its own glyph so one long message reads as icon + text
-     * and wraps at any width. The material, the radius and the type ramp are the
-     * Notice's own: this is a call site, not a second implementation.
+     * `limit` folds the rest behind "还有 N 条" instead of silently dropping them
+     * (the old block stopped at eight and said nothing). The in-section shape is
+     * `strip`: issue 532 moves the warning block into the list's own card and
+     * keeps three entries plus the count, because a section's warning is a
+     * footnote to its list — the page-level block keeps the roomier ten.
+     *
+     * The material, the radius and the type ramp are the Notice's own: this is a
+     * call site, not a second implementation.
      */
-    function Warnings({ t, warnings, limit = 8 }) {
+    function Warnings({ t, warnings, limit = 8, strip = false }) {
       const items = (warnings ?? []).map((warning) => warning?.message ?? warning?.code).filter(Boolean)
       if (items.length === 0) return null
+      if (strip === true) {
+        // The strip's caption carries the TOTAL (`注意事项 · 6 条`), so a folded
+        // list still tells the reader how many warnings the section holds; the
+        // "还有 N 条" control continues to count only what is folded away.
+        return h(Notice, {
+          t,
+          tone: 'warning',
+          variant: 'strip',
+          title: t('warningsCount').replace('{count}', String(items.length)),
+          icon: true,
+          iconName: 'alert',
+          items,
+          limit,
+        })
+      }
       return h(Notice, { t, tone: 'warning', title: t('warnings'), icon: false, itemIcon: true, items, limit })
     }
 

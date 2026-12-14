@@ -479,7 +479,7 @@ async function bootPanel(snapshot, { version = 'nav-case', post, get } = {}) {
 /** The row whose own name span is exactly `name`. */
 function rowOf(node, name) {
   return findNode(node, (candidate) => {
-    if (candidate.props?.style?.minHeight !== '44px') return false
+    if (candidate.props?.style?.minHeight !== '56px') return false
     return findNode(candidate, (child) => child.type === 'span' && textOf(child) === name) !== null
   })
 }
@@ -1384,7 +1384,8 @@ test('the overview statistics match the three sections', async () => {
       return
     }
     const nowShown = shown && visible(node)
-    if (nowShown && node.props?.style?.padding === '12px 16px') cells.push(textOf(node))
+    // #532: statistic cells carry the card's own vertical padding (11 / 10).
+    if (nowShown && node.props?.style?.padding === '11px 16px 10px') cells.push(textOf(node))
     walk(node.children, nowShown)
   }
   walk(current, true)
@@ -2265,9 +2266,13 @@ test('nav rail renders two groups with counts and highlights the current view', 
   assert.ok(overview, 'overview rail item missing')
   // Exact counts, so a wrong number turns the test red: this fixture shows
   // 3 packages + 1 MCP + 2 skills = 6, and the base snapshot has no workspaces.
-  assert.equal(textOf(overview), '总览 6', 'overview count must read packages+mcp+skills')
+  // #532: a rail row now starts with a 16px icon whose empty <path> elements add
+  // whitespace to this file's naive textOf (arrays join with a space), so the
+  // label+count are compared with whitespace normalised.
+  const railText = (node) => textOf(node).replace(/\s+/g, ' ').trim()
+  assert.equal(railText(overview), '总览 6', 'overview count must read packages+mcp+skills')
   assert.equal(overview.props['aria-current'], 'page', 'overview must be the highlighted default')
-  assert.equal(textOf(railItem('工作区')), '工作区 0', 'workspaces item must carry its zero count')
+  assert.equal(railText(railItem('工作区')), '工作区 0', 'workspaces item must carry its zero count')
   assert.equal(railItem('工作区').props['aria-current'], 'false', 'workspaces must not be highlighted while overview is active')
   // The four config items carry no count and are not highlighted either.
   for (const label of ['同步', 'Web 搜索提供方', '提示词注入', '凭据保险库']) {
@@ -2311,7 +2316,7 @@ test('nav rail switches views and keeps the workspace highlight through the deta
   // Exact count: this fixture declares two workspaces.
   let ws = railItems(current).find((node) => node.props?.['aria-label'] === '工作区')
   assert.equal(ws.props['aria-current'], 'page', 'workspaces must be highlighted on the list')
-  assert.equal(textOf(ws), '工作区 2', 'workspaces item must carry the workspace count')
+  assert.equal(textOf(ws).replace(/\s+/g, ' ').trim(), '工作区 2', 'workspaces item must carry the workspace count')
 
   // Opening a detail page keeps the highlight on 工作区.
   findNode(current, (node) => node.props?.role === 'button' && textOf(node).includes('Demo Workspace')).props.onClick()

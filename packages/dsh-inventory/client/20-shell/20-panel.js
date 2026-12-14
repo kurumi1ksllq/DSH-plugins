@@ -253,17 +253,19 @@
             {
               title: t('navGroupOverview'),
               items: [
-                { key: 'global', label: t('wsOverview'), count: rails?.overview },
-                { key: 'workspaces', label: t('wsWorkspaces'), count: rails?.workspaces },
+                // The glyph each view wears (issue 532, §2.4): data, not a
+                // mapping inside NavRail — a new view is one more line here.
+                { key: 'global', label: t('wsOverview'), count: rails?.overview, icon: 'grid' },
+                { key: 'workspaces', label: t('wsWorkspaces'), count: rails?.workspaces, icon: 'folder' },
               ],
             },
             {
               title: t('navGroupConfig'),
               items: [
-                { key: 'sync', label: t('syncView') },
-                { key: 'providers', label: t('providerSection') },
-                { key: 'prompt', label: t('promptSection') },
-                { key: 'credentials', label: t('credentialSection') },
+                { key: 'sync', label: t('syncView'), icon: 'refresh' },
+                { key: 'providers', label: t('providerSection'), icon: 'globe' },
+                { key: 'prompt', label: t('promptSection'), icon: 'message' },
+                { key: 'credentials', label: t('credentialSection'), icon: 'lock' },
               ],
             },
           ],
@@ -539,8 +541,19 @@
           : null,
       ]
 
+      // The hero ROW (issue 532, D5): the view hands over `{ title, subtitle,
+      // stamp }` and the shell decides where the stamp goes — a view never
+      // positions page chrome. A view that declares no stamp (every view but the
+      // overview) renders exactly the column it rendered before.
       const pageChildren = [
-        h('div', { key: 'hero', style: S.hero }, h('h3', { style: S.h1 }, head.title), head.subtitle),
+        h(
+          'div',
+          { key: 'hero', style: S.heroRow },
+          h('div', { style: { ...S.hero, flex: '1 1 auto' } }, h('h3', { style: S.h1 }, head.title), head.subtitle),
+          typeof head.stamp === 'string' && head.stamp.length > 0
+            ? h('span', { key: 'stamp', style: S.stamp, 'data-stamp': 'generated' }, head.stamp)
+            : null,
+        ),
         // Toolbar returns the toolbar's nodes (a fragment, no hooks): spreading
         // it keeps the page column flat, so every block keeps its own flex rules.
         ...Toolbar({ model: toolbarModel }),
