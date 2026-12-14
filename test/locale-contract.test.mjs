@@ -56,7 +56,7 @@ function dictKeys(text) {
 
 // Decl strings per bundle: how its two dicts are declared in source.
 const BUNDLES = [
-  { pkg: 'dsh-inventory', path: 'packages/dsh-inventory/client/10-header.js', zh: 'const zh = {', en: 'const en = {' },
+  { pkg: 'dsh-inventory', path: 'packages/dsh-inventory/client/90-locale/10-locale.js', zh: 'const zh = {', en: 'const en = {' },
   { pkg: 'dev-flow', path: 'packages/dev-flow/client.js', zh: 'const zh = {', en: 'const en = {' },
   { pkg: 'dsh-websearch-failover', path: 'packages/dsh-websearch-failover/client.js', zh: 'const zh = {', en: 'const en = {' },
   { pkg: 'dsh-credential-vault', path: 'packages/dsh-credential-vault/client.js', zh: 'const zh = {', en: 'const en = {' },

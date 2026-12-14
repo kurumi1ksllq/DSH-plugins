@@ -19,36 +19,30 @@
  *   `GET|POST /inventory/plugin-update*` — move this plugin's own checkout.
  *
  * This file is the wiring only: constants, one prompt section, and the route
- * table. The behaviour lives in `lib/`:
- *   snapshot-service  — the snapshot and its cache
- *   skill-roots       — which roots are scanned, and which are machine-wide
- *   host-env          — profile/patch paths and writability
- *   mcp-declaration   — installed MCP servers and skills, as declarations
- *   global-toggle     — the global capability switches
- *   workspace-assign  — per-workspace assignment and link repair
- *   vault-routes      — the vault moves
- *   sync-routes       — the sync lane
- *   plugin-update-routes — the update lane
- *   http-routes       — the shared method/origin/body/error mechanics
+ * table. The behaviour lives in `lib/domains/`, one entry per domain — this file
+ * imports nothing else from a domain, and neither does a domain from another:
+ *   snapshot  — the aggregate read (and its cache, in `shared/`)
+ *   skills    — skill roots, the skill asset graph, the per-skill switch
+ *   mcp       — installed declarations, the patch layer, the global switches
+ *   workspace — registered workspaces and where their `.dsh/` is
+ *   vault     — registered-but-inactive skills
+ *   sync      — publish / apply the plugin manifest
+ *   update    — move this plugin's own checkout
+ *   commands  — the two write routes that span several domains
+ * plus the shared infrastructure every domain sits on: `http-routes`,
+ * `http-guard`, `atomic-write`, `redact`, `dsh-home`, `host-env`, `spawn.mjs`,
+ * and `shared/` for the one piece of cross-domain mutable state (the snapshot
+ * cache). See `lib/domains/commands.js` for why the write routes are their own
+ * entry.
  */
 
 import { isForbiddenOrigin } from './lib/http-guard.js'
 import { HttpError, methodNotAllowed, methodOf, queryOf, registerRoutes } from './lib/http-routes.js'
-import { getSnapshot } from './lib/snapshot-service.js'
-import { assignForWorkspace } from './lib/workspace-assign.js'
-import { changeVault } from './lib/vault-routes.js'
-import { toggleGlobal } from './lib/global-toggle.js'
-import {
-  handlePluginUpdate,
-  handlePluginUpdateApply,
-} from './lib/plugin-update-routes.js'
-import {
-  handleSync,
-  handleSyncApply,
-  handleSyncConfig,
-  handleSyncPreview,
-  SYNC_STATUS_TTL_MS,
-} from './lib/sync-routes.js'
+import { getSnapshot } from './lib/domains/snapshot.js'
+import { toggleGlobal } from './lib/domains/mcp.js'
+import { assignForWorkspace, changeVault } from './lib/domains/commands.js'
+import { handleSync, handleSyncApply, handleSyncConfig, handleSyncPreview, SYNC_STATUS_TTL_MS } from './lib/domains/sync.js'
+import { handlePluginUpdate, handlePluginUpdateApply } from './lib/domains/update.js'
 
 export const name = 'dsh-inventory'
 
@@ -174,5 +168,4 @@ export function apply(ctx) {
 
 /** Re-exported for callers that used to reach into the module for these. */
 export { methodNotAllowed }
-
 

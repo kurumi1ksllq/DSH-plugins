@@ -110,7 +110,7 @@ Routes: `GET /inventory/plugin-update` (state + per-bundle versions) and
 | **凭据保险库** | `GET/POST /credential-vault/api/*`（`dsh-credential-vault` 的 host 半区） | 掩码列表 + 详情；新增/编辑（留空密钥即保留原值）含**服务**与**别名**字段、名称下方实时显示**规范化 slug**、`kind` 可选「数据库」；删除、主密钥轮换、使用日志；**导出/导入**（0.5.0：口令加密 `.dsvault` 信封跨设备同步，按 id 去重）。**任何路由都不回传明文**，面板只显示 `preview`；别名是 AI 唯一不可写的元数据 |
 | **提示词注入** | `GET/POST /prompt-inject/state`（本包的 `prompt-inject` host 半区；原 `@local/dsh-prompt-inject`，0.10.0 并入） | 编辑注入到所有 Agent 系统提示词的文本；空文本本地拦截不发请求，保存后新的模型请求即生效 |
 | 插件包 | profile `package.json`（dependencies + `dsh.profile.bundles`） | 标出未安装（orphan）、已加载、声明来源 |
-| MCP 服务器 | `@deepseek-ai/dsh-mcp-client` 行 + 运行时工具前缀 | 每台的连接状态、工具数、脱敏后的 command/url；全局开关在这一行 |
+| MCP 服务器 | `@deepseek-ai/dsh-mcp-client` 或 `@deepseek-ai/dsh-mcp-manager/server` 行 + 运行时工具前缀 | 每台的连接状态、工具数、脱敏后的 command/url；全局开关在这一行。两类行形状一致，来源是 `source=profile-patch`；`dsh-mcp-manager` 用 `servers:` 字典声明（每键一台、无独立 loader 行）的形态目前仍不采集 |
 | 技能 | 磁盘根目录扫描 + `ctx.skills.list()` | 只列磁盘上的技能：含 `disable-model-invocation` 的屏蔽桩、来源 rank；插件在运行时注册的（没有目录、没有 SKILL.md）**不列也不计数**；全局开关在这一行 |
 | **工作区 → 列表** | `ctx.workspaceRegistry.list()` | 一卡一个工作区：title、path、已声明的 MCP 数、**技能「已开启/总数」**——和详情页同一个集合（已装技能 ∪ 该工作区自己的项目根，去掉运行时注册与当前隐藏的）；整卡可点进详情 |
 | **工作区 → 详情** | 该工作区的 `.dsh/mcp.json` + 项目 skill 根 + 全局 MCP / 技能清单 | MCP 与技能各一行一条；**只给"由本工作区决定"的行开关**，全局已可用的行折叠成「全局已可用」并锁住（语义见下节）；标题的「N 项」和 hint 永远同一集合 |
@@ -331,9 +331,21 @@ POST /inventory/vault
 
 ```bash
 node --test test/*.test.mjs     # 单元测试（离线，不依赖 DSH）
+node scripts/build-inventory-client.mjs          # 把 client/ 分片拼成 client.js（构建产物）
+node scripts/build-inventory-client.mjs --check  # 校验 client.js 与分片一致（CI 用）
 node scripts/preview.mjs        # 用 profile 配置 + 真实 skill 目录跑一遍静态汇总
 node scripts/smoke.mjs --snapshot=<snapshot.json>   # 用抓到的真实快照跑 host 集成冒烟
+node scripts/ui-harness.mjs --view 总览 --out .tmp/shots/global.png   # headless 渲染真实 client.js
 ```
+
+**`client.js` 是构建产物，不要手改**：只改 `client/` 下的分片，然后在仓库根跑构建脚本；
+`--check` 会比对产物与分片，不一致即退出非零。`scripts/ui-harness.mjs` 用真实 `client.js` +
+一份路由形状的 snapshot fixture 在 headless Chromium 里渲染面板并截图，`--view` 按 rail 的
+`aria-label` 匹配（`总览` / `工作区` / …，不是英文键名），`--mount plugin-update` 可单独渲染
+Plugins 页上的更新槽（它不在 rail 里）。
+
+`smoke.mjs` 的 `--snapshot` 只认等号形式；它要的是**路由形状**的完整快照（`rows` / `mcp` /
+`packages` 对象数组），不是 `preview.mjs` 打印的摘要。
 
 `npm test` 覆盖（`test/*.test.mjs`，离线，不依赖 DSH）：多帧 zstd 会话解码、frontmatter（含 CRLF / BOM / symlink）、技能扫描与去重、四层边匹配、会话实证窗口、快照组装、包安装判定、工具归属推断、tool-search 折叠判定、客户端侧栏入口 + 主面板注册与三态渲染、**总览三块**（插件包 / MCP / 技能，统计卡与分区同名同数）、**分配写入面**（`lib/assign.js` 的 MCP 声明与技能链接，断言写完之后门控 `planMount` 与技能扫描真的能看见；路由的 405/400/404、缓存作废、未登记工作区拒绝、**全局根技能拒写**）、**全局开关**（frontmatter 与 patch 写入、pluginManager 路径、兜底往返）、**技能仓库**（`lib/vault.js` 的移进/移出/重名/单文件；路由的 in/out/in-all、bundled 跳过、移动后快照翻转、仓库技能可分配）、客户端仓库 UI（无开关的仓库行、收进/移回/全部收进三个按钮的 POST body、仅注册徽标），以及**工作区详情行语义**（全局已挂载的 MCP 锁定并标「重复挂载」、全局技能锁定「全局可用 / 全局已禁用」并折进「全局已可用」、只有仓库技能给开关、头部「已开启 N/M · 全局 K」）。
 
@@ -446,11 +458,132 @@ node scripts/smoke.mjs --snapshot=<snapshot.json>   # 用抓到的真实快照�
 
 ## 面板布局约定（改 UI 前先读）
 
-根节点是**唯一滚动容器**（`height: 100%` + `overflowY: auto`）。由此有三条硬约定：
+### 结构：平底 + 玻璃控件（0.16.0 起，0.17.0 分层）
 
-1. 根节点的**每个直接子节点**都必须 `flexShrink: 0`（header / toolbar / chips / warn / errorBox / section）。列向 flex 默认把子元素压扁：分区一被压缩，`overflow: hidden` 会把展开的行裁掉，而且根节点 `scrollHeight` 永远等于 `clientHeight`——滚动条不出现，展开多了就再也看不到下面的内容。
-2. 行内统一 `alignItems: center`，不要用 `baseline`。徽章盒（16px 行高 + 边框 = 18px）比文字行高，基线对齐会让徽章看起来比同一行的文字高一截。
-3. 空字段不要渲染占位元素。`h('span', null, '')` 宽高都是 0，但仍然吃掉一个 `gap`，行与行之间的间距就歪了。
+```
+.inv-page          平色底（DSH 暗色 ramp，无网格 / 无渐变 / 无光斑）
+    .inv-nav         玻璃工具栏（.inv-glass.inv-glass-nav）
+    .inv-frame       布局行（只管 flex，不携带材质；0.16.x 叫 .inv-body，与控件材质类撞名）
+        .inv-rail      玻璃导航栏（.inv-glass.inv-glass-rail）
+        .inv-scroll    唯一滚动容器 → 内容列
+            .inv-glass.inv-card  … 玻璃卡片
+```
 
-回归测试在 `test/client.test.mjs`（`panel rows stay whole and aligned once a lot is expanded`）：断言根节点子元素不收缩、全树无 `baseline`、无版本号的包行不产出空 span。
+**源码分层（0.17.0 起）**：`client/` 按层分目录，`client.js` 仍由
+`node scripts/build-inventory-client.mjs` 拼出——
 
+| 目录 | 内容 |
+|---|---|
+| `00-runtime` | 运行时桥（React、宿主别名、`h`、状态原语） |
+| `10-design` | `00-tokens`（唯一的间距/圆角/颜色刻度）、`10-styles`（`S` 布局 + `STYLES` 表面）、`20-primitives`（Icon / Badge / Section / Switch / Card / Chip / Toolbar / SearchField / EmptyState / Notice / Warnings / ListRow / Field / Input / TextArea / Select / Hint / ValueRow / Button）、`30-model`（视图数据模型） |
+| `20-shell` | 导轨、面板外壳、视图契约（每个视图声明自己的 toolbar 动作与内容） |
+| `30-views` | 七个视图分片，一视图一文件 |
+| `90-locale` | zh/en 字典（键必须一一对应） |
+| `99-boot` | 挂载入口 |
+
+**改 UI 只动 `10-design` 的令牌与 primitive**：视图里不该再出现自造的 label / 输入框 / 提示块。
+0.17.0 把五个配置视图里私造的 `toast` / `notice` / `warn` / `errorBox` 全删了，
+状态一律用 `Notice({tone})`（读失败 `danger`、写失败 `alert`、能力锁定 `warn`、提示 `info`）；
+列表行一律 `ListRow`（44px，`leading → main → meta → trailing` 四槽）；
+表单一律 `Field > Input/TextArea/Select + Hint`。
+
+背景**只有一层平色**，所有观感都在控件上：玻璃 = 6% 白填充 + 六层阴影（两对斜对角
+硬/软 rim、内阴影、两段外投影）+ `::before` 内圈（`blur(8px)`）+ `::after` 45° 高光
+（`blur(3px)`）。配方照 `kurumi1ksllq/desktop-stack` 的 `docs/GLASS.md` 重写，
+代码自写；**不用 `backdrop-filter`**——平底上没有东西可折，它只会多一层合成。
+
+**控件也是玻璃**：胶囊（`.inv-chip`）、导航标签（`.inv-rail-item`）、搜索框
+（`.inv-search-wrap`）、图标按钮（`.inv-ctrl`）、状态胶囊（`Badge`）各有自己的
+玻璃材质——半透明白底 + 亮边 + 内阴影 + 短投影，是小一号的同一套配方（32px 的胶囊套
+六层阴影会变成药丸，所以只留 2~4 层）。选中态（`.inv-chip-on`）与主按钮
+（`.inv-primary`）例外，它们用品牌蓝填充 + 亮边 + 光晕。
+
+**只有一套 body**：所有控件的材质来自同一条配方
+（`--inv-body-bg` + `--inv-body-shadow`：1.5px 对角主高光、反向弱高光、内圈暗边、
+短投影），胶囊 / 图标按钮 / 搜索框 / 导航标签 / 分区头（`.inv-section-head`）/
+折叠头 / 错误条 / 提示条 / 表单字段共用它，hover 与 active 只是同一条 body 的
+提亮与下压（`--inv-body-*-hover` / `-active`）。**改材质只改这几条令牌**，不要在
+单个控件上另写 `box-shadow`——那正是上一轮「分区头和别的控件不像」的根因。
+面板卡片（`.inv-glass`）是唯一例外：700px 宽用同一套 rim 会像画框，所以保留六层。
+
+**只有两档圆角**：`--inv-radius-control: 12px`（所有紧凑控件：胶囊、按钮、图标按钮、
+导航标签、搜索框、分区头、折叠头、toast、notice、表单字段、状态胶囊）与
+`--inv-radius-container: 22px`（卡片、工具栏、导航栏）。`999px` 只出现在开关的轨道
+与滑块、以及 7px 的状态点上——那两处的圆是语义，不是装饰。**圆角一律走令牌，不要
+在控件的内联样式里再写 `borderRadius`**：内联会压过令牌，上一轮就是 9/10/12/14/16/
+18/20/22 九种圆角同时存在的来源。
+**贴着控件放的面板用控件圆角**：分区内容面板（`.inv-panel`）挂在 12px 的分区头下面、
+中间只隔 4px，所以它钉在 `--inv-radius-panel`（= 控件圆角），不再跟着卡片的 22px
+走。独立卡片（统计条、列表卡、各视图卡片）仍然是 22px。
+
+> 修正（第八轮，像素实测）：整行的**分区头**不是紧凑控件——45px 高、780px 宽的条
+> 用 12px 弧，首行内缩只有 ≈5 CSS px，紧挨着 22px 的卡片看起来就是一条发丝。
+> 所以 `.inv-section-head` 与它下面挂了 4px 的 `.inv-panel` 一起用**卡片圆角 22px**
+> （令牌链 `--inv-radius-panel` → `--inv-radius-bar` → `--inv-radius-container`）。
+> 最终仍然是两档：12px 紧凑控件、22px 容器与整行条。
+
+> 再修正（第九轮，左侧面板）：导轨标签 36px 高，12px 弧占满左右边（弧高比 0.33），
+> 在 22px 的导轨里显得和外框在打架。标签改用 `--inv-radius-tab: 8px`
+> （弧高比 0.25，与 12px 胶囊一致），导轨外框保持 22px —— 标签与外框之间的
+> 落差就是「容器 / 项目」的层次，不是三种随便的圆角。
+
+> 定型（第十轮）：8px 仍然是「两种弧」，导轨标签最终与导轨**共用 22px**
+> （`--inv-radius-tab: var(--inv-radius-container)`），左侧面板里只剩一种弧。
+> 分区头回到 18px 这一档，分区内容面板跟随。最终刻度：
+> **12px 紧凑控件 / 18px 整行分区条 / 22px 容器与导轨标签 / 999px 开关与状态点**。
+
+### 纵向节奏
+
+中间内容列的块间距统一为 **16px**：标题区、工具栏行、搜索框、统计卡、分区头、
+分区内容面板、底部提示条之间都是同一个值。此前是 10 / 14 / 12 / 14 / 16 混用，
+实测间距读出来是 12、10、11、9、8 px。标题区的 `paddingTop` 是 16、`paddingBottom`
+是 0（标题与工具行的间距只算一次）；工具行自身不再带 padding。改间距只需要动这几个
+位置，`test/issue-528-liquid-glass.test.mjs` 的 rhythm 用例会把任何非 16px 的值判红。
+
+分区内部也算在内：`.inv-section` 负责「上一个块 → 分区头」的 16px，`.inv-section-body`
+负责「分区头 → 内容面板」的 16px（面板上遗留的 2px 由
+`.inv-section-body.inv-panel { margin-top: 0 }` 清掉）。实测分区头与面板之间
+曾经只有 2px，就是截图里那条缝。
+
+> 修正：16px 会让「头 + 面板」读成两张无关的卡片。一条分区现在是**一个组**：
+> 组内 **8px**（`.inv-section .inv-section-body`），组间 **16px**（`.inv-section`）。
+> 实测 `barToPane: 8`、块间距 `[16, 16, 16]`。
+
+> 0.17.0 复核（设计轴 review 实测，不是照抄上文）：`S.viewStack` 负责「首块上方 16 / 块间 16」、
+> `S.cardBody` 负责卡片内 16 padding + 12 gap，页面块间距已全部同源；曾经漏掉的
+> **hero → toolbar** 与 **搜索框 → 统计卡** 两处是 0（`M-01`），页 `paddingTop: 4` 与标题区 16
+> 叠成 20（`L-01`），这两处在 0.17.0 一并修掉（证据：`.tmp/shots/t9-check.png` 的 `pageGaps`）。
+> 新增视图请用 `S.viewStack` 包根节点，不要再自己写 marginTop；`issue-528-liquid-glass` 的
+> rhythm 用例会把非 16px 的块间距判红。
+
+面板是**固定黑底**（`#0b0c10`，玻璃 6% 白，文字 `#f2f4f7`），不是跟着宿主主题走：
+`.inv-page` 上重新声明了 `--dsw-alias-label-primary / -secondary / bg-base /
+bg-layer-2 / border-l2`，所以那些写内联 `C.text` / `C.secondary` 的地方也落在同一条
+暗色 ramp 上；只有强调色与状态色（`button-info-fill`、`state-*`、`static-amber-500`）
+仍取宿主 token。
+
+### 由此产生的硬约定
+
+1. **玻璃表面只能写在样式表里**（`client/10-design/10-styles.js` 的 `STYLES`）。内联 `background` /
+   `border` / `boxShadow` / `borderRadius` / `backdropFilter` 会压过伪元素与媒体查询，
+   `S.card` / `S.insetCard` 因此只留布局。`test/client.test.mjs` 的 `assertGlassCard`
+   会把「表面又写回内联」判红。
+2. **玻璃不叠玻璃**。卡片里要分块就用 `.inv-inset`（平铺填充 + 细描边），
+   否则两层阴影叠在一起，读起来发脏。
+3. **`.inv-scroll` 是唯一滚动容器**，它的每个直接子节点都要 `flexShrink: 0`
+   （分区被压扁 + `overflow: hidden` = 展开的内容被裁掉且滚动条不出现）。
+4. **玻璃盒子高度 `auto`**。上游预设是固定 `--glass-h`，内容超出会被静默裁掉，
+   所以 `::before` 用 `inset: 7px` 而不是 `calc(var(--glass-w) - 16px)`。
+5. **玻璃不写 `z-index`**（会压住宿主的下拉/toast），只写 `isolation: isolate`。
+6. **没有滤镜救场**：不用 `contrast()`、不用 `brightness()`。文字直接对平底做 WCAG
+   校验（主文字 ≥12:1、次要文字 ≥5.5:1），`test/issue-528-liquid-glass.test.mjs`
+   按比值钉住；玻璃的 6% 填充也不许发光到像实心卡片。
+7. 行内统一 `alignItems: center`，不要 `baseline`；空字段不要渲染占位元素
+    （`h('span', null, '')` 仍然吃掉一个 `gap`）。
+
+无障碍降级齐全：`prefers-contrast`（换硬边、关掉 45° 高光）、`forced-colors`
+（退化成系统色方块）、`prefers-reduced-motion`（动效归零）。
+
+回归测试：`test/client.test.mjs`（行与滚动宿主）、`test/issue-528-liquid-glass.test.mjs`
+（平底结构 / 玻璃配方 / 对比度比值 / 降级）、`test/ui-detail.test.mjs`（焦点环、状态色归属、
+减少动效、无死类名）。

@@ -17,11 +17,18 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { assignMcp, assignSkill, projectRootOf, removeMcp, removeSkill } from './assign.js'
-import { readDefaultWorkspace } from './workspaces.js'
-import { normalizeDir, pathKey } from './workspace-gate.js'
-import { installedMcp, installedSkillPath, registeredWorkspaces } from './mcp-declaration.js'
-import { invalidateSnapshot } from './snapshot-service.js'
+import { invalidateSnapshot } from './shared/snapshot-cache.js'
+import { installedMcp, installedSkillPath, registeredWorkspaces } from './domains/mcp.js'
+import {
+  assignMcp,
+  assignSkill,
+  normalizeDir,
+  pathKey,
+  projectRootOf,
+  readDefaultWorkspace,
+  removeMcp,
+  removeSkill,
+} from './domains/workspace.js'
 import { methodNotAllowed, methodOf, readObjectBody } from './http-routes.js'
 import { isForbiddenOrigin } from './http-guard.js'
 
@@ -207,7 +214,6 @@ export async function assignForWorkspace(ctx, req) {
     payload: { ok: true, workspace: normalizeDir(dir), kind, action, name, path: result.path },
   }
 }
-
 
 
 

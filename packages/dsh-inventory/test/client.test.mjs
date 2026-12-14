@@ -273,14 +273,23 @@ test('panel rows stay whole and aligned once a lot is expanded', async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
   const tree = resolveTree(render(main.component, injected))
 
-  // The panel itself is the scroll container.
-  const root = findNode(tree, (node) => node.props?.style?.overflowY === 'auto')
-  assert.ok(root, 'panel root is not the scroll container')
+  // The panel's one scroll container is `.inv-scroll` (issue 528 put the glass
+  // shell around it: page > stage > body > rail + scroll host, so the host is no
+  // longer the outermost node with overflowY).
+  const host = findNode(tree, (node) => String(node.props?.className ?? '') === 'inv-scroll')
+  assert.ok(host, 'the panel has no scroll host')
 
-  // A column flex parent shrinks its children by default. A section that shrinks
+  // The scrolling column is the `S.page` div INSIDE the host, not the host itself
+  // (and not `.inv-page`, which is the panel root — the background layer).
+  // A column flex parent shrinks its children by default; a section that shrinks
   // below its content clips it away (overflow: hidden) and the scrollbar never
   // appears — the reported "expanded everything, cannot scroll" failure.
+  const root = findNode(host, (node) => node.props?.style?.maxWidth === '820px')
+  assert.ok(root, 'the scroll host does not wrap the content column')
   for (const child of root.children) {
+    // Hidden persistent hosts (#509) render `display: none` and take no space,
+    // so they cannot shrink anything; only visible children carry the rule.
+    if (child.props?.style?.display === 'none' || child.props?.hidden === true) continue
     assert.equal(child.props.style.flexShrink, 0, `root child ${String(child.type)} may shrink and clip its own rows`)
   }
 
@@ -492,42 +501,64 @@ function switchesIn(tree) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /**
- * issue 500: a glass surface must be *visible* on a flat background.
+ * issue 528: the glass is a stylesheet surface now, not an inline one.
  *
- * `backdrop-filter: blur` alone does nothing when what is behind the panel is
- * a solid colour — #499 shipped exactly that and the user saw no change. The
- * perceivable glass therefore has to come from the surface itself: a clear
- * border, a top inner highlight, a real drop shadow and a faint vertical
- * gradient. These assertions are what make "broke the glass" turn this red.
+ * Before this issue every card painted its own gradient + 13% border + inset
+ * highlight inline, which is why `backdrop-filter` had to be banned: on a flat
+ * panel background it blurred nothing and its saturate() made every child glow.
+ * The liquid-glass recipe needs the opposite — a real backdrop behind the pane
+ * (the `.inv-backdrop` aurora), a `contrast()` parent (`.inv-stage`), and two
+ * pseudo-elements — and none of those can be expressed inline.
+ *
+ * So the contract is: a card carries `inv-card inv-glass`, and it declares NO
+ * surface inline. Dropping the class, or putting the surface back inline (where
+ * it would outrank the pseudo-elements and the media queries), turns this red.
  */
-function assertGlassSurface(card) {
+function assertGlassCard(card) {
+  const classes = String(card.props?.className ?? '')
+  assert.match(classes, /inv-card/, 'a card must stay marked with inv-card')
+  assert.match(classes, /inv-glass/, 'a card must carry inv-glass: the surface lives in the stylesheet')
   const style = card.props?.style ?? {}
-  // #500 follow-up: the glass must NOT lean on backdrop-filter. On a flat panel
-  // background it blurs nothing, while `saturate(180%)` pushed the buttons and
-  // badges inside the card into glowy oversaturated edges. The pane has to read
-  // from its own surface only, so its absence is asserted here — putting it
-  // back turns this red.
-  assert.equal(style.backdropFilter, undefined, 'glass must not use backdrop-filter (it glows child edges and blurs nothing here)')
-  assert.equal(style.WebkitBackdropFilter, undefined, 'glass must not use -webkit-backdrop-filter')
+  for (const property of ['background', 'backgroundColor', 'border', 'boxShadow', 'borderRadius', 'backdropFilter', 'WebkitBackdropFilter']) {
+    assert.equal(
+      style[property],
+      undefined,
+      `the glass surface must stay in the stylesheet, but the card declares inline ${property}`,
+    )
+  }
+}
 
-  const background = String(style.background ?? '')
-  assert.match(background, /linear-gradient/, 'glass must carry a vertical gradient so the surface reads on a flat background')
-  // The numbers matter: the gradient has to run 2% -> 6% (a curvature, not a
-  // flat tint) or the pane stops looking like glass.
-  assert.match(background, /2%/, 'the gradient top stop must stay at 2%')
-  assert.match(background, /6%/, 'the gradient bottom stop must stay at 6%')
+/**
+ * Every card that is actually shown. `hidden` hosts (#509) keep their instance
+ * mounted for state, so a raw walk would count cards from views the user is not
+ * looking at.
+ */
+function visibleCards(tree) {
+  const found = []
+  const walk = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child)
+      return
+    }
+    if (node.props?.hidden === true) return
+    if (String(node.props?.className ?? '').includes('inv-card')) found.push(node)
+    for (const child of node.children ?? []) walk(child)
+  }
+  walk(tree)
+  return found
+}
 
-  const border = String(style.border ?? '')
-  assert.match(border, /1px/, 'glass must have a 1px border')
-  // 13% is the visibility floor: below ~12% the trim disappears on a flat page.
-  assert.match(border, /13%/, 'the glass border must stay at 13% of the label colour')
-
-  const shadow = String(style.boxShadow ?? '')
-  assert.match(shadow, /inset/, 'glass must have an inset highlight (the top edge of the pane)')
-  assert.match(shadow, /13%/, 'the drop shadow must stay at 13% (>= the 12% visibility floor)')
-  assert.match(shadow, /40px/, 'the drop shadow must stay wide (40px blur) so it reads as a lifted pane')
-
-  assert.match(style.borderRadius ?? '', /16px/, 'glass must use the ui-kit surface radius (16px)')
+/** Walk only what the user can see: a hidden host keeps other views mounted. */
+function eachVisibleNode(node, visit) {
+  if (node === null || node === undefined || typeof node !== 'object') return
+  if (Array.isArray(node)) {
+    for (const child of node) eachVisibleNode(child, visit)
+    return
+  }
+  if (node.props?.hidden === true) return
+  visit(node)
+  for (const child of node.children ?? []) eachVisibleNode(child, visit)
 }
 
 /**
@@ -722,9 +753,9 @@ test('workspace detail keeps rows on hairlines and the panel scrollable', async 
   findNode(tree(), (node) => node.props?.role === 'button' && textOf(node).includes('Demo Workspace')).props.onClick()
 
   const current = tree()
-  // The panel itself is the scroll container.
-  const root = findNode(current, (node) => node.props?.style?.overflowY === 'auto')
-  assert.ok(root, 'panel root is not the scroll container')
+  // The panel's one scroll container is `.inv-scroll` (issue 528).
+  const root = findNode(current, (node) => String(node.props?.className ?? '') === 'inv-scroll')
+  assert.ok(root, 'the panel has no scroll host')
   for (const child of root.children) {
     assert.equal(child.props.style.flexShrink, 0, `root child ${String(child.type)} may shrink and clip its own rows`)
   }
@@ -739,17 +770,22 @@ test('workspace detail keeps rows on hairlines and the panel scrollable', async 
   const cards = []
   eachNode(current, (node) => {
     const style = node.props?.style
-    // Cards are marked by the `inv-card` class (issue #500 moved the radius to
-    // the ui-kit 16px surface token, so the old 14px literal is gone; the class
-    // is the stable, semantic marker of "this is a grouped card").
+    // Cards are marked by the `inv-card` class. Since issue 528 the surface
+    // (border, radius, shadow) lives in the stylesheet under `.inv-glass`, so the
+    // class is the only stable marker — an inline border no longer exists.
     const marked = String(node.props?.className ?? '').includes('inv-card')
-    if (marked && typeof style?.border === 'string') cards.push(node)
+    if (marked) cards.push(node)
   })
   assert.ok(cards.length >= 2, 'detail page must render both grouped cards')
   for (const card of cards) {
     let nestedBoxes = 0
+    // Visible nodes only: the hidden persistent hosts (#509) keep the sync and
+    // credential forms mounted, and those forms live in their own cards.
     for (const child of card.children) {
-      eachNode(child, (node) => {
+      eachVisibleNode(child, (node) => {
+        // Form controls are controls, not containers: a bordered input inside a
+        // card is the field itself, not a nested box.
+        if (node.type === 'input' || node.type === 'select' || node.type === 'textarea') return
         const style = node.props?.style
         if (style === undefined || style === null) return
         if (typeof style.border === 'string' && style.border !== 'none' && style.borderRadius !== '999px' && style.height !== '31px') nestedBoxes += 1
@@ -758,10 +794,11 @@ test('workspace detail keeps rows on hairlines and the panel scrollable', async 
     assert.equal(nestedBoxes, 0, `no bordered container may nest inside a grouped card, found ${nestedBoxes}`)
   }
 
-  // The switch is a 51×31 iOS track with a round knob.
+  // The switch is a 51×31 iOS track with a round knob. Its radius moved into
+  // the stylesheet (`.inv-switch`) when the radius scale was unified, so the
+  // inline check covers the size and the stylesheet check covers the shape.
   const control = switchIn(rowOf(current, 'codegraph'))
   assert.ok(control, 'switch missing on the detail page')
-  assert.equal(control.props.style.borderRadius, '999px')
   assert.equal(control.props.style.width, '51px')
   assert.equal(control.props.style.height, '31px')
 
@@ -983,9 +1020,23 @@ test('a skill hidden on the overview is hidden on the workspace page too', async
   hide.props.onClick({ stopPropagation() {} })
   assert.equal(detailRow('proj-skill'), null, 'the hidden skill is still listed on the detail page')
 
-  // Same hidden set: the overview chip counts it too.
+  // Same hidden set: the DETAIL page's skills section counts it too, because the
+  // reveal chip belongs to the skills section and not to a page toolbar (#531 t5,
+  // D1: 显示已隐藏 only exists on a skill surface).
+  assert.ok(
+    findNode(panel.tree(), (node) => node.type === 'button' && textOf(node) === '显示已隐藏 1'),
+    'the hidden set is not shared with the workspace detail page',
+  )
+
+  // …and the workspace LIST carries no such chip: it lists no skills, so a
+  // reveal chip there would filter nothing. This is the assertion the old test
+  // had backwards (it demanded the chip on the list, which WAS the defect).
   findNode(panel.tree(), (node) => node.type === 'button' && textOf(node).includes('工作区列表')).props.onClick()
-  assert.ok(findNode(panel.tree(), (node) => node.type === 'button' && textOf(node) === '显示已隐藏 1'), 'the hidden set is not shared with the overview')
+  assert.equal(
+    findNode(panel.tree(), (node) => node.type === 'button' && textOf(node) === '显示已隐藏 1'),
+    null,
+    'the workspace list must not carry a skills chip',
+  )
 })
 
 test('runtime-registered skills are never listed or counted', async () => {
@@ -1929,13 +1980,9 @@ test('the dictionary carries no keys the panel never reads', async () => {
 
   // A handful of keys predate the Tools page and are tracked separately; this
   // list may only shrink. Adding a NEW unused key fails the test.
-  const KNOWN_DEAD = new Set([
-    'tab', 'counts', 'declaresBundle', 'enabled', 'runtimeSnap', 'config', 'noConfig',
-    'noSkillRefs', 'clickExpand', 'clickCollapse', 'wsCount', 'wsDeclaredCount',
-    'wsEnabledCount', 'globalToggling', 'toggleSuccess', 'syncSaveFailed', 'syncLoading',
-    'syncManifestMeta', 'syncGeneratedAt', 'syncViaRaw', 'syncViaApi', 'syncViaGit',
-    'syncSelectable', 'syncInstallFailed', 'syncPublishFailed',
-  ])
+  // #531 t9 (review C11): the 24 historical dead keys were deleted, so the
+  // whitelist is empty. It may only ever shrink from here.
+  const KNOWN_DEAD = new Set([])
   const newDead = dead.filter((key) => !KNOWN_DEAD.has(key))
   assert.deepEqual(newDead, [], `new dictionary keys nobody reads: ${newDead.join(', ')}`)
 })
@@ -2367,13 +2414,12 @@ test('provider detail shows the aborted-attempt counter (#340)', async () => {
   )
 })
 
-// issue 499: the sync panel (仓库管理页面) renders as ui-kit liquid glass panels.
+// issue 499 / 528: the sync panel (仓库管理页面) renders as liquid-glass panes.
 //
 // The three cards in SyncPanel (config, diff, actions) must carry the glass
-// panel class AND the glass inline styles (backdrop-filter, translucent
-// background, hairline border). The functional elements (config form, diff
-// rows, action buttons) must still render. The glass treatment is a visual
-// layer — no routing, API or state logic changes.
+// surface class and no inline surface. The functional elements (config form,
+// diff rows, action buttons) must still render — the glass is a visual layer,
+// no routing, API or state logic changes.
 
 test('sync panel renders liquid glass panels with functional elements intact', async () => {
   // Sync panel reads /inventory/sync, not the snapshot; provide diff data so
@@ -2414,19 +2460,12 @@ test('sync panel renders liquid glass panels with functional elements intact', a
   // The sync panel heading is present.
   assert.match(textOf(current), /跨机同步/, 'sync view heading must render')
 
-  // Exactly three glass cards, each carrying the glass inline styles.
-  // The class alone is not the glass — the backdrop-filter and translucent
-  // background are what make it a glass panel. Removing either must turn
-  // this test red.
-  const glassCards = []
-  eachNode(current, (node) => {
-    if (node.type === 'div' && node.props?.className && String(node.props.className).includes('inv-glass-panel')) {
-      glassCards.push(node)
-    }
-  })
+  // Exactly three glass cards: config, diff, actions. Cards from the hidden
+  // persistent hosts are skipped — they belong to other views.
+  const glassCards = visibleCards(current)
   assert.equal(glassCards.length, 3, `expected exactly 3 glass cards, got ${glassCards.length}`)
   for (const card of glassCards) {
-    assertGlassSurface(card)
+    assertGlassCard(card)
   }
 
   // The config card still renders its form fields (mode select + repo input).
@@ -2436,7 +2475,7 @@ test('sync panel renders liquid glass panels with functional elements intact', a
   // The diff card renders with its title. Whether individual diff rows appear
   // depends on the async /inventory/sync fetch resolving in the test runtime;
   // the diff card itself (title + empty/populated state) is always rendered.
-  assert.match(textOf(current), /跨机同步/, 'diff card title must render')
+  assert.match(textOf(current), /清单差异/, 'diff card title must render (its own title, not the page title)')
 
   // The actions card still renders its buttons.
   assert.match(textOf(current), /保存配置/, 'save button must render')
@@ -2444,28 +2483,24 @@ test('sync panel renders liquid glass panels with functional elements intact', a
   assert.match(textOf(current), /发布本机清单/, 'publish button must render')
 })
 
-// issue 500: the glass surface is the panel's *card* style, so every view that
-// renders a card gets it for free. This test proves the overview shares the
-// same surface as the sync page — the "whole panel unified" requirement.
+// issue 500 / 528: every view that renders a card gets the same surface for
+// free, because the surface is one stylesheet class. This proves the overview
+// shares it with the sync page — the "whole panel unified" requirement.
 test('every card in the panel overview uses the same glass surface', async () => {
   const { tree } = await bootPanel(SNAPSHOT, { version: 'glass-all' })
   const current = tree()
 
   // The overview is the default view; its sections render cards with `inv-card`.
-  const cards = []
-  eachNode(current, (node) => {
-    if (node.type === 'div' && String(node.props?.className ?? '').includes('inv-card')) cards.push(node)
-  })
+  const cards = visibleCards(current)
   assert.ok(cards.length >= 2, `the overview must render at least 2 cards, got ${cards.length}`)
   for (const card of cards) {
-    assertGlassSurface(card)
+    assertGlassCard(card)
   }
 })
 
-// issue 501: blocks nested *inside* a glass card (prompt editor, provider stat
-// grid) must drop every glass trait — a solid fill carrying the glass inset
-// highlight and drop shadow reads as a dirty smudge, and glass-on-glass is an
-// anti-pattern.
+// issue 501 / 528: blocks nested *inside* a glass card (prompt editor, provider
+// stat grid) must NOT be glass — glass on glass has nothing left to refract and
+// reads as a dirty smudge. They are `inv-inset`: a flat fill with a hairline.
 //
 // The old version of this test regex-matched the stylesheet source, which could
 // not fail: the bug was in the two *call sites*, and the S.insetCard definition
@@ -2496,10 +2531,18 @@ test('inset blocks inside a glass card drop the glass traits', async () => {
   // passing.
   assert.ok(insets.length >= 1, `the prompt view must render its inset editor block, got ${insets.length}`)
   for (const block of insets) {
+    assert.doesNotMatch(
+      String(block.props?.className ?? ''),
+      /inv-glass/,
+      'an inset block must not carry inv-glass: glass on glass has nothing left to refract',
+    )
     const style = block.props?.style ?? {}
-    assert.equal(style.boxShadow, 'none', 'an inset block must not carry the glass drop shadow')
-    assert.equal(style.border, 'none', 'an inset block must not carry the glass border')
-    assert.doesNotMatch(String(style.background ?? ''), /linear-gradient/, 'an inset block must not carry the glass gradient')
-    assert.equal(style.backdropFilter, undefined, 'an inset block must not carry a backdrop filter')
+    for (const property of ['background', 'backgroundColor', 'border', 'boxShadow', 'backdropFilter']) {
+      assert.equal(
+        style[property],
+        undefined,
+        `an inset block keeps its surface in .inv-inset, but it declares inline ${property}`,
+      )
+    }
   }
 })

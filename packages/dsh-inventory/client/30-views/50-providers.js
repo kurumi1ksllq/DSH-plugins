@@ -1,3 +1,4 @@
+    // ---- view: web-search providers ------------------------------------------
 
     /* --------------------- web search providers (live) --------------------- */
 
@@ -13,7 +14,6 @@
       enable: `${WEBSEARCH_BASE}/enable`,
       clearCooldown: `${WEBSEARCH_BASE}/clear-cooldown`,
     }
-    const PROMPT_ROUTE = '/prompt-inject/state'
 
     const PROVIDER_UNIT_KEYS = {
       credits: 'providerUnitCredits',
@@ -210,15 +210,6 @@
       )
     }
 
-    function ProviderField({ label, value }) {
-      return h(
-        'div',
-        { style: { display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 } },
-        h('span', { style: { ...T.caption, color: C.secondary, flex: '0 0 88px' } }, label),
-        h('span', { style: { ...T.caption, color: C.text, flex: '1 1 auto', minWidth: 0, wordBreak: 'break-word', fontVariantNumeric: 'tabular-nums' } }, value),
-      )
-    }
-
     /**
      * Web-search provider manager: call priority (drag or arrows), live balance
      * per billing unit, cooldown countdown, per-provider enable switch and the
@@ -228,10 +219,13 @@
      * explicit refresh hits `/refresh`.
      */
     function WebSearchProviders(props) {
+      const { S, C } = props.ui ?? UI
       const t = typeof props.t === 'function' ? props.t : (key) => zh[key] ?? en[key] ?? key
       const [snapshot, setSnapshot] = React.useState(null)
       const [phase, setPhase] = React.useState('loading')
       const [failure, setFailure] = React.useState('')
+      // 'read' when a GET failed (nobody asked), 'write' when a POST did.
+      const [failureKind, setFailureKind] = React.useState('')
       const [selectedId, setSelectedId] = React.useState('')
       const [dragId, setDragId] = React.useState('')
       const [overId, setOverId] = React.useState('')
@@ -240,35 +234,27 @@
       const providers = Array.isArray(snapshot?.providers) ? snapshot.providers : []
       const busy = phase === 'loading' || phase === 'saving' || phase === 'refreshing'
 
+      // One read implementation, callable by the mount effect AND the refresh
+      // button (C13.1: the two copies had already drifted). A read failure is
+      // flagged as such: it is a status, not an alarm (C4).
       const reload = React.useCallback(async () => {
         setPhase('loading')
         setFailure('')
+        setFailureKind('read')
         try {
           setSnapshot(normalizeProviders(await providerFetch(WEBSEARCH_ROUTES.state, { headers: { accept: 'application/json' }, cache: 'no-store' })))
+          setFailureKind('')
           setPhase('ready')
         } catch (error) {
           setFailure(error?.message ?? String(error))
+          setFailureKind('read')
           setPhase('error')
         }
       }, [])
 
       React.useEffect(() => {
-        let cancelled = false
-        providerFetch(WEBSEARCH_ROUTES.state, { headers: { accept: 'application/json' }, cache: 'no-store' })
-          .then((payload) => {
-            if (cancelled) return
-            setSnapshot(normalizeProviders(payload))
-            setPhase('ready')
-          })
-          .catch((error) => {
-            if (cancelled) return
-            setFailure(error?.message ?? String(error))
-            setPhase('error')
-          })
-        return () => {
-          cancelled = true
-        }
-      }, [])
+        reload()
+      }, [reload])
 
       // One-second tick while something is cooling down, or while a period-end
       // provider's reset countdown is still running (#510): the countdown text
@@ -294,6 +280,7 @@
       }
       const reject = (error) => {
         setFailure(error?.message ?? String(error))
+        setFailureKind('write')
         setPhase('error')
       }
 
@@ -383,18 +370,36 @@
 
       const maxRemaining = providerMaxRemaining(providers)
 
-      let status = null
-      if (phase === 'loading' || (failure === '' && snapshot === null)) status = h('span', { style: S.feedback }, t('providerLoading'))
-      else if (phase === 'refreshing') status = h('span', { style: S.feedback }, t('providerRefreshing'))
-      else if (phase === 'saving') status = h('span', { style: S.feedback }, t('providerSaving'))
-      else if (phase === 'error') status = h('span', { style: { ...S.feedback, color: C.danger } }, `${t('providerFailed')} (${failure})`)
+      // Phase is one Notice. A read in flight is quiet; a failed read is a
+      // warning, not the page's error bar: this section owns a route of its own
+      // and search keeps working without it, so it must not raise the assertive
+      // alert the action bars use (that bar belongs to whoever the user just
+      // asked to do something). The retry button above IS the recovery.
+      const status =
+        phase === 'error'
+          ? h(Notice, {
+              t,
+              tone: 'danger',
+              // C4: a read nobody triggered must not interrupt; a write the user
+              // started must. Same tone, different role.
+              role: failureKind === 'read' ? 'status' : undefined,
+              text: `${t('providerFailed')} (${failure})`,
+              dismiss: failureKind === 'read' ? { label: t('retry'), onClick: reload } : undefined,
+            })
+          : phase === 'loading' || (failure === '' && snapshot === null)
+            ? h(Notice, { t, tone: 'info', icon: false, text: t('providerLoading') })
+            : phase === 'refreshing'
+              ? h(Notice, { t, tone: 'info', icon: false, text: t('providerRefreshing') })
+              : phase === 'saving'
+                ? h(Notice, { t, tone: 'info', icon: false, text: t('providerSaving') })
+                : null
 
       const card =
         providers.length === 0
-          ? h('div', { className: 'inv-card', style: S.card }, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
+          ? h(Card, null, h('div', { style: S.empty }, phase === 'loading' ? t('providerLoading') : t('providerNoProviders')))
           : h(
-              'div',
-              { className: 'inv-card', style: S.card },
+              Card,
+              null,
               ...providers.map((provider, index) => {
                 const tone = providerStatus(provider)
                 const ratio = providerRatio(provider, maxRemaining)
@@ -403,80 +408,65 @@
                 const isOver = overId === provider.id && dragId !== '' && dragId !== provider.id
                 const upDisabled = index === 0 || phase === 'saving'
                 const downDisabled = index === providers.length - 1 || phase === 'saving'
-                const last = index === providers.length - 1
-                return h(
-                  'div',
-                  {
-                    key: provider.id,
-                    draggable: true,
-                    style: {
-                      ...S.row,
-                      ...(last ? S.rowLast : {}),
-                      flexDirection: 'column',
-                      alignItems: 'stretch',
-                      gap: '6px',
-                      cursor: 'grab',
-                      ...(provider.enabled === false ? { opacity: 0.55 } : {}),
-                      ...(isDragging ? { opacity: 0.45 } : {}),
-                      ...(isOver ? { boxShadow: `inset 0 2px 0 ${C.accent}` } : {}),
-                    },
-                    'aria-label': `${provider.label ?? provider.id} · ${t('providerRank')} ${index + 1}`,
-                    title: t('providerDragHint'),
-                    onDragStart: (event) => {
-                      setDragId(provider.id)
-                      setOverId('')
-                      try {
-                        event.dataTransfer.effectAllowed = 'move'
-                        event.dataTransfer.setData('text/plain', provider.id)
-                      } catch {
-                        // Older engines refuse dataTransfer writes; the arrows still work.
-                      }
-                    },
-                    onDragOver: (event) => {
-                      event.preventDefault()
-                      if (overId !== provider.id) setOverId(provider.id)
-                    },
-                    onDragLeave: () => setOverId((current) => (current === provider.id ? '' : current)),
-                    onDrop: (event) => onDropRow(event, provider.id),
-                    onDragEnd: () => {
-                      setDragId('')
-                      setOverId('')
-                    },
-                  },
-                  h(
+                return h(ListRow, {
+                  rowKey: provider.id,
+                  last: index === providers.length - 1,
+                  // The row IS the drag handle and the row IS the selection: the
+                  // slots are ListRow's (rank badge, main column, arrows), the
+                  // drag handlers ride on the row element itself.
+                  leading: h('span', { className: 'inv-badge inv-rank', style: S.providerRank }, String(index + 1)),
+                  main: [
+                    h(
+                      'div',
+                      { key: 'title', style: { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), minWidth: 0 } },
+                      h('span', {
+                        style: { ...S.dot, background: tone === 'success' ? C.success : tone === 'warning' ? C.warning : C.secondary },
+                        title: providerStatusText(t, tone),
+                      }),
+                      h('span', { style: { ...S.rowTitle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, provider.label ?? provider.id),
+                      provider.enabled === false ? h(Badge, { label: t('disabled') }) : null,
+                    ),
+                    h('span', { key: 'balance', style: S.rowSub }, `${t('providerBalance')} ${providerBalanceText(t, provider.balance)}`),
+                    h(ProviderBar, { key: 'bar', ratio, tone }),
+                  ],
+                  trailing: h(
                     'div',
-                    {
-                      role: 'button',
-                      tabIndex: 0,
-                      'aria-pressed': active ? 'true' : 'false',
-                      className: 'inv-row',
-                      'data-interactive': 'true',
-                      style: { display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, cursor: 'pointer' },
-                      onClick: () => setSelectedId(provider.id),
-                      onKeyDown: activate(() => setSelectedId(provider.id)),
-                    },
-                    h('span', { style: S.providerRank }, String(index + 1)),
-                    h(
-                      'div',
-                      { style: S.rowMain },
-                      h(
-                        'div',
-                        { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
-                        h('span', { style: { ...S.dot, background: tone === 'success' ? C.success : tone === 'warning' ? C.warning : C.secondary }, title: providerStatusText(t, tone) }),
-                        h('span', { style: { ...S.rowTitle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, provider.label ?? provider.id),
-                        provider.enabled === false ? h(Badge, { label: t('disabled') }) : null,
-                      ),
-                      h('span', { style: S.rowSub }, `${t('providerBalance')} ${providerBalanceText(t, provider.balance)}`),
-                      h(ProviderBar, { ratio, tone }),
-                    ),
-                    h(
-                      'div',
-                      { style: { display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 } },
-                      h(RowIconButton, { label: t('providerMoveUp'), icon: 'chevronUp', onClick: () => moveBy(provider.id, -1), disabled: upDisabled }),
-                      h(RowIconButton, { label: t('providerMoveDown'), icon: 'chevronDown', onClick: () => moveBy(provider.id, 1), disabled: downDisabled }),
-                    ),
+                    { style: { display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 } },
+                    h(RowIconButton, { label: t('providerMoveUp'), icon: 'chevronUp', onClick: () => moveBy(provider.id, -1), disabled: upDisabled }),
+                    h(RowIconButton, { label: t('providerMoveDown'), icon: 'chevronDown', onClick: () => moveBy(provider.id, 1), disabled: downDisabled }),
                   ),
-                )
+                  draggable: true,
+                  'aria-label': `${provider.label ?? provider.id} · ${t('providerRank')} ${index + 1}`,
+                  title: t('providerDragHint'),
+                  'aria-pressed': active ? 'true' : 'false',
+                  style: {
+                    cursor: 'grab',
+                    ...(provider.enabled === false ? { opacity: 0.55 } : {}),
+                    ...(isDragging ? { opacity: 0.45 } : {}),
+                    ...(isOver ? { boxShadow: `inset 0 2px 0 ${C.accent}` } : {}),
+                  },
+                  onDragStart: (event) => {
+                    setDragId(provider.id)
+                    setOverId('')
+                    try {
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', provider.id)
+                    } catch {
+                      // Older engines refuse dataTransfer writes; the arrows still work.
+                    }
+                  },
+                  onDragOver: (event) => {
+                    event.preventDefault()
+                    if (overId !== provider.id) setOverId(provider.id)
+                  },
+                  onDragLeave: () => setOverId((current) => (current === provider.id ? '' : current)),
+                  onDrop: (event) => onDropRow(event, provider.id),
+                  onDragEnd: () => {
+                    setDragId('')
+                    setOverId('')
+                  },
+                  onClick: () => setSelectedId(provider.id),
+                })
               }),
             )
 
@@ -494,29 +484,29 @@
         const statCell = (key, label, value) =>
           h(
             'div',
-            { key, style: { display: 'flex', flexDirection: 'column', gap: '2px', padding: '10px 12px' } },
-            h('span', { style: { ...T.caption, color: C.secondary } }, label),
-            h('span', { style: { ...T.caption, color: C.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums', wordBreak: 'break-word' } }, value),
+            { key, style: S.statCell },
+            h('span', { style: S.statLabel }, label),
+            h('span', { style: { ...S.hint, color: C.text, fontWeight: 600, overflowWrap: 'anywhere' } }, value),
           )
         detail = h(
-          'div',
-          { className: 'inv-card', style: { ...S.card, display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 16px' } },
+          Card,
+          { style: S.cardBody },
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+            { style: S.actionRow },
             h('span', { style: S.rowTitle }, selected.label ?? selected.id),
             h(Badge, { label: selected.kind ?? '—' }),
             h(Badge, { label: providerStatusText(t, tone), tone: providerTone(tone), dot: true }),
           ),
-          ProviderField({ label: t('providerRank'), value: rank === null ? '—' : `#${rank}` }),
-          ProviderField({ label: t('providerBalance'), value: ratioText ? `${balanceLabel} · ${ratioText}` : balanceLabel }),
+          h(ValueRow, { label: t('providerRank') }, rank === null ? '—' : `#${rank}`),
+          h(ValueRow, { label: t('providerBalance') }, ratioText ? `${balanceLabel} · ${ratioText}` : balanceLabel),
           h(ProviderBar, { ratio, tone }),
-          ProviderField({ label: t('providerReset'), value: providerResetText(t, selected.balance, selected, now) }),
-          ProviderField({ label: t('providerCooldown'), value: cooldown.active === true ? providerCooldownText(cooldown, now) : '—' }),
-          ProviderField({ label: t('providerKey'), value: selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing') }),
+          h(ValueRow, { label: t('providerReset') }, providerResetText(t, selected.balance, selected, now)),
+          h(ValueRow, { label: t('providerCooldown') }, cooldown.active === true ? providerCooldownText(cooldown, now) : '—'),
+          h(ValueRow, { label: t('providerKey') }, selected.keyPresent === true ? t('providerKeyPresent') : t('providerKeyMissing')),
           h(
             'div',
-            { className: 'inv-inset', style: { ...S.insetCard, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '2px' } },
+            { className: 'inv-inset', style: { ...S.insetCard, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 0 } },
             statCell('calls', t('providerCalls'), String(providerNum(stats.calls) ?? 0)),
             statCell('successes', t('providerSuccesses'), String(providerNum(stats.successes) ?? 0)),
             statCell('failures', t('providerFailures'), String(providerNum(stats.failures) ?? 0)),
@@ -525,21 +515,18 @@
           ),
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' } },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: selected.enabled === false ? 'inv-btn inv-chip inv-chip-on' : 'inv-btn inv-chip',
-                style: { ...S.chip, ...(selected.enabled === false ? S.chipOn : {}) },
-                disabled: phase === 'saving',
-                onClick: () => toggleEnabled(selected),
-              },
-              selected.enabled === false ? t('providerEnable') : t('providerDisable'),
-            ),
-            h(RowButton, { label: t('providerRefreshOne'), disabled: busy, onClick: () => refresh([selected.id]) }),
+            { style: S.actionRow },
+            // A provider's enabled state is a two-state toggle, so it is the Chip
+            // primitive (`active` = "this row is currently off, press to enable").
+            h(Chip, {
+              id: 'providerToggle',
+              label: selected.enabled === false ? t('providerEnable') : t('providerDisable'),
+              active: selected.enabled === false,
+              onClick: () => toggleEnabled(selected),
+            }),
+            h(Button, { label: t('providerRefreshOne'), disabled: busy, onClick: () => refresh([selected.id]) }),
             cooldown.active === true
-              ? h(RowButton, { label: t('providerClearCooldown'), disabled: busy, onClick: () => clearCooldown(selected) })
+              ? h(Button, { label: t('providerClearCooldown'), disabled: busy, onClick: () => clearCooldown(selected) })
               : null,
           ),
         )
@@ -547,40 +534,40 @@
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+        { style: S.viewStack },
+        // The ordering rule is the list's own caption: it explains the rows right
+        // under it, and the page header's subtitle carries the balance note
+        // instead of repeating these two sentences a second time.
+        h(Hint, null, t('providerPriorityHint')),
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
-          h('span', { style: { ...T.caption, color: C.secondary, flex: '1 1 auto', minWidth: 0 } },
-            `${t('providerPriorityHint')} ${t('providerHint')}`),
-          status,
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'inv-btn inv-chip',
-              style: { ...S.chip, ...(busy ? { opacity: 0.5, cursor: 'default' } : {}) },
-              disabled: busy,
-              onClick: () => refresh(),
-            },
-            phase === 'refreshing' ? t('providerRefreshing') : t('providerRefresh'),
-          ),
+          { style: S.actionRow },
+          h(Button, {
+            label: phase === 'refreshing' ? t('providerRefreshing') : t('providerRefresh'),
+            disabled: busy,
+            onClick: () => refresh(),
+          }),
           phase === 'error' && snapshot === null
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'inv-btn inv-chip',
-                  style: S.chip,
-                  onClick: () => {
-                    reload()
-                  },
-                },
-                t('retry'),
-              )
+            ? h(Button, { kind: 'primary', label: t('retry'), onClick: () => reload() })
             : null,
         ),
+        status,
         card,
         detail,
       )
     }
+
+    // ---- view declaration ----------------------------------------------------
+    const providersView = defineView({
+      id: 'providers',
+      header(ctx) {
+        const { t, ui } = ctx
+        return { title: t('providerSection'), subtitle: h('p', { style: ui.S.subtitle }, t('providerHint')) }
+      },
+      toolbar() {
+        return { actions: [] }
+      },
+      render() {
+        return []
+      },
+    })

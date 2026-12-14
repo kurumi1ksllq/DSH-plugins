@@ -27,7 +27,7 @@ import { promisify } from 'node:util'
 
 import { dshHome } from './dsh-home.js'
 import { resolveSpawn } from './spawn.mjs'
-import { SKILL_NAME } from './scan-skills.js'
+import { SKILL_NAME } from './domains/skills.js'
 
 const run = promisify(execFile)
 

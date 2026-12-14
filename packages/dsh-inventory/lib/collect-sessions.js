@@ -10,7 +10,25 @@
  * (with `arguments` already an object). Reading only `tool/call` left every
  * deep-ptc session with zero evidence, because there the outer call is always
  * `run_code` and the real skill load is the nested dispatch (#177).
+ *
+ * This module also owns the WINDOW of session files that evidence is read from:
+ * which files count, how recently they are decoded, and the cache that keeps a
+ * polled snapshot from re-decoding 12 MB of zstd on every rebuild (#531 moved
+ * them here from the snapshot aggregator — the file scan and the decode belong
+ * together, and neither knows anything about the snapshot payload).
  */
+
+import { readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { dshHome } from './dsh-home.js'
+import { readSessionEvents } from './decode-session.js'
+
+/** How many of the newest session logs are read for evidence. */
+const SESSION_FILE_LIMIT = 12
+
+/** How many following tool events count as a witnessed use of a loaded skill. */
+const SESSION_WINDOW = 8
 
 /** Event types that carry a tool invocation. */
 const TOOL_EVENTS = new Set(['tool/call', 'tool/ptc-dispatch'])
@@ -120,4 +138,105 @@ export function collectSkillToolEvidence(events, { window = 8 } = {}) {
 
   commitPending()
   return rows
+}
+
+/** The newest N session logs on disk, newest first. */
+function listSessionFiles(root, limit) {
+  const files = []
+  let projects = []
+  try {
+    projects = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+  } catch {
+    return files
+  }
+  for (const project of projects) {
+    const projectDir = join(root, project.name)
+    let sessions = []
+    try {
+      sessions = readdirSync(projectDir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+    } catch {
+      continue
+    }
+    for (const session of sessions) {
+      const sessionDir = join(projectDir, session.name)
+      let entries = []
+      try {
+        entries = readdirSync(sessionDir)
+      } catch {
+        continue
+      }
+      for (const file of entries) {
+        if (!file.startsWith('session.') || !file.includes('jsonl')) continue
+        const full = join(sessionDir, file)
+        try {
+          files.push({ path: full, mtime: statSync(full).mtimeMs })
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+  return files.sort((a, b) => b.mtime - a.mtime).slice(0, limit)
+}
+
+/**
+ * Decoded session events, keyed by path and invalidated by mtime+size.
+ *
+ * Decoding the newest 12 session logs costs ~0.9 s of synchronous work (zstd +
+ * JSON.parse over ~12 MB). Until #177 that cost was zero only because the path
+ * was wrong and the read failed immediately; now that it works, every forced
+ * refresh would block the event loop for that long without this cache.
+ */
+const sessionEventCache = new Map()
+
+/** Decode one session file, reusing the previous result when the file is unchanged. */
+function readSessionEventsCached(file) {
+  const stat = statSync(file.path)
+  const key = file.path
+  const hit = sessionEventCache.get(key)
+  if (hit !== undefined && hit.mtime === stat.mtimeMs && hit.size === stat.size) return hit
+  const events = readSessionEvents(file.path).events
+  const rows = collectSkillToolEvidence(events, { window: SESSION_WINDOW })
+  const entry = { mtime: stat.mtimeMs, size: stat.size, rows }
+  sessionEventCache.set(key, entry)
+  return entry
+}
+
+/** Skill → tool edges actually observed in recent session logs. */
+export function collectSessionEdges(warnings) {
+  // dshHome() already resolves to the .dsh directory itself ($DSH_HOME, or
+  // ~/.dsh). Appending .dsh again pointed at $DSH_HOME/.dsh/sessions, which does
+  // not exist, so every session-evidence read came back empty (#177).
+  const root = join(dshHome(), 'sessions')
+  const files = listSessionFiles(root, SESSION_FILE_LIMIT)
+  const merged = new Map()
+  let decoded = 0
+  for (const file of files) {
+    let rows
+    try {
+      rows = readSessionEventsCached(file).rows
+      decoded += 1
+    } catch (error) {
+      continue
+    }
+    for (const row of rows) {
+      for (const [tool, count] of row.tools) {
+        const key = `${row.skill}\u0000${tool}`
+        merged.set(key, (merged.get(key) ?? 0) + count)
+      }
+    }
+  }
+  const failed = files.length - decoded
+  if (files.length > 0 && decoded === 0) {
+    warnings.push({ code: 'sessions-unreadable', message: '最近会话日志全部解析失败，会话实证已跳过' })
+  } else if (failed > 0) {
+    warnings.push({
+      code: 'sessions-partial',
+      message: `${failed}/${files.length} 个会话文件解析失败，会话实证可能不完整`,
+    })
+  }
+  return [...merged.entries()].map(([key, count]) => {
+    const [skill, tool] = key.split('\u0000')
+    return { skill, tool, count }
+  })
 }

@@ -6,10 +6,10 @@
  * has to repair the workspace links that pointed at it, or every workspace that
  * linked it silently loses the skill.
  */
-import { scanSkillRoots } from './scan-skills.js'
-import { sharedSkillRoots } from './workspaces.js'
-import { moveIntoVault, moveOutOfVault } from './vault.js'
-import { invalidateSnapshot } from './snapshot-service.js'
+import { invalidateSnapshot } from './shared/snapshot-cache.js'
+import { scanSkillRoots } from './domains/skills.js'
+import { sharedSkillRoots } from './domains/workspace.js'
+import { moveIntoVault, moveOutOfVault } from './domains/vault.js'
 import { relinkWorkspaces } from './workspace-assign.js'
 import { methodNotAllowed, methodOf, readObjectBody } from './http-routes.js'
 import { isForbiddenOrigin } from './http-guard.js'
@@ -71,6 +71,5 @@ export async function changeVault(ctx, req) {
   invalidateSnapshot()
   return { status: 200, payload: { ok: true, moved: moved.map((item) => item.name), skipped } }
 }
-
 
 

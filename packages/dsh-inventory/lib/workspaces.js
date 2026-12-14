@@ -15,9 +15,9 @@ import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 
 import { dshHome } from './dsh-home.js'
-import { scanSkillRoots } from './scan-skills.js'
 import { projectRootOf } from './assign.js'
 import { normalizeDir, planMount } from './workspace-gate.js'
+import { scanSkillRoots } from './domains/skills.js'
 
 /**
  * The workspace DSH itself falls back to for a session without one.

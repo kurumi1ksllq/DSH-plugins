@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { dshHome } from './dsh-home.js'
-import { scanSkillRoots } from './scan-skills.js'
+import { scanSkillRoots } from './domains/skills.js'
 
 /** Source label the snapshot uses for a vaulted skill. */
 export const VAULT_SOURCE = 'vault'

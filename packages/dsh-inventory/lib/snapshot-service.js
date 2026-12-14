@@ -8,29 +8,32 @@
  *
  * The result is cached for `CACHE_MS` because the panel polls it. Every write
  * path calls `invalidateSnapshot()` — a warm entry is therefore already the
- * post-write truth, and only an explicit `refresh` rebuilds.
+ * post-write truth, and only an explicit `refresh` rebuilds. The cache itself
+ * lives in `shared/snapshot-cache.js`: five domains drop it, and none of them
+ * should have to import this aggregator to do it (#531).
  */
-import {
-  readdirSync,
-  statSync,
-} from 'node:fs'
-import { join } from 'node:path'
-
-import { dshHome } from './dsh-home.js'
-import { readSessionEvents } from './decode-session.js'
-import { scanSkillRoots } from './scan-skills.js'
-import { attachDeps, buildSkillDeps } from './skill-deps.js'
+import { isMcpServerModule } from './shared/mcp-client.js'
+import { readWarmSnapshot, writeSnapshot } from './shared/snapshot-cache.js'
 import { matchSkillTools } from './match-tools.js'
-import { collectSkillToolEvidence } from './collect-sessions.js'
+import { collectSessionEdges } from './collect-sessions.js'
 import { buildSnapshot } from './inventory.js'
 import { collectPackages } from './profile-packages.js'
 import { buildPluginToolIndex } from './plugin-tool-index.js'
-import { collectWorkspaces, readDefaultWorkspace } from './workspaces.js'
 import { BUILTIN_TOOLS, CLI_NAMES, detectDeferred } from './tool-owners.js'
-import { scanVault, vaultDir } from './vault.js'
-import { patchLayerOf } from './global-patch.js'
 
-import { globalSkillRoots, GLOBAL_SKILL_SOURCES, skillRootsFor } from './skill-roots.js'
+// Other domains are reached through their entry, never through an inner file.
+import { patchLayerOf, patchIdOf } from './domains/mcp.js'
+import {
+  attachDeps,
+  buildSkillDeps,
+  GLOBAL_SKILL_SOURCES,
+  globalSkillRoots,
+  scanSkillRoots,
+  skillRootsFor,
+} from './domains/skills.js'
+import { collectWorkspaces, readDefaultWorkspace } from './domains/workspace.js'
+import { scanVault, vaultDir } from './domains/vault.js'
+
 import {
   homePatchPath,
   isWritableFile,
@@ -41,17 +44,7 @@ import {
   writablePatchTarget,
 } from './host-env.js'
 
-/** The mcp-client loader row a mounted MCP server lives on. */
-export const MCP_CLIENT_MODULE = '@deepseek-ai/dsh-mcp-client'
-
-const CACHE_MS = 15_000
-const SESSION_FILE_LIMIT = 12
-const SESSION_WINDOW = 8
-
 const FIBER_PHASE = ['pending', 'loading', 'active', 'failed', null, 'unloading']
-
-/** @type {{at: number, payload: object|null, builds: number}} */
-const cache = { at: 0, payload: null, builds: 0 }
 
 // Shared in-flight rebuild: concurrent refresh=1 requests cost one rebuild,
 // not one per caller.
@@ -143,107 +136,6 @@ function collectTools(ctx, warnings) {
   }
 
   return { tools: [...byName.values()], planes, agentCount: liveAgents.length }
-}
-
-/** The newest N session logs on disk, newest first. */
-function listSessionFiles(root, limit) {
-  const files = []
-  let projects = []
-  try {
-    projects = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory())
-  } catch {
-    return files
-  }
-  for (const project of projects) {
-    const projectDir = join(root, project.name)
-    let sessions = []
-    try {
-      sessions = readdirSync(projectDir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
-    } catch {
-      continue
-    }
-    for (const session of sessions) {
-      const sessionDir = join(projectDir, session.name)
-      let entries = []
-      try {
-        entries = readdirSync(sessionDir)
-      } catch {
-        continue
-      }
-      for (const file of entries) {
-        if (!file.startsWith('session.') || !file.includes('jsonl')) continue
-        const full = join(sessionDir, file)
-        try {
-          files.push({ path: full, mtime: statSync(full).mtimeMs })
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }
-  return files.sort((a, b) => b.mtime - a.mtime).slice(0, limit)
-}
-
-/**
- * Decoded session events, keyed by path and invalidated by mtime+size.
- *
- * Decoding the newest 12 session logs costs ~0.9 s of synchronous work (zstd +
- * JSON.parse over ~12 MB). Until #177 that cost was zero only because the path
- * was wrong and the read failed immediately; now that it works, every forced
- * refresh would block the event loop for that long without this cache.
- */
-const sessionEventCache = new Map()
-
-/** Decode one session file, reusing the previous result when the file is unchanged. */
-function readSessionEventsCached(file) {
-  const stat = statSync(file.path)
-  const key = file.path
-  const hit = sessionEventCache.get(key)
-  if (hit !== undefined && hit.mtime === stat.mtimeMs && hit.size === stat.size) return hit
-  const events = readSessionEvents(file.path).events
-  const rows = collectSkillToolEvidence(events, { window: SESSION_WINDOW })
-  const entry = { mtime: stat.mtimeMs, size: stat.size, rows }
-  sessionEventCache.set(key, entry)
-  return entry
-}
-
-/** Skill → tool edges actually observed in recent session logs. */
-function collectSessionEdges(warnings) {
-  // dshHome() already resolves to the .dsh directory itself ($DSH_HOME, or
-  // ~/.dsh). Appending .dsh again pointed at $DSH_HOME/.dsh/sessions, which does
-  // not exist, so every session-evidence read came back empty (#177).
-  const root = join(dshHome(), 'sessions')
-  const files = listSessionFiles(root, SESSION_FILE_LIMIT)
-  const merged = new Map()
-  let decoded = 0
-  for (const file of files) {
-    let rows
-    try {
-      rows = readSessionEventsCached(file).rows
-      decoded += 1
-    } catch (error) {
-      continue
-    }
-    for (const row of rows) {
-      for (const [tool, count] of row.tools) {
-        const key = `${row.skill}\u0000${tool}`
-        merged.set(key, (merged.get(key) ?? 0) + count)
-      }
-    }
-  }
-  const failed = files.length - decoded
-  if (files.length > 0 && decoded === 0) {
-    warnings.push({ code: 'sessions-unreadable', message: '最近会话日志全部解析失败，会话实证已跳过' })
-  } else if (failed > 0) {
-    warnings.push({
-      code: 'sessions-partial',
-      message: `${failed}/${files.length} 个会话文件解析失败，会话实证可能不完整`,
-    })
-  }
-  return [...merged.entries()].map(([key, count]) => {
-    const [skill, tool] = key.split('\u0000')
-    return { skill, tool, count }
-  })
 }
 
 /** Every skill reachable from this working directory, disk first, runtime after. */
@@ -351,19 +243,6 @@ function annotateToggleability(ctx, snapshot) {
   }
 }
 
-/**
- * The id a profile patch addresses: `include:` is a tree prefix, not part of
- * the id.
- *
- * Lives here because the snapshot classifier and the toggle route must derive
- * it identically; `lib/global-toggle.js` imports it from this module rather
- * than keeping a second copy.
- */
-export function patchIdOf(entry) {
-  const id = typeof entry.options?.id === 'string' ? entry.options.id : entry.id
-  return typeof id === 'string' ? id.replace(/^include:/, '') : String(id)
-}
-
 /** Build one snapshot from scratch. */
 async function build(ctx) {
   const warnings = []
@@ -403,7 +282,7 @@ async function build(ctx) {
   // Only an ENABLED mcp-client row mounts everywhere. A disabled row is a
   // registration (the panel's "仅注册" state) and must not read as mounted.
   const mcpServers = rows
-    .filter((row) => row.name === MCP_CLIENT_MODULE && row.enabled !== false)
+    .filter((row) => isMcpServerModule(row.name) && row.enabled !== false)
     .map((row) => row.config?.serverName)
     .filter((server) => typeof server === 'string')
 
@@ -479,18 +358,6 @@ async function build(ctx) {
   return snapshot
 }
 
-/** The cached snapshot while it is still fresh, otherwise null. */
-function cachedSnapshot() {
-  if (cache.payload === null) return null
-  return Date.now() - cache.at < CACHE_MS ? cache.payload : null
-}
-
-/** A write makes the cached snapshot a lie; drop it instead of serving stale state. */
-export function invalidateSnapshot() {
-  cache.at = 0
-  cache.payload = null
-}
-
 /**
  * The snapshot, cached unless a rebuild is asked for.
  *
@@ -506,19 +373,16 @@ export function invalidateSnapshot() {
  */
 export async function getSnapshot(ctx, { refresh = false } = {}) {
   if (!refresh) {
-    const warm = cachedSnapshot()
+    const warm = readWarmSnapshot()
     if (warm !== null) return warm
   }
   if (refresh && snapshotRefresh !== null) return snapshotRefresh
   const rebuild = (async () => {
     const payload = await build(ctx)
-    cache.at = Date.now()
-    cache.payload = payload
     // Observability only: how many times this process actually rebuilt. The
     // cache is otherwise invisible from outside, so a test cannot tell a reused
     // entry from a rebuilt one without a clock it does not control.
-    cache.builds += 1
-    payload.buildCount = cache.builds
+    payload.buildCount = writeSnapshot(payload)
     return payload
   })()
   if (refresh) {
@@ -531,4 +395,3 @@ export async function getSnapshot(ctx, { refresh = false } = {}) {
   }
   return rebuild
 }
-

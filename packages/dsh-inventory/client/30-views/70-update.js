@@ -1,67 +1,4 @@
-    function apply(ctx) {
-      ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-inventory: dictionaries')
-      ctx.effect(installStyles, 'dsh-inventory: styles')
-      const t = ctx.locale.bind(NS)
-
-      // Sidebar entry and main panel share the same id/key, so selecting the
-      // entry routes the shell to this panel (same contract as the shipped
-      // prompt-inject sidebar panel).
-      ctx.slots.inject('sidebar.panellist', () =>
-        ctx.slots.register(
-          {
-            name: 'sidebar.panellist',
-            id: 'inventory',
-            order: 20,
-            label: () => t('panel'),
-            locale: NS,
-          },
-          SidebarIcon,
-        ),
-      )
-      ctx.slots.inject('main', () =>
-        ctx.slots.register(
-          {
-            name: 'main',
-            key: 'inventory',
-            locale: NS,
-            inject: () => ({
-              t,
-              back: () => ctx.layout.selectPanel(null),
-            }),
-          },
-          InventoryPanel,
-        ),
-      )
-
-      // The Plugins page's own slots: a button at the head of a bundle's detail
-      // page and a tag beside its version. Both filter on this checkout's bundle
-      // list, so a foreign package renders nothing.
-      ctx.slots.inject('plugins.detail.actions', () =>
-        ctx.slots.register(
-          { name: 'plugins.detail.actions', id: 'inventory-update', order: 10, locale: NS, inject: () => ({ t }) },
-          PluginUpdateAction,
-        ),
-      )
-      ctx.slots.inject('plugins.detail.badge', () =>
-        ctx.slots.register(
-          { name: 'plugins.detail.badge', id: 'inventory-update-badge', order: 10, locale: NS, inject: () => ({ t }) },
-          PluginUpdateBadge,
-        ),
-      )
-    }
-
-    /**
-     * The update affordances on the Plugins page (issue #45).
-     *
-     * Two slots, one source of truth: `plugins.detail.actions` draws the button,
-     * `plugins.detail.badge` the tag beside the version. Both render `null` for
-     * any package that is not in this checkout's bundle list, so every other
-     * plugin page on the page looks exactly as it did before.
-     *
-     * A recomposition cannot be rolled back, so the click asks first and the
-     * request itself is what decides whether an update may start — the browser
-     * never decides that.
-     */
+    // ---- view: the Plugins page affordances (update badge + action) -----------
     const UPDATE_ROUTE = '/inventory/plugin-update'
     const UPDATE_APPLY_ROUTE = '/inventory/plugin-update/apply'
 
@@ -137,23 +74,10 @@
       const state = useUpdateState()
       const row = updateRowFor(state, subject)
       if (row === null || row.updatable !== true) return null
-      return h(
-        'span',
-        {
-          style: {
-            display: 'inline-flex',
-            alignItems: 'center',
-            height: '20px',
-            padding: '0 8px',
-            borderRadius: '999px',
-            background: C.fill,
-            color: C.secondary,
-            fontSize: '11px',
-            fontWeight: 600,
-          },
-        },
-        `${t('updateBadge')} ${row.version} → ${row.nextVersion}`,
-      )
+      // D9: this was a hand-rolled pill (20px tall, 999px radius, its own fill)
+      // sitting next to the panel's Badge. It is the same semantic object, so it
+      // IS the Badge: one height, one radius token, one surface.
+      return h(Badge, { label: `${t('updateBadge')} ${row.version} → ${row.nextVersion}`, tone: 'info' })
     }
 
     function PluginUpdateAction({ subject, t }) {
@@ -221,24 +145,27 @@
             : `${t('updateDone')} · ${restart.restartReason ?? restart.application}`
 
       if (row.updatable !== true) {
-        return h('span', { style: { ...T.caption, color: C.secondary } }, verdict ?? t('updateCurrent'))
+        return h('div', { 'data-inv-slot': 'plugin-update' }, h(Hint, null, verdict ?? t('updateCurrent')))
       }
 
+      // The progress line and the failure line are the same Notice: `info` while
+      // the update runs, `danger` with the host's own reason when it did not. The
+      // verdict (what the restart actually did) is a success line.
+      //
+      // `data-inv-slot` is the design layer's token scope OUTSIDE the panel: this
+      // slot lives on the Plugins page, where `.inv-page` (the token block) is not
+      // an ancestor, so without it the button would have no accent fill at all. An
+      // attribute rather than a class: it marks a mount point, not a styled thing.
       return h(
         'div',
-        { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'inv-seg-btn inv-primary',
-            style: { ...S.primary, ...(busy ? { opacity: 0.5, cursor: 'default' } : {}) },
-            disabled: busy,
-            onClick: busy ? undefined : onClick,
-          },
-          t('updateTo').replace('{version}', String(row.nextVersion ?? '')),
-        ),
-        note === null ? null : h('span', { style: { ...T.caption, color: C.secondary } }, note),
-        verdict === null ? null : h('span', { style: { ...T.caption, color: C.secondary } }, verdict),
+        { 'data-inv-slot': 'plugin-update', style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: space(SPACE.sm), minWidth: 0 } },
+        h(Button, {
+          kind: 'primary',
+          label: t('updateTo').replace('{version}', String(row.nextVersion ?? '')),
+          disabled: busy,
+          onClick: busy ? undefined : onClick,
+        }),
+        note === null ? null : h(Notice, { t, tone: busy ? 'info' : 'danger', icon: false, text: note }),
+        verdict === null ? null : h(Notice, { t, tone: 'success', icon: false, text: verdict }),
       )
     }

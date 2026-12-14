@@ -19,6 +19,19 @@ const PLAIN_ID = /^[A-Za-z0-9_./@-]+$/
 const ID_LINE = /^-\s*id:\s*(.+)$/
 const FIELD_LINE = /^\s+([A-Za-z0-9_-]+):\s*(.*)$/
 
+/**
+ * The id a patch addresses: `include:` is a tree prefix, not part of the id.
+ *
+ * It lives beside the patch reader because every caller is a patch caller: the
+ * snapshot classifier and the global switch must derive the id identically, or
+ * a row is reported under one id and written under another (#531 moved this out
+ * of the snapshot aggregator, which only ever borrowed it).
+ */
+export function patchIdOf(entry) {
+  const id = typeof entry.options?.id === 'string' ? entry.options.id : entry.id
+  return typeof id === 'string' ? id.replace(/^include:/, '') : String(id)
+}
+
 function quoteId(id) {
   return PLAIN_ID.test(id) ? id : JSON.stringify(id)
 }

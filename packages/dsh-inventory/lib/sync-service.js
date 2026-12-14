@@ -14,7 +14,6 @@
 
 import { buildManifest } from './manifest.js'
 import {
-  buildFleetDocument,
   flattenFleet,
   LEGACY_ID,
   machineCount,

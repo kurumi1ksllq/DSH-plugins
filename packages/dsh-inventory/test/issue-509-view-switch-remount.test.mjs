@@ -25,7 +25,10 @@ import { makeReactRuntime } from './support/react-runtime.mjs'
  * 本文件即变红。
  */
 
-const PANEL = readFileSync(new URL('../client/95-panel.js', import.meta.url), 'utf8')
+const PANEL = readFileSync(new URL('../client/20-shell/20-panel.js', import.meta.url), 'utf8')
+// #531: the overview's live-settings rows moved into the overview view module.
+// The mount points stayed in the shell; the row builders went with their view.
+const OVERVIEW = readFileSync(new URL('../client/30-views/10-overview.js', import.meta.url), 'utf8')
 
 /** Count how many times `h(Component,` appears at a render site. */
 function mountCount(component) {
@@ -56,26 +59,29 @@ test('#509 挂载点由常驻宿主承载，按视图切显隐而非增删', () 
     )
   }
 
-  // persistentHost 必须真的用 display:none 而不是从树里移除。
+  // persistentHost 必须真的隐藏而不是从树里移除（#531：显隐走 inv-hidden 类，
+  // 不再用三份内联样式表达可见性）。
   assert.match(PANEL, /const persistentHost = \(key, visible, node\) =>/, 'persistentHost 定义缺失')
-  assert.match(PANEL, /display: 'none'/, 'persistentHost 隐藏时必须用 display:none，不能返回 null')
+  assert.match(PANEL, /className: visible \? 'inv-host' : 'inv-host inv-hidden'/, 'persistentHost 隐藏时必须用 inv-hidden 类，不能返回 null')
   assert.match(PANEL, /hidden: visible \? undefined : true/, 'persistentHost 必须同时设 hidden 属性')
 })
 
 test('#509 总览里的 live 入口改成导航，不再原地展开同一组件', () => {
   // 总览里允许出现的是「跳转行」，不是组件本身。
-  assert.match(PANEL, /const liveSectionRow = \(key, title, hint, target\) =>/, '总览 live 行构造器缺失')
-  assert.match(PANEL, /onClick: \(\) => setView\(target\)/, '总览 live 行必须跳转到目标视图')
+  // #531 t5：跳转行改用 Section 的 link 变体（与段头同一个外壳，D3），所以这里
+  // 断言「三条 link 段各自跳转」，而不是某个本地构造器的名字。
+  const liveBlock = OVERVIEW.slice(OVERVIEW.indexOf('const liveSections = ['))
+  assert.match(liveBlock, /variant: 'link'/, '总览 live 行必须声明 link 变体')
+  for (const target of ['providers', 'credentials', 'prompt']) {
+    assert.match(liveBlock, new RegExp(`state\\.setView\\('${target}'\\)`), `总览 live 行必须跳到 ${target} 视图`)
+  }
 
-  const liveSectionRowBlock = PANEL.slice(
-    PANEL.indexOf('const liveSectionRow'),
-    PANEL.indexOf('const liveSections'),
-  )
+  // 组件本身绝不能出现在总览视图里：那会造出第二个挂载点。
   for (const component of ['WebSearchProviders', 'CredentialVault', 'PromptInjector']) {
     assert.doesNotMatch(
-      liveSectionRowBlock,
+      OVERVIEW,
       new RegExp(component),
-      `总览跳转行里不得内嵌 ${component}：那会造出第二个挂载点`,
+      `总览里不得内嵌 ${component}：那会造出第二个挂载点`,
     )
   }
 })
@@ -83,7 +89,7 @@ test('#509 总览里的 live 入口改成导航，不再原地展开同一组件
 test('#509 同步面板的表单态不会被重挂载重置', () => {
   // SyncPanel 的 seed 由 ref 控制，重挂载会让 ref 归零并重新从服务端 seed。
   // 它的单一挂载点保证了不会发生，这里钉住这个前提。
-  const syncSource = readFileSync(new URL('../client/60-sync.js', import.meta.url), 'utf8')
+  const syncSource = readFileSync(new URL('../client/30-views/30-sync.js', import.meta.url), 'utf8')
   assert.match(syncSource, /const seeded = React\.useRef\(false\)/, 'SyncPanel 的表单 seed 由 ref 控制')
   assert.equal(mountCount('SyncPanel'), 1, 'SyncPanel 重挂载即重新 seed，必须只有一个挂载点')
 })
@@ -204,10 +210,13 @@ function hostsOf(tree) {
       for (const child of node) walk(child)
       return
     }
-    const key = node.props?.key
+    // #531：宿主带 data-host 标记（React key 现在加了命名空间前缀，避免与总览
+    // 的 live 跳转行同名——两者是同一个父级下的兄弟，同名 key 会让 React 复用
+    // 行节点当宿主，隐藏的宿主不再是「隐藏」，而是被换成了另一棵子树）。
+    const key = node.props?.['data-host']
     if (key === 'providers' || key === 'credentials' || key === 'prompt' || key === 'sync') {
       // 只认宿主：它是带 hidden 或 display 控制的那层 div。
-      if (node.props?.hidden === true || node.props?.style?.display !== undefined) {
+      if (node.props?.hidden === true || node.props?.style?.display !== undefined || node.props?.className !== undefined) {
         found[key] = { present: true, hasContent: textOf509(node).length > 0 || (node.children ?? []).length > 0 }
       }
     }

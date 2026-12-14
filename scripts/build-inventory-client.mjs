@@ -7,10 +7,17 @@
  * script concatenates the ordered parts in packages/dsh-inventory/client/
  * and verifies the result matches the committed artifact (add --check to
  * fail instead of rewrite, used by tests to prevent drift).
+ *
+ * Order and membership come from scripts/client-parts.mjs, which is also what
+ * test/client-build.test.mjs asserts against: one algorithm, two callers, so a
+ * part can never be ordered one way by the build and another way by the test.
+ * Parts may be grouped one level deep (`30-views/10-overview.js`).
  */
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+
+import { listParts } from './client-parts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pkgDir = join(here, '..', 'packages', 'dsh-inventory')
@@ -18,13 +25,11 @@ const partsDir = join(pkgDir, 'client')
 const outFile = join(pkgDir, 'client.js')
 
 const banner = readFileSync(join(partsDir, '.banner.js'), 'utf8')
-const parts = readdirSync(partsDir)
-  .filter((name) => /^\d{2,}-.*\.js$/.test(name))
-  .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10) || (a < b ? -1 : 1))
-const body = parts.map((name) => {
-  const text = readFileSync(join(partsDir, name), 'utf8')
+const parts = listParts(partsDir)
+const body = parts.map((part) => {
+  const text = readFileSync(part.path, 'utf8')
   if (text !== '' && !text.endsWith('\n')) {
-    console.error(name + ': part does not end with a newline — concatenation would fuse its last line into the next part')
+    console.error(part.name + ': part does not end with a newline — concatenation would fuse its last line into the next part')
     process.exit(1)
   }
   return text

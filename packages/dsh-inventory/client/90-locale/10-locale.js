@@ -1,44 +1,12 @@
-
-window.__ModuleLoader__.load({
-  id: 'dsh-inventory',
-  factory(require) {
-    const React = require('react')
-    const h = React.createElement
-
-    const NS = 'inventory'
-    const ROUTE = '/inventory/snapshot'
-    const WORKSPACE_ROUTE = '/inventory/workspace'
-    const GLOBAL_ROUTE = '/inventory/global'
-    const VAULT_ROUTE = '/inventory/vault'
-    const SYNC_ROUTE = '/inventory/sync'
-    const SYNC_CONFIG_ROUTE = '/inventory/sync/config'
-    const SYNC_PREVIEW_ROUTE = '/inventory/sync/preview'
-    const SYNC_APPLY_ROUTE = '/inventory/sync/apply'
-
-    // Skills hidden one by one from the list, by name. Shared by the overview
-    // and every workspace page, and remembered across panel opens.
-    const HIDDEN_SKILLS_KEY = 'dsh-inventory:hidden-skills'
-
-    function readHiddenSkills() {
-      try {
-        const stored = JSON.parse(window.localStorage.getItem(HIDDEN_SKILLS_KEY) ?? '[]')
-        return Array.isArray(stored) ? stored.filter((name) => typeof name === 'string') : []
-      } catch {
-        // No localStorage (test harness, private mode) or garbage stored: hide nothing.
-        return []
-      }
-    }
-
-    function writeHiddenSkills(names) {
-      try {
-        window.localStorage.setItem(HIDDEN_SKILLS_KEY, JSON.stringify(names))
-      } catch {
-        // Hiding still works for this panel even when it cannot be remembered.
-      }
-    }
-
+    // ---- locale: zh/en -------------------------------------------------------
+    //
+    // The two dictionaries keep their original source SHAPE, and the repo
+    // contracts address it: four-space declarations, six-space keys, a closing
+    // brace at four spaces. test/client.test.mjs locates both blocks by that
+    // shape and test/locale-contract.test.mjs brace-walks them, so the comment
+    // itself must not spell the declarations out — naming them here would move
+    // the anchor a locator looks for.
     const zh = {
-      tab: '工具管理',
       panel: '工具管理',
       back: '返回对话',
       title: '工具管理',
@@ -54,32 +22,30 @@ window.__ModuleLoader__.load({
       packages: '插件包',
       packagesHint: 'profile 声明的依赖与 bundle 清单',
       mcp: 'MCP 服务器',
-      mcpHint: '由 @deepseek-ai/dsh-mcp-client 条目提供',
+      mcpHint: '由 @deepseek-ai/dsh-mcp-client 或 @deepseek-ai/dsh-mcp-manager/server 条目提供',
       skills: '技能',
       skillsHint: '磁盘扫描（含被屏蔽的桩）+ 运行时注册',
       warnings: '注意事项',
+      // Notice (D4): the fold above the eighth entry says how many are left.
+      warningsMore: '还有 {count} 条',
+      warningsCollapse: '收起',
       orphan: '未安装',
       loaded: '已加载',
       inactive: '未激活',
       noRow: '无自身加载行',
       declaresDeps: '依赖',
-      declaresBundle: 'bundle',
-      enabled: '已启用',
       disabled: '已停用',
       shadowed: '已屏蔽',
-      runtimeSnap: '运行时注册',
       statusConnected: '已连接',
       statusNoTools: '无工具',
+      noTools: '这个 MCP 服务器还没有暴露工具。',
       statusFailed: '失败',
       toolsCount: '个工具',
-      config: '配置',
-      noConfig: '无配置字段',
       edges: '指向的工具',
       noEdges: '未识别到工具引用',
       skillAssets: '资产',
       skillAssetRefs: '文件引用',
       skillRefMissing: '引用缺失',
-      noSkillRefs: '没有文件引用。',
       skillAssetsHint: '含 refs/ 下的附属资源',
       edgeKindTool: '注册工具',
       edgeKindMcp: 'MCP 服务',
@@ -90,10 +56,8 @@ window.__ModuleLoader__.load({
       confidenceLow: '低可信',
       confidenceObserved: '会话实证',
       edgeCount: '会话命中 {count} 次',
-      clickExpand: '展开',
-      clickCollapse: '收起',
       noSkills: '没有发现技能。',
-      hiddenSkillsEmpty: '技能都隐藏了。工具栏的「显示已隐藏」可以把它们放出来。',
+      hiddenSkillsEmpty: '技能都隐藏了。技能段的「显示已隐藏」可以把它们放出来。',
       noMcp: '没有配置 MCP 服务器。',
       noPackages: 'profile 没有声明插件。',
       showOfficial: '显示官方',
@@ -124,15 +88,12 @@ window.__ModuleLoader__.load({
       wsSourceProjectDsh: '项目 .dsh/skills',
       wsSourceProjectAgents: '项目 .agents/skills',
       wsSourceBundled: '随包提供',
-      wsCount: '个工作区',
       wsOpen: '打开',
       wsBackToList: '工作区列表',
       wsMcpSection: 'MCP 服务器',
       wsSkillsSection: '技能',
       wsSwitchOn: '已开启',
       wsSwitchOff: '已关闭',
-      wsDeclaredCount: '已声明',
-      wsEnabledCount: '已开',
       wsGlobalMounted: '全局已挂载',
       wsGlobalDuplicate: '重复挂载',
       wsSameNameConflict: '与全局同名',
@@ -158,12 +119,24 @@ window.__ModuleLoader__.load({
       toggleOn: '启用',
       toggleOff: '停用',
       globalToggleFailed: '全局开关失败',
-      globalToggling: '处理中…',
       toggleUnavailableProject: '项目级技能',
       toggleUnavailableMcp: '该条目无法持久化开关',
+      // C5 (#531 t9): the badge quotes the host's own disabledReason instead of
+      // guessing one. Unknown reasons fall back to the two generic sentences above.
+      toggleReasonNoPatch: '本机没有可写的 patch',
+      toggleReasonVaulted: '在保险库中',
+      toggleReasonRuntime: '运行时注册，无磁盘文件',
+      toggleReasonUnreadable: '技能文件不可读',
+      toggleReasonProjectScope: '项目级技能',
+      // C6: why a whole section's switches are off.
+      globalToggleLocked: '本机无法持久化全局开关，本段开关已禁用',
+      globalToggleLockedNoPatch: '本机没有可写的 patch，全局开关不可用',
+      // C1: a refresh that failed while data was already on screen used to be silent.
+      refreshFailed: '刷新失败，显示的还是上一次的数据',
+      // Design review ruling 3: the diff card is the manifest DIFF, not the page.
+      syncDiffTitle: '清单差异',
       restartNeeded: '下次启动生效',
       globalHint: '已启用的排在前面',
-      toggleSuccess: '已更新',
       'source_home-patch': 'home patch',
       'source_profile-patch': 'profile patch',
       registryOnly: '仅注册',
@@ -204,19 +177,12 @@ window.__ModuleLoader__.load({
       syncTokenHint: '只用来写清单仓库，存在 $DSH_HOME/plugin-sync.json，不会被发布。',
       syncSave: '保存配置',
       syncSaved: '配置已保存',
-      syncSaveFailed: '保存配置失败',
       syncRefresh: '读取清单',
-      syncLoading: '正在读取清单…',
       syncCanPublish: '可发布',
       syncCanPull: '可拉取',
       syncNo: '不可用',
-      syncManifestMeta: '清单',
-      syncGeneratedAt: '清单生成于',
       syncFleet: '舰队清单：{count} 台机器 · 本机 {machine}',
       syncFleetSelf: '本机清单（舰队格式升级将在下次发布时完成）',
-      syncViaRaw: 'raw.githubusercontent',
-      syncViaApi: 'GitHub API',
-      syncViaGit: 'git clone',
       syncStatusMissing: '缺失',
       syncStatusOutdated: '版本不同',
       syncStatusBlocked: '本机不适用',
@@ -224,18 +190,15 @@ window.__ModuleLoader__.load({
       syncStatusCurrent: '已一致',
       syncStatusLocalOnly: '本机独有',
       syncStatusSkip: '跳过',
-      syncSelectable: '可装',
       syncSelectAll: '全选可装项',
       syncClearAll: '清空',
       syncInstall: '安装选中',
       syncInstalling: '正在安装…',
       syncInstalled: '已安装 {count} 项',
-      syncInstallFailed: '安装失败',
       syncPublish: '发布本机清单（合并入舰队）',
       syncPublishing: '正在发布…',
       syncPublished: '已发布',
       syncPublishUnchanged: '内容没变，未产生提交',
-      syncPublishFailed: '发布失败',
       syncPreview: '预览清单',
       syncPreviewTitle: '将发布的内容',
       syncPreviewRedacted: '脱敏报告',
@@ -373,7 +336,6 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      tab: 'Tools',
       panel: 'Tools',
       back: 'Back to chat',
       title: 'Tools',
@@ -389,32 +351,29 @@ window.__ModuleLoader__.load({
       packages: 'Plugin packages',
       packagesHint: 'Dependencies and bundles declared by the profile',
       mcp: 'MCP servers',
-      mcpHint: 'Rows served by @deepseek-ai/dsh-mcp-client',
+      mcpHint: 'Rows served by @deepseek-ai/dsh-mcp-client or @deepseek-ai/dsh-mcp-manager/server',
       skills: 'Skills',
       skillsHint: 'Disk scan (including shadowed stubs) plus runtime registrations',
       warnings: 'Notes',
+      warningsMore: '{count} more',
+      warningsCollapse: 'Show less',
       orphan: 'missing',
       loaded: 'loaded',
       inactive: 'not active',
       noRow: 'no own row',
       declaresDeps: 'dependency',
-      declaresBundle: 'bundle',
-      enabled: 'enabled',
       disabled: 'disabled',
       shadowed: 'shadowed',
-      runtimeSnap: 'runtime',
       statusConnected: 'connected',
       statusNoTools: 'no tools',
+      noTools: 'This MCP server exposes no tools yet.',
       statusFailed: 'failed',
       toolsCount: 'tools',
-      config: 'Config',
-      noConfig: 'no config fields',
       edges: 'Tools it points at',
       noEdges: 'No tool reference detected',
       skillAssets: 'assets',
       skillAssetRefs: 'file refs',
       skillRefMissing: 'missing ref',
-      noSkillRefs: 'No file reference detected.',
       skillAssetsHint: 'includes files under refs/',
       edgeKindTool: 'registered tool',
       edgeKindMcp: 'MCP server',
@@ -425,10 +384,8 @@ window.__ModuleLoader__.load({
       confidenceLow: 'low',
       confidenceObserved: 'session evidence',
       edgeCount: '{count} calls seen',
-      clickExpand: 'Expand',
-      clickCollapse: 'Collapse',
       noSkills: 'No skills found.',
-      hiddenSkillsEmpty: 'Every skill is hidden. "Show hidden" in the toolbar brings them back.',
+      hiddenSkillsEmpty: 'Every skill is hidden. "Show hidden" in the skills section brings them back.',
       noMcp: 'No MCP server configured.',
       noPackages: 'The profile declares no plugins.',
       showOfficial: 'Show official',
@@ -455,15 +412,12 @@ window.__ModuleLoader__.load({
       wsSourceProjectDsh: 'project .dsh/skills',
       wsSourceProjectAgents: 'project .agents/skills',
       wsSourceBundled: 'bundled',
-      wsCount: 'workspaces',
       wsOpen: 'Open',
       wsBackToList: 'Workspace list',
       wsMcpSection: 'MCP servers',
       wsSkillsSection: 'Skills',
       wsSwitchOn: 'on',
       wsSwitchOff: 'off',
-      wsDeclaredCount: 'declared',
-      wsEnabledCount: 'on',
       wsGlobalMounted: 'mounted globally',
       wsGlobalDuplicate: 'mounted twice',
       wsSameNameConflict: 'same name as global',
@@ -489,12 +443,19 @@ window.__ModuleLoader__.load({
       toggleOn: 'On',
       toggleOff: 'Off',
       globalToggleFailed: 'Global toggle failed',
-      globalToggling: 'Working…',
       toggleUnavailableProject: 'Project skill',
       toggleUnavailableMcp: 'Not switchable',
+      toggleReasonNoPatch: 'No writable patch on this machine',
+      toggleReasonVaulted: 'In the vault',
+      toggleReasonRuntime: 'Registered at runtime (no file)',
+      toggleReasonUnreadable: 'Skill file is unreadable',
+      toggleReasonProjectScope: 'Project skill',
+      globalToggleLocked: 'This machine cannot persist global switches — they are disabled here',
+      globalToggleLockedNoPatch: 'No writable patch on this machine, so global switches are unavailable',
+      refreshFailed: 'Refresh failed — showing the previous snapshot',
+      syncDiffTitle: 'Manifest diff',
       restartNeeded: 'Takes effect next start',
       globalHint: 'Enabled first',
-      toggleSuccess: 'Updated',
       'source_home-patch': 'home patch',
       'source_profile-patch': 'profile patch',
       registryOnly: 'Registry only',
@@ -539,19 +500,12 @@ window.__ModuleLoader__.load({
       syncTokenHint: 'Used only to write the manifest repository, stored in $DSH_HOME/plugin-sync.json, never published.',
       syncSave: 'Save configuration',
       syncSaved: 'Configuration saved',
-      syncSaveFailed: 'Could not save configuration',
       syncRefresh: 'Read manifest',
-      syncLoading: 'Reading the manifest…',
       syncCanPublish: 'Can publish',
       syncCanPull: 'Can pull',
       syncNo: 'unavailable',
-      syncManifestMeta: 'Manifest',
-      syncGeneratedAt: 'Manifest generated',
       syncFleet: 'Fleet manifest: {count} machines · this machine {machine}',
       syncFleetSelf: 'Local manifest (fleet format migrates on next publish)',
-      syncViaRaw: 'raw.githubusercontent',
-      syncViaApi: 'GitHub API',
-      syncViaGit: 'git clone',
       syncStatusMissing: 'Missing',
       syncStatusOutdated: 'Version differs',
       syncStatusBlocked: 'Not usable here',
@@ -559,18 +513,15 @@ window.__ModuleLoader__.load({
       syncStatusCurrent: 'Up to date',
       syncStatusLocalOnly: 'Local only',
       syncStatusSkip: 'Skipped',
-      syncSelectable: 'installable',
       syncSelectAll: 'Select all installable',
       syncClearAll: 'Clear',
       syncInstall: 'Install selected',
       syncInstalling: 'Installing…',
       syncInstalled: 'Installed {count}',
-      syncInstallFailed: 'Install failed',
       syncPublish: 'Publish (merge into fleet)',
       syncPublishing: 'Publishing…',
       syncPublished: 'Published',
       syncPublishUnchanged: 'No change, no commit created',
-      syncPublishFailed: 'Publish failed',
       syncPreview: 'Preview manifest',
       syncPreviewTitle: 'What would be published',
       syncPreviewRedacted: 'Redaction report',
@@ -706,33 +657,3 @@ window.__ModuleLoader__.load({
       credentialKindDatabase: 'Database',
       credentialKindOther: 'Other',
     }
-
-    // Tokens the theme actually defines. Fills that must read on both themes are
-    // derived from label tokens with color-mix, so they never fall back to a
-    // colour that only looks right in one theme.
-    const C = {
-      text: 'var(--dsw-alias-label-primary, #1f2328)',
-      secondary: 'var(--dsw-alias-label-secondary, #6b7280)',
-      hairline: 'var(--dsw-alias-border-l2, rgba(0,0,0,0.12))',
-      // No `card` token: since #500 the card surface is a gradient built from
-      // `text` over `base` (see S.card), so a flat card colour no longer exists.
-      base: 'var(--dsw-alias-bg-base, #fff)',
-      accent: 'var(--dsw-alias-button-info-fill, #4176e6)',
-      danger: 'var(--dsw-alias-state-error-primary, #d14343)',
-      success: 'var(--dsw-alias-state-success-primary, #1f9d55)',
-      warning: 'var(--dsw-static-amber-500, #b7791f)',
-      // A quiet fill for search fields, segmented tracks and chips. 12% of the
-      // label colour composites to a light grey on light and a raised dark grey
-      // on dark — one value, both themes.
-      fill: 'color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 12%, transparent)',
-      fillStrong: 'color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 20%, transparent)',
-      // Inverted pill: label colour as the fill, page colour as the text. Reads
-      // ~15:1 in light and ~13:1 in dark, and it is the only selected-state
-      // treatment that stays legible when the accent token inverts.
-      invertedFill: 'var(--dsw-alias-label-primary, #1f2328)',
-      invertedText: 'var(--dsw-alias-bg-base, #fff)',
-      // iOS systemGray for the off switch track: 3:1+ against both page colours.
-      switchOff: 'color-mix(in srgb, var(--dsw-alias-label-secondary, #6b7280) 72%, transparent)',
-      knob: '#fff',
-    }
-

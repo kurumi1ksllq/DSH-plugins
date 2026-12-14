@@ -11,7 +11,45 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 109 个条目
+> 本段现有 110 个条目
+### dsh-inventory 0.17.0 — host/client 双侧按域解耦 + 面板设计系统(#531)
+
+**问题**：`index.js` 虽在 #529 拆过一次，但 `lib/` 30 个模块仍是平铺导入、跨域直接读写对方状态，
+循环依赖只能靠人记；client 的 12 个分片按「样式 / 共享 UI / 各视图」混排，`20-styles.js` 一个文件
+同时装 token、布局与伪状态，每个视图自己拼卡片、自己造提示块；面板上有三处已确认的显示缺陷：
+「显示已隐藏」出现在无关子视图、段头到展开面板的间距与其他块不同源、注意事项块与其它控件不同形。
+
+**改法**：不新增运行时依赖、不扩接口，先把重复与死代码删掉再谈结构。
+
+- host：新增 `lib/shared/{snapshot-cache,mcp-client}.js` 收口跨域可变状态与 MCP 模块常量；
+  `lib/domains/` 建 9 个域入口（snapshot / skills / mcp / workspace / vault / sync / update / commands），
+  跨域只走入口，`index.js` 收成 171 行装配层（导出、`name`/`inject`/`apply`、`SURFACE` 路由表）
+- client：分片按层重组为 `00-runtime / 10-design / 20-shell / 30-views / 90-locale / 99-boot`，
+  `client.js` 仍是构建产物（`node scripts/build-inventory-client.mjs`）
+- 设计系统：`10-design/00-tokens` 只留一套 4px 刻度；`20-primitives` 一处定义
+  Field / Input(secret) / TextArea / Select / Hint / ValueRow / Button / Notice / ListRow / SectionBar；
+  五个配置视图里自造的 toast / notice / warn / 内联 label 全部删除，统一成 `Notice(tone)`
+- 逻辑缺陷：「显示已隐藏」只出现在技能相关面（总览技能段、工作区详情技能段），
+  其余五视图与插件更新槽为 0；段头→面板与块间间距同源（8px 组内 / 16px 组间）；
+  注意事项块改用与其它条目同一套 icon 位与左缘；段头/折叠头补 `:focus-visible` 焦点环
+- 功能修复：快照的 MCP 段此前只认 `@deepseek-ai/dsh-mcp-client` 行，本机已迁到
+  `@deepseek-ai/dsh-mcp-manager/server`，导致线上 MCP 段恒为空——改为谓词 `isMcpServerModule()`
+  同时识别两类行（本机 `counts.mcp` 0 → 6），payload 形状与错误文案未动
+- 正确性：并发快照请求加序号（旧响应不再覆盖新响应）、已有数据时刷新失败不再静默（常驻 Notice + 重试）、
+  提示词读取失败可重试、`disabledReason` 不再把「不可读」误标成「项目级技能」、sync busy 改多标签计数
+- 测试：新增 4 个 issue-531 测试文件（视图契约 / 配置视图 / 总览与工作区 / mcp-manager 行）+ t9 回归集，
+  并清掉 24 个历史死 locale 键与 5 个死 ctx 键
+
+**破坏性**：无对外契约变化——路由名、method、payload 形状、状态码、错误文案、`cordis.patch.yml` 行 id
+与包名全部未动；「更新两条路由不做 origin 校验、其余八条校验」的差异原样保留。
+内部文件布局变化（`lib/*` 与 `client/*` 的路径）属包内结构，不构成对外 API。
+
+**验证**：包内 764 tests / 762 pass / 0 fail / 2 条已授权 win32 skip；`pnpm verify` ok（9 bundles）；
+`node scripts/build-inventory-client.mjs --check` 绿。非单测验收见
+`docs/specs/issue-531-inventory-verification.md`（真实 apply + 真实路由 smoke 12 PASS、6 视图 + 详情 +
+更新槽 headless 全部 exit 0、24 张截图）。行为冻结：同一 stub ctx 下 HEAD 与重构后的 snapshot payload
+除 `generatedAt` 外无差异（归零后逐字节相同，见 PR）。
+
 ### dsh-inventory 0.16.2 — index.js 拆成职责单一的模块(#529)
 
 **问题**：`index.js` 1665 行、约 60 个顶层函数平铺在一起——快照聚合、路径与 patch 工具、

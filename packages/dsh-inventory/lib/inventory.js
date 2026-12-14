@@ -6,9 +6,10 @@
  * merge logic testable offline.
  */
 
+import { isMcpServerModule } from './shared/mcp-client.js'
+
 const SECRET_KEY = /(api[-_]?key|secret|token|passw|bearer|credential|authorization|private[-_]?key)/i
 const SECRET_FLAG = /^--?[A-Za-z0-9-]*(key|token|secret|passw|credential)[A-Za-z0-9-]*$/i
-const MCP_CLIENT_MODULE = '@deepseek-ai/dsh-mcp-client'
 const REDACTED = '<redacted>'
 
 /** Redact one argument value: header form, env form, inline flag, opaque token. */
@@ -161,7 +162,7 @@ export function buildSnapshot(input) {
   }))
 
   const mcp = (input.rows ?? [])
-    .filter((row) => row.name === MCP_CLIENT_MODULE)
+    .filter((row) => isMcpServerModule(row.name))
     .map((row) => {
       const config = row.config && typeof row.config === 'object' ? row.config : {}
       const server = typeof config.serverName === 'string' ? config.serverName : row.id
