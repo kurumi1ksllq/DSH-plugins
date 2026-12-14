@@ -26,6 +26,9 @@
       skills: '技能',
       skillsHint: '磁盘扫描（含被屏蔽的桩）+ 运行时注册',
       warnings: '注意事项',
+      // The in-section strip's caption: the TOTAL, not the folded remainder
+      // (issue 532 F1). `warningsMore` below still counts what is left over.
+      warningsCount: '注意事项 · {count} 条',
       // Notice (D4): the fold above the eighth entry says how many are left.
       warningsMore: '还有 {count} 条',
       warningsCollapse: '收起',
@@ -214,6 +217,7 @@
       syncErrorTitle: '同步出错',
       syncFetchError: '上次拉取失败',
       // Live sections: web-search providers and the injected prompt text.
+      liveSettings: '实时设置',
       providerHint: '余额按各家接口返回的单位显示，接口没有余额字段时给出中性提示。',
       providerPriorityHint: '顺序即调用优先级：排在最上面的提供方最先被调用，额度耗尽或报错时自动切到下一家。',
       providerSection: 'Web 搜索提供方',
@@ -355,6 +359,7 @@
       skills: 'Skills',
       skillsHint: 'Disk scan (including shadowed stubs) plus runtime registrations',
       warnings: 'Notes',
+      warningsCount: 'Notes · {count}',
       warningsMore: '{count} more',
       warningsCollapse: 'Show less',
       orphan: 'missing',
@@ -537,6 +542,7 @@
       syncFetchError: 'Last pull failed',
       syncErrorTitle: 'Sync error',
       // Live sections: web-search providers and the injected prompt text.
+      liveSettings: 'Live settings',
       providerHint: 'Balances use the unit each provider API reports; APIs without a balance field get a neutral hint.',
       providerPriorityHint: 'Order is call priority: the top provider is called first, and exhausted quota or errors fail over to the next one.',
       providerSection: 'Web search providers',

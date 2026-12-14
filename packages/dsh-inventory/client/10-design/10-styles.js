@@ -96,6 +96,12 @@
       // top padding were both "the gap after the title", and their sum (2 + 16)
       // made the first band 12px instead of the 16px rhythm.
       hero: { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), flexShrink: 0 },
+      /**
+       * The hero ROW (issue 532, D5): the title block and the generated-at stamp
+       * on one baseline-aligned row. The shell places the stamp; a view only
+       * returns its text, so no view learns where it sits.
+       */
+      heroRow: { display: 'flex', alignItems: 'flex-end', gap: space(SPACE.lg), flexShrink: 0, minWidth: 0 },
       h1: { ...T.large },
       subtitle: { ...T.caption, color: C.secondary, margin: 0, maxWidth: '64ch', lineHeight: 1.5, textWrap: 'pretty' },
       /**
@@ -116,22 +122,32 @@
         display: 'flex',
         flexDirection: 'column',
         gap: '2px',
-        width: '204px',
+        // B 案 (issue 532): 200px track, 8px inner padding.
+        width: '200px',
         flexShrink: 0,
-        padding: '10px',
+        padding: space(SPACE.sm),
         boxSizing: 'border-box',
         overflowY: 'auto',
       },
-      railGroup: { ...T.captionStrong, color: C.secondary, padding: '14px 10px 4px' },
+      /**
+       * Group captions are dividers, not controls: 11px / 600 / .08em, with the
+       * first group pulled up to the rail's own padding and the second one
+       * separated from the list above it (issue 532, B 案).
+       */
+      railGroup: { fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em', color: C.secondary, padding: '12px 10px 4px' },
+      railGroupFirst: { fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em', color: C.secondary, padding: `${space(SPACE.xs)} 10px 4px` },
+      /** The one hairline between the two groups (概览 / 配置). */
+      railDivider: { height: '1px', margin: `${space(SPACE.sm)} 2px 0`, background: 'var(--inv-hairline)', flexShrink: 0 },
       railItem: {
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
         minHeight: '36px',
-        // 36px tall inside a 22px-cornered rail: at 12px the arc filled the whole
-        // left/right edge and read as a leaf, next to the rail's own 22px corner.
-        // 8px is the same arc-to-height ratio as a chip (12px on 32px), so the
-        // tabs and the rail now read as one family.
+        // The tab's corner is `--inv-radius-tab`, which is
+        // `var(--inv-radius-control)` = 12px (issue 532, B 案): a 36px row inside
+        // the 22px rail takes the control arc, so the rail reads as one pane of
+        // rows rather than a pane full of second panes. Geometry only here — the
+        // radius itself lives in that one token in the stylesheet, not inline.
         padding: '0 10px',
         border: 'none',
         fontSize: T.caption.fontSize,
@@ -160,7 +176,17 @@
         minWidth: 0,
       },
       chipOn: { fontWeight: 600 },
-      stamp: { ...T.caption, color: C.secondary, marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' },
+      // The generated-at stamp: one line, never wraps, 12px, sits on the hero's
+      // bottom edge (paddingBottom 2 keeps it off the subtitle's baseline).
+      stamp: {
+        marginLeft: 'auto',
+        fontSize: '12px',
+        color: C.secondary,
+        paddingBottom: '2px',
+        whiteSpace: 'nowrap',
+        fontVariantNumeric: 'tabular-nums',
+        flexShrink: 0,
+      },
       searchWrap: {
         display: 'flex',
         alignItems: 'center',
@@ -188,11 +214,15 @@
       },
       stats: {
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))',
+        // Four cells, four equal columns (issue 532): auto-fit let the card
+        // reflow to two columns at 820px and read as a different component.
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
         gap: 0,
         flexShrink: 0,
       },
-      statCell: { display: 'flex', flexDirection: 'column', gap: '2px', padding: `${space(SPACE.md)} ${space(SPACE.lg)}`, flexShrink: 0 },
+      statCell: { display: 'flex', flexDirection: 'column', gap: '2px', padding: '11px 16px 10px', minWidth: 0 },
+      /** 1px hairline between stat cells; the first cell never takes one. */
+      statCellDivider: { borderLeft: '1px solid var(--inv-hairline)' },
       statLabel: { ...T.caption, color: C.secondary },
       statValue: { ...T.stat },
       sectionHead: {
@@ -207,10 +237,10 @@
         gap: '8px',
         width: '100%',
         padding: space(SPACE.md),
-        // The group separator. `.inv-section` no longer adds a second, wrapper
-        // margin on top of this one — that stacking (16 + 16) is what read as
-        // 32px between sections while the bar-to-pane gap was 8px.
-        marginTop: space(SPACE.lg),
+        // NO marginTop here (issue 532). The block rhythm has exactly one owner:
+        // the page column's own gap (S.page.gap = 16px). Every extra margin on a
+        // head band was a second definition of the same gap, and two flex
+        // margins never collapse — that is how sections measured 33px apart.
         // Two flex rules, both measured:
         //   minWidth 0 — the row may shrink below its children's summed
         //     min-content, so a long hint truncates instead of overflowing;
@@ -226,7 +256,6 @@
         textAlign: 'left',
         cursor: 'pointer',
         userSelect: 'none',
-        flexShrink: 0,
       },
       sectionTitle: { ...T.captionStrong, color: C.text },
       sectionCount: { ...T.caption, color: C.secondary, fontVariantNumeric: 'tabular-nums' },
@@ -285,8 +314,11 @@
         display: 'flex',
         alignItems: 'center',
         gap: space(SPACE.md),
-        minHeight: '44px',
-        padding: `10px ${space(SPACE.lg)}`,
+        // Row skeleton (issue 532): 56px, not 44. The frozen design gives a row
+        // two text lines plus its meta column room to breathe, and the whole
+        // panel's lists agree on that height.
+        minHeight: '56px',
+        padding: `9px ${space(SPACE.lg)}`,
         boxSizing: 'border-box',
         borderBottom: `1px solid ${C.hairline}`,
         flexShrink: 0,
@@ -565,7 +597,57 @@
       flexShrink: 0,
       minWidth: 0,
     }
+    /**
+     * A no-gap stack: the children of ONE group (a head band and its pane), whose
+     * 8px separation is the pane's own --inv-section-gap. A plain `viewStack`
+     * around the same pair would add its 16px gap ON TOP of that margin and
+     * measure 24 (issue 532) — so the two levels are two tokens.
+     */
+    S.groupStack = { display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0 }
     S.cardBody = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), padding: space(SPACE.lg) }
+    /**
+     * The live-settings LINK GROUP (issue 532, D3).
+     *
+     * Three navigation rows, ONE card: before this each row was a full Section
+     * bar, so the overview stacked three look-alike bars that opened other
+     * pages — it read as three accordions that never opened. A group is a
+     * caption plus one card of rows, exactly like a section is a bar plus one
+     * card of rows; the rows are hairline-separated, the first has no top edge.
+     */
+    S.linkGroup = { display: 'flex', flexDirection: 'column', gap: space(SPACE.sm), flexShrink: 0, minWidth: 0 }
+    S.linkGroupCap = { fontSize: '12px', fontWeight: 600, letterSpacing: '.04em', color: C.secondary, paddingLeft: space(SPACE.xs) }
+    /** Geometry only: the surface is `.inv-card` + `.inv-glass`, like every card. */
+    S.linkList = { flexShrink: 0, overflow: 'hidden' }
+    S.linkRow = {
+      display: 'flex',
+      alignItems: 'center',
+      gap: space(SPACE.md),
+      height: '50px',
+      padding: `0 ${space(SPACE.lg)}`,
+      boxSizing: 'border-box',
+      border: 'none',
+      background: 'transparent',
+      color: 'inherit',
+      font: 'inherit',
+      textAlign: 'left',
+      cursor: 'pointer',
+      width: '100%',
+      minWidth: 0,
+    }
+    /** The hairline between two link rows; the first row never takes one. */
+    S.linkRowDivider = { borderTop: '1px solid var(--inv-hairline)' }
+    S.linkName = { fontSize: '14px', fontWeight: 600, flexShrink: 0 }
+    S.linkHint = {
+      ...T.caption,
+      fontSize: '12.5px',
+      color: C.secondary,
+      flex: '1 1 auto',
+      minWidth: 0,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      textAlign: 'right',
+    }
     S.formStack = { display: 'flex', flexDirection: 'column', gap: space(SPACE.md), minWidth: 0 }
     // Two or three fields side by side, as a grid: a row of fields reflows to one
     // column on a narrow panel without any field having to know its own width
@@ -586,23 +668,65 @@
      * it, which is how "显示已隐藏" ended up on the sync page.
      *
      * Geometry, all from SPACE:
-     *   · the row owns the group separator (marginTop = SPACE.lg = 16px), so the
-     *     bar and its tools share one vertical origin and the whole head band is
-     *     exactly one step from the block above it — the same step as every card;
+     *   · the row owns NO separator (issue 532): the block rhythm belongs to the
+     *     page column's gap, so the bar and its tools share one vertical origin
+     *     without adding a margin the layout above already adds;
      *   · the bar shrinks (flex 1, minWidth 0) so a long hint truncates instead of
      *     pushing the section's tools off the card;
      *   · the tools never shrink and may wrap on a narrow column.
      */
-    S.sectionHeadRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), marginTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
-    /** The bar inside the row: S.sectionHead without its own separator, allowed to shrink. */
-    S.sectionBar = { ...S.sectionHead, marginTop: undefined, flex: '1 1 auto' }
+    S.sectionHeadRow = { display: 'flex', alignItems: 'center', gap: space(SPACE.sm), flexShrink: 0, minWidth: 0 }
+    /**
+     * The bar inside the row: 44px tall (one bar, one pane, one group), 18px
+     * arc, and allowed to shrink so the section's own tools keep their width.
+     * The height is the sample's, not a scale step: it is the control height of
+     * a full-width band, the same way a chip is 32 and a row is 56.
+     */
+    S.sectionBar = { ...S.sectionHead, height: '44px', padding: `0 ${space(SPACE.md)}`, flex: '1 1 auto' }
     S.sectionTools = { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: space(SPACE.sm), flexShrink: 0, flexWrap: 'wrap', minWidth: 0 }
     /**
-     * The slot a section's warning list occupies, between its head band and its
-     * pane. The padding is the group step (SPACE.lg) so the block sequence reads
-     * band → 16 → notice → 16 → pane, exactly like band → 16 → pane.
+     * The folded-state warning count (issue 532, D2): a section whose list is
+     * closed still says how many warnings it holds, without rendering them.
+     * Amber is spent here and on the strip inside the pane — nowhere else.
      */
-    S.sectionNotice = { display: 'flex', flexDirection: 'column', paddingTop: space(SPACE.lg), flexShrink: 0, minWidth: 0 }
+    S.warnChip = {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '5px',
+      height: '24px',
+      padding: '0 9px 0 8px',
+      boxSizing: 'border-box',
+      borderRadius: 'var(--inv-radius-control)',
+      background: 'color-mix(in srgb, var(--inv-warning) 12%, transparent)',
+      border: '1px solid color-mix(in srgb, var(--inv-warning) 28%, transparent)',
+      color: 'var(--inv-warning)',
+      fontSize: '12px',
+      fontWeight: 600,
+      fontVariantNumeric: 'tabular-nums',
+      flexShrink: 0,
+    }
+    /**
+     * The warning strip that is now the FIRST ROW of a section's pane instead of
+     * a block floating between the bar and the list (issue 532, D2). It shares
+     * the pane's top corners (the card clips it) and draws the one amber rail.
+     */
+    S.noticeStrip = {
+      display: 'flex',
+      alignItems: 'flex-start',
+      gap: '10px',
+      padding: '11px 16px 10px 14px',
+      background: 'color-mix(in srgb, var(--inv-warning) 7%, transparent)',
+      boxShadow: 'inset 2px 0 0 var(--inv-warning)',
+      borderBottom: '1px solid color-mix(in srgb, var(--inv-warning) 22%, transparent)',
+      borderRadius: 0,
+      alignSelf: 'stretch',
+      flexShrink: 0,
+      minWidth: 0,
+    }
+    S.noticeStripTitle = { fontSize: '12px', fontWeight: 600, letterSpacing: '.02em', color: 'var(--inv-warning)' }
+    S.noticeStripList = { margin: '5px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '3px' }
+    S.noticeStripItem = { fontSize: '12.5px', lineHeight: 1.35, color: C.text, overflowWrap: 'anywhere' }
+    S.noticeStripMore = { marginTop: '5px', fontSize: '12px', color: 'var(--inv-warning)', alignSelf: 'flex-start' }
 
     /**
      * The one stylesheet. Inline styles cannot express :hover, :focus-visible,
@@ -691,6 +815,10 @@
   /* The same body, lifted and pressed: a hover or an active state changes the
      fill and the light — never the recipe. */
   --inv-body-bg-hover: rgba(255, 255, 255, 0.11);
+  /* The rail's selected tab (issue 532, B 案): 10% of the label colour, one
+     definition, plus a 2px accent rail. It is NOT --inv-body-bg-hover (11%):
+     the selected navigation row is a state of its own, not a lifted hover. */
+  --inv-rail-active-bg: rgba(255, 255, 255, 0.10);
   --inv-body-shadow-hover:
     inset 1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.7),
     inset -1.5px 1.5px 1px -1px var(--inv-glass-rim),
@@ -712,6 +840,11 @@
      between blocks. It IS --inv-space-lg; the alias exists so the intent is
      readable in the rules below. */
   --inv-rhythm: var(--inv-space-lg);
+  /* The bar → pane gap (issue 532): deliberately NOT --inv-rhythm. A section is
+     ONE group — the band and its list are 8px apart, while two groups are 16px
+     apart. Giving the 8 the block token is exactly how the two gaps became the
+     same number and the bar floated away from its own list. */
+  --inv-section-gap: ${space(SPACE.sm)};
 
   /* ---- TWO radii, and that is the whole scale ----------------------------
      Fifth review pass: the controls carried seven different radii (9 / 10 / 12 /
@@ -727,12 +860,10 @@
      the real render, a 12px arc on this 45px-tall bar reads as a hairline next to
      a 22px card, so it shares the card's arc instead of inventing one. */
   --inv-radius-bar: ${RADIUS.bar}px;
-  /* Rail tabs: ONE radius with the rail they sit in. Measured at 1.25× on the
-     real render, an 8px tab inside a 22px rail produced two different arcs in one
-     30px-wide column — the user sees "the left panel is not unified". The tab and
-     the rail now share the container arc, so the rail reads as one pane with
-     rounded contents rather than a pane full of different corners. */
-  --inv-radius-tab: var(--inv-radius-container);
+  /* Rail tabs (issue 532, B 案): the CONTROL radius, not the rail's container
+     arc. Measured on the frozen sample, a 36px tab inside a 22px rail reads as a
+     row of the pane as long as its own arc is the small one — 12px. */
+  --inv-radius-tab: var(--inv-radius-control);
   /* A card that sits directly under a 12px control (a section header) takes the
      control radius: two different arcs stacked 4px apart read as a bug, not as
      hierarchy. */
@@ -1120,9 +1251,13 @@
    The selected tab is that body, lifted — brighter fill, sharper catchlight —
    rather than a different material. */
 .inv-rail-active {
-  background: var(--inv-body-bg-hover);
+  /* The selected navigation row (issue 532, B 案): its own 10% fill plus a 2px
+     accent rail on the leading edge. The rail is the direction indicator — a
+     filled block alone made "selected" and "hovered" look identical. */
+  background: var(--inv-rail-active-bg);
   color: var(--inv-text);
   box-shadow:
+    inset 2px 0 0 var(--inv-focus),
     var(--inv-body-shadow-hover),
     inset 0 0 2px var(--inv-glass-inner),
     0 2px 8px -3px var(--inv-glass-outer);
@@ -1156,9 +1291,10 @@
 }
 
 /* A section is ONE group: a head band and its pane. The wrapper adds NO spacing
-   of its own — S.sectionHeadRow carries the group separator (SPACE.lg = 16px),
-   and the pane sits one rhythm step under the band (--inv-rhythm, also 16px),
-   so "between blocks" and "inside a group" are the same number, defined once.
+   of its own, and the head row carries none either (issue 532): two groups are
+   16px apart because the page column's gap says so, and the pane sits 8px under
+   its own band because --inv-section-gap says so. One gap, one owner — the two
+   numbers are allowed to differ now that each has exactly one definition.
 
    History: the wrapper used to add --inv-rhythm *and* the bar carried an inline
    marginTop of 16px. The two do not collapse (a flex container's child margins
@@ -1170,9 +1306,9 @@
   flex-direction: column;
   flex-shrink: 0;
 }
-/* One rhythm step under the head band, the same step every block uses above it
-   (D3: 段头 → 面板 = 16px, 与其它卡片间距一致). */
-.inv-section-body { margin-block-start: var(--inv-rhythm); }
+/* The pane sits ONE control-gap under its band (8px), not one block-gap: the bar
+   and its list are one group (issue 532, D3). */
+.inv-section-body { margin-block-start: var(--inv-section-gap); }
 
 /* Section header ---------------------------------------------------------
    The complaint this pass started from: on the page it read as a "glass bar"

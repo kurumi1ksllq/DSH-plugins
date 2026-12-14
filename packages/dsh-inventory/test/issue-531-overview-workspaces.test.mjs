@@ -206,8 +206,9 @@ test('#531 t5 chip 归属：页面工具栏没有 chip，两个 chip 各自在�
   const panel = await boot({ storage: [[HIDDEN_KEY, JSON.stringify(['office-docx'])]] })
   const tree = panel.tree()
 
-  // The page toolbar: refresh (nav) + stamp only. No chip of any view.
-  assert.deepEqual(toolbarActions(tree), ['stamp'], 'the overview page toolbar must not carry a chip')
+  // The page toolbar: refresh (nav) only. No chip of any view, and since #532
+  // the generated-at stamp moved into the hero row.
+  assert.deepEqual(toolbarActions(tree), [], 'the overview page toolbar must not carry a chip or a stamp')
 
   const packages = section(tree, '插件包')
   assert.ok(packages, 'packages section missing')
@@ -268,8 +269,16 @@ test('#531 t5 chip 不外溢：工作区列表 / 同步 / 配置视图的工具�
   }
 })
 
-test('#531 t5 注意事项：Notice 落在相关段内，超过 8 条折叠并说明还有几条', async () => {
+test('#531 t5 注意事项：Notice 落在相关段内，超过 3 条折叠并说明还有几条', async () => {
   const panel = await boot()
+
+  // #532: a section's warnings live in its own pane, so the folded skills
+  // section shows a `⚠ N` chip instead of the notice. Expand it first.
+  const closed = findNode(section(panel.tree(), '技能'), (node) => hasClass(node, 'inv-section-head'))
+  closed.props.onClick()
+  panel.render()
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
   const tree = panel.tree()
 
   const skills = section(tree, '技能')
@@ -292,13 +301,13 @@ test('#531 t5 注意事项：Notice 落在相关段内，超过 8 条折叠并�
   assert.equal(pageNotices.length, 1, 'exactly one page-level notice: the warning no section owns')
   assert.match(textOf(pageNotices[0]), /会话日志/, 'the page-level notice is the session-scan warning')
 
-  // 10 entries, limit 8: eight rows and an explicit count for the rest.
+  // 10 entries, limit 3 (#532: an in-section strip shows three and counts the rest).
   const rows = []
   walk(skillNotice, (node) => {
     if (node.type === 'li') rows.push(node)
   })
-  assert.equal(rows.length, 8, 'the notice folds past eight entries')
-  const more = findNode(skillNotice, (node) => node.type === 'button' && /还有 2 条/.test(textOf(node)))
+  assert.equal(rows.length, 3, 'the strip folds past three entries')
+  const more = findNode(skillNotice, (node) => node.type === 'button' && /还有 7 条/.test(textOf(node)))
   assert.ok(more, 'the fold must say how many entries are left')
   more.props.onClick()
   panel.render()
@@ -315,7 +324,7 @@ test('#531 t5 注意事项：Notice 落在相关段内，超过 8 条折叠并�
   walk(findNode(section(panel.tree(), '技能'), (node) => hasClass(node, 'inv-notice')), (node) => {
     if (node.type === 'li') folded.push(node)
   })
-  assert.equal(folded.length, 8, '收起 must fold it back to the limit')
+  assert.equal(folded.length, 3, '收起 must fold it back to the limit')
 })
 
 test('#531 t5 MCP 段在 6 条真实行下渲染正常（计数 / 标题 / 状态徽标）', async () => {
@@ -334,7 +343,7 @@ test('#531 t5 MCP 段在 6 条真实行下渲染正常（计数 / 标题 / 状�
   assert.deepEqual(switches.sort(), [...MCP_NAMES].sort(), 'every MCP row must render its own named switch')
 
   for (const name of MCP_NAMES) {
-    const row = findNode(mcp, (node) => node.props?.style?.minHeight === '44px' && findNode(node, (child) => child.type === 'span' && textOf(child) === name) !== null)
+    const row = findNode(mcp, (node) => node.props?.style?.minHeight === '56px' && findNode(node, (child) => child.type === 'span' && textOf(child) === name) !== null)
     assert.ok(row, `row for ${name} missing`)
     const rowText = textOf(row)
     assert.match(rowText, /\d+ 个工具/, `row ${name} has no tool-count badge`)
@@ -359,7 +368,7 @@ test('#531 t5 行内控件顺序固定：chevron → 主信息 → 徽标 → �
   const skills = section(tree, '技能')
   const row = findNode(
     skills,
-    (node) => node.props?.style?.minHeight === '44px' && findNode(node, (child) => child.type === 'span' && textOf(child) === 'vault-skill') !== null,
+    (node) => node.props?.style?.minHeight === '56px' && findNode(node, (child) => child.type === 'span' && textOf(child) === 'vault-skill') !== null,
   )
   assert.ok(row, 'vaulted skill row missing')
   const head = (row.children ?? [])[0]
@@ -377,7 +386,7 @@ test('#531 t5 行内控件顺序固定：chevron → 主信息 → 徽标 → �
   // (The MCP section is open from the first paint — clicking it would fold it.)
   const mcpRow = findNode(
     section(panel.tree(), 'MCP 服务器'),
-    (node) => node.props?.style?.minHeight === '44px' && findNode(node, (child) => child.type === 'span' && textOf(child) === 'codegraph') !== null,
+    (node) => node.props?.style?.minHeight === '56px' && findNode(node, (child) => child.type === 'span' && textOf(child) === 'codegraph') !== null,
   )
   assert.ok(mcpRow, 'MCP row missing')
   const mcpSlots = mcpRow.children[0].children.filter((child) => child !== null && typeof child === 'object')
@@ -391,10 +400,12 @@ test('#531 t5 间距只用 token：两个视图分片里没有裸 px', () => {
     const source = read(file)
     assert.doesNotMatch(source, /\d+(\.\d+)?px/, `${file} carries a bare pixel value; spacing and type must come from the tokens`)
   }
-  // The rhythm is one definition: the pane sits one step under the head band.
+  // The rhythm is one definition per gap: the pane sits 8px under its own head
+  // band (#532), and the head band carries no separator of its own — the page
+  // column's 16px gap is the block rhythm.
   const styles = readFileSync(new URL('../client/10-design/10-styles.js', import.meta.url), 'utf8')
-  assert.match(styles, /\.inv-section-body \{ margin-block-start: var\(--inv-rhythm\); \}/, 'the bar-to-pane gap must come from the one rhythm token')
-  assert.match(styles, /S\.sectionHeadRow = \{[^}]*marginTop: space\(SPACE\.lg\)/, 'the head band must own the group separator')
+  assert.match(styles, /\.inv-section-body \{ margin-block-start: var\(--inv-section-gap\); \}/, 'the bar-to-pane gap must come from --inv-section-gap')
+  assert.doesNotMatch(styles, /S\.sectionHeadRow = \{[^}]*marginTop/, 'the head band must not own a second block separator')
 })
 
 test('#531 t5 列表 ↔ 详情：标题与工具栏一致，详情折叠状态不丢', async () => {

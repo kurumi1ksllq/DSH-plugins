@@ -78,6 +78,11 @@ const NON_FOCUSABLE = new Set([
   'inv-section',
   'inv-toast',
   'inv-notice',
+  // #532: the folded-state warning count on a section bar is a status label,
+  // not a control — the bar under it is what takes focus.
+  'inv-warn-chip',
+  // #532: the one hairline between the rail's two groups is a divider.
+  'inv-rail-divider',
   // D6: the persistent live hosts toggle with a class instead of an inline
   // display swap; a host is a container, not a control.
   'inv-host',

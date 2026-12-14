@@ -11,7 +11,34 @@ test-only changes are exempt.
 
 ## Unreleased
 
-> 本段现有 110 个条目
+> 本段现有 111 个条目
+### dsh-inventory 0.18.0 — 工具管理页段间距、告警归位与左栏重排(#532)
+
+**问题**：#531 把面板重构成设计系统后，整页布局还差最后一轮。实测两处红线：折叠段与其下一段之间 33px，
+而段头到面板 16px —— 同一个「间距」有两份定义（页面列 gap 16 与段头行 marginTop 16 叠加；折叠态还多渲染
+一个带 16px paddingTop 的告警槽，在下一段前留下残余高度）；告警是整段级信息，却停在段头与所属列表两张卡片
+之间，把本该连在一起的一对表面切开。左栏仍是 204/10、36 高 22 圆角的六个胶囊，而右侧已统一到 12px 控件，
+两侧不是一个家族。
+
+**改法**：只改设计层，host / 路由 / payload / 文案 key 一行未动。
+
+- 间距：块与块 16（唯一 owner 是页面列 gap，删掉段头行自己的 marginTop）；段头→面板 8，新增
+  `--inv-section-gap` 与块间距分属两个值（`--inv-rhythm` 仍 16）；卡内竖向收敛到 10–12、横向 16。
+- 告警：展开时进所属列表 body 的首行（左 2px 警示轨 + 底部 1px 分界），折叠时在段 bar 右侧显示 `⚠ N`；
+  标题带总数（新增 locale `warningsCount`，按 `items.length` 插值），页面级告警仍不带计数。
+- 行骨架：行高 44 → 56、padding 9/16、行间 1px hairline、徽标列不换行。
+- 总览：三个实时设置入口合并成一张卡（三行、行高 50）；统计 `repeat(4,minmax(0,1fr))` + 格间 1px 分隔线；
+  生成时间从 toolbar 移进 hero 行右侧（`header()` 返回 `stamp`，shell 负责摆放）。
+- 左栏：200 / padding 8、项 36 高 / 圆角 12、选中 10% 填充 + `inset 2px 0 0` 蓝轨、组标题 11/600 + 组间
+  1px 分隔线、六项 16px 线性图标（复用 refresh/lock，新增 grid/folder/globe/message，仍不引图标库）。
+  图标由 `20-panel` 的 `groups[].items[].icon` 下发，`NavRail` 只渲染可选 icon，不建 key→icon 映射。
+
+**验证**：包内 778 tests / 776 pass / 0 fail / 2 条已授权 win32 skip；`pnpm verify` ok（9 bundles）；
+`node scripts/build-inventory-client.mjs --check` 绿。headless 实机量距（954 / 1280 两档、四次加载）：
+块 16×7、段头→body 8px、折叠残留 0、行 56、左栏 200/8/36/12、icon 16、active 10% + 2px 蓝轨、统计四等分；
+consoleErrors / exceptions / logErrors 全 0、无横向溢出。真机面板（live）待用户验收。详见
+`docs/specs/issue-532-inventory-layout.md` 与 `packages/dsh-inventory/VERIFICATION.md` §16。
+
 ### dsh-inventory 0.17.0 — host/client 双侧按域解耦 + 面板设计系统(#531)
 
 **问题**：`index.js` 虽在 #529 拆过一次，但 `lib/` 30 个模块仍是平铺导入、跨域直接读写对方状态，

@@ -68,10 +68,10 @@ test('#509 挂载点由常驻宿主承载，按视图切显隐而非增删', () 
 
 test('#509 总览里的 live 入口改成导航，不再原地展开同一组件', () => {
   // 总览里允许出现的是「跳转行」，不是组件本身。
-  // #531 t5：跳转行改用 Section 的 link 变体（与段头同一个外壳，D3），所以这里
-  // 断言「三条 link 段各自跳转」，而不是某个本地构造器的名字。
-  const liveBlock = OVERVIEW.slice(OVERVIEW.indexOf('const liveSections = ['))
-  assert.match(liveBlock, /variant: 'link'/, '总览 live 行必须声明 link 变体')
+  // #532 D3：三条跳转行收进一张卡（LinkGroup），不再是三个 link 段头 —— 这里
+  // 断言「一个组里的三行各自跳转」，仍然不认本地构造器之外的东西。
+  const liveBlock = OVERVIEW.slice(OVERVIEW.indexOf('const liveLinks = h(LinkGroup'))
+  assert.match(liveBlock, /h\(LinkGroup, \{/, '总览 live 行必须是 LinkGroup 的三行')
   for (const target of ['providers', 'credentials', 'prompt']) {
     assert.match(liveBlock, new RegExp(`state\\.setView\\('${target}'\\)`), `总览 live 行必须跳到 ${target} 视图`)
   }

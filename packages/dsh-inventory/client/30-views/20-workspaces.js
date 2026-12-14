@@ -61,7 +61,14 @@
       // The registry's own warnings belong to the page that renders the registry
       // (D4: a warning sits with the list it is about).
       const registryWarnings = warningsFor(data?.warnings, 'workspaces')
-      const column = (...blocks) => h('div', { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } }, ...blocks.filter((block) => block !== null && block !== undefined))
+      // The block rhythm comes from S.viewStack (gap = one SPACE.lg step), not
+      // from a margin on the head band: since issue 532 the section head row
+      // carries no separator, so the column owns its own gap like every other
+      // block stack in the panel.
+      const column = (...blocks) => h('div', { style: S.viewStack }, ...blocks.filter((block) => block !== null && block !== undefined))
+      // The head band and its pane are ONE group: the pane's own
+      // --inv-section-gap is the whole gap, so the wrapper adds no second one.
+      const group = (...blocks) => h('div', { style: S.groupStack }, ...blocks.filter((block) => block !== null && block !== undefined))
       const pageNotice = registryWarnings.length === 0 ? null : h(Warnings, { t, warnings: registryWarnings })
       if (data?.workspaceRegistryAvailable === false) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsUnavailable'))]))
       if (all.length === 0) return column(pageNotice, pane([h('div', { key: 'none', style: S.empty }, t('wsNoWorkspaces'))]))
@@ -93,7 +100,7 @@
           trailing: h(Icon, { name: 'chevronRight', size: 16, style: S.chevronMuted }),
         })
       })
-      return column(pageNotice, head(workspaces.length), pane(rows))
+      return column(pageNotice, group(head(workspaces.length), pane(rows)))
     }
 
     /**
@@ -392,7 +399,10 @@
 
       return h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', flexShrink: 0 } },
+        // Two Sections, one block rhythm: the page column's block gap is not
+        // available inside this view, so the local stack declares it once
+        // (S.viewStack), exactly like the page column does (issue 532).
+        { style: S.viewStack },
         h(
           Section,
           {

@@ -384,7 +384,24 @@ test('the centre column keeps one vertical rhythm (16px between blocks)', async 
 
   const off = found.filter((line) => !line.includes(GAP))
   assert.deepEqual(off, [], 'spacing values that break the 16px rhythm:\n' + off.join('\n'))
-  assert.ok(found.length >= 3, 'the rhythm is not being applied at all')
+  // #532: the block rhythm has ONE owner now — the page column's own gap —
+  // instead of an inline 16px margin per section head. So the assertion is no
+  // longer "many inline 16px values exist" (that was the duplicate definition),
+  // it is "the page column still declares the 16px step".
+  let pageGap = null
+  const findPageGap = (node) => {
+    if (pageGap !== null || node === null || node === undefined || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) findPageGap(child)
+      return
+    }
+    // The content column is the node with the fixed page width (S.page); the
+    // `inv-page` root is the frame around rail + column and has its own gap.
+    if (node.props?.style?.maxWidth === '820px') pageGap = node.props?.style?.gap ?? null
+    for (const child of node.children ?? []) findPageGap(child)
+  }
+  findPageGap(tree)
+  assert.equal(pageGap, GAP, 'the page column must declare the 16px block rhythm')
 })
 
 /**
@@ -587,18 +604,16 @@ test('the corner radius is one scale: 12px controls, 22px containers, pill only 
   })
   assert.ok(panes >= 1, 'the rendered sections must carry inv-panel on their body')
 
-  // Rail tabs are 36px tall inside a 22px rail. A 12px arc there fills the whole
-  // left/right edge (arc/height = 0.33) and reads as a leaf; the tab token keeps
-  // the arc proportional to the chip family and one step below the rail.
-  // The rail and its tabs share ONE arc. Measured on the real render, an 8px tab
-  // inside a 22px rail gave two different arcs in the same 30px column, which is
-  // exactly what "the left panel is not unified" looks like.
-  assert.match(plain, /--inv-radius-tab:\s*var\(--inv-radius-container\)/, 'the rail tab radius must be the rail radius')
+  // #532 (B 案) overrides the earlier "tab shares the rail's arc" call: the
+  // frozen sample puts a 36px tab inside the 22px rail with the CONTROL arc
+  // (12px), so the tab reads as a row of the pane rather than as a second pane.
+  // The rail itself keeps the container radius.
+  assert.match(plain, /--inv-radius-tab:\s*var\(--inv-radius-control\)/, 'the rail tab radius must be the control radius')
   assert.match(ruleBody(css, '.inv-rail-item'), /border-radius:\s*var\(--inv-radius-tab\)/, 'rail tabs must take the tab radius')
   assert.match(
     ruleBody(css, '.inv-glass-rail'),
     /--inv-glass-r:\s*var\(--inv-radius-container\)/,
-    'the rail itself must keep the container radius the tabs inherit',
+    'the rail itself must keep the container radius',
   )
   // The full-width section bar is its own step, and its body pane follows it.
   assert.match(plain, /--inv-radius-bar:\s*18px/, 'the section bar keeps its own intermediate arc')
