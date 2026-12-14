@@ -1,8 +1,8 @@
 {
   "issue": 532,
   "grade": "standard",
-  "stage": "pr",
-  "updatedAt": "2026-12-14T20:02:00+08:00",
+  "stage": "merge",
+  "updatedAt": "2026-12-14T12:10:31+00:00",
   "tickets": [
     {
       "id": 1,
@@ -12,27 +12,27 @@
     {
       "id": 2,
       "title": "间距 token 与 Section 几何：块 16 / 段头→面板 8 / 卡内 10–12",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 3,
       "title": "告警归位：body 首行 + 折叠段 ⚠ N",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 4,
       "title": "行骨架统一：56 行高、分隔线、徽标列",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 5,
       "title": "实时设置合卡 + 统计四等分 + 生成时间入 hero",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 6,
       "title": "左栏重排：200/8、36/12、10% + 2px 蓝轨、11/600 + 分隔线、icon 下发",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 7,
@@ -42,21 +42,21 @@
     {
       "id": 8,
       "title": "实机渲染验收：headless 量距 + 逐视图操作 + pnpm test/verify",
-      "state": "green"
+      "state": "done"
     },
     {
       "id": 9,
       "title": "双轴 review、升版、PR 与 CI（不合并）",
-      "state": "todo"
+      "state": "done"
     }
   ],
   "ci": {
-    "run": 0,
+    "run": 1,
     "max": 2,
-    "status": "none"
+    "status": "green"
   },
   "review": {
-    "state": "not-started",
+    "state": "done",
     "axes": 2
   },
   "merge": {
